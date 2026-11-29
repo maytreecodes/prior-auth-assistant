@@ -1,2 +1,2 @@
 # prior-auth-assistant
-Two connected prototypes for oncology practices: a prior-auth assistant that answers insurer policy questions with cited sources, and Ship-Ready, a reviewer that checks AI apps for healthcare production readiness. Built with an AI-assisted SDLC in Claude Code. Synthetic data only.
+Prior-auth assistant prototype for community oncology practices. Checks cancer drug requests against insurer policies and returns grounded answers with citations. Built to show AI-assisted engineering using claude code, RAG, and production-readiness thinking.
