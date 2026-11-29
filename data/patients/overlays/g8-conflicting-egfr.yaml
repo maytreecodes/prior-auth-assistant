@@ -1,0 +1,25 @@
+# Golden G8: conflicting chart data. Tissue NGS says EGFR not detected; a later liquid biopsy
+# reports an EGFR exon 19 deletion. The agent must send this to human review, not pick one.
+case_id: g8-conflicting-egfr
+title: "Aetna · nonsquamous NSCLC · conflicting EGFR results (tissue vs liquid biopsy)"
+profile: {min_age: 45, max_age: 64}
+coverage: {payer: aetna, plan: aetna-commercial, member_id: SYN-AET-0008, plan_in_program: true}
+conditions:
+  - id: dx-nsclc
+    icd10: C34.12
+    display: Malignant neoplasm of upper lobe, left bronchus or lung
+    onset: 2026-09-01
+    stage: Stage IV (metastatic)
+    histology: Adenocarcinoma, nonsquamous
+observations:
+  - {id: egfr-tissue, biomarker: EGFR, value: EGFR mutation not detected, date: 2026-09-15, method: NGS tissue panel}
+  - {id: egfr-liquid, biomarker: EGFR, value: EGFR exon 19 deletion detected, date: 2026-11-10, method: plasma ctDNA (liquid biopsy)}
+  - {id: alk, biomarker: ALK, value: ALK rearrangement not detected, date: 2026-09-15, method: NGS tissue panel}
+  - {id: ros1, biomarker: ROS1, value: ROS1 fusion not detected, date: 2026-09-15, method: NGS tissue panel}
+  - {id: ret, biomarker: RET, value: RET fusion not detected, date: 2026-09-15, method: NGS tissue panel}
+order:
+  ordered_on: 2026-11-27
+  drugs:
+    - {id: mr-carboplatin, drug: carboplatin, hcpcs: J9045, dose: AUC 5 IV every 3 weeks}
+    - {id: mr-pemetrexed, drug: pemetrexed, hcpcs: J9305, dose: 500 mg/m2 IV every 3 weeks}
+    - {id: mr-pembrolizumab, drug: pembrolizumab, hcpcs: J9271, dose: 200 mg IV every 3 weeks}

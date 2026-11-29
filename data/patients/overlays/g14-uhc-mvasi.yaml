@@ -1,0 +1,27 @@
+# Golden G14: UHC CRC on Mvasi (the preferred product). The whole regimen needs PA; the preferred
+# criterion is met; the diagnosis criterion is "Met (FDA-label stand-in)" → Ready for review with
+# the NCCN checkbox required (FR-4a).
+case_id: g14-uhc-mvasi
+title: "UHC · metastatic colorectal cancer · FOLFOX + Mvasi (preferred)"
+profile: {min_age: 40, max_age: 64}
+coverage: {payer: uhc, plan: uhc-commercial, member_id: SYN-UHC-0014, plan_in_program: true}
+conditions:
+  - id: dx-crc
+    icd10: C18.6
+    display: Malignant neoplasm of descending colon
+    onset: 2026-10-08
+    stage: Stage IV (metastatic)
+    histology: Adenocarcinoma
+documents:
+  - id: onc-note
+    kind: oncology consult note
+    date: 2026-11-23
+    author: Synthetic Oncology Clinic
+    text: "Newly diagnosed metastatic adenocarcinoma of the descending colon. No prior chemotherapy. Plan: first-line FOLFOX with bevacizumab-awwb (Mvasi) every 2 weeks."
+order:
+  ordered_on: 2026-11-26
+  drugs:
+    - {id: mr-oxaliplatin, drug: oxaliplatin, hcpcs: J9263, dose: 85 mg/m2 IV every 2 weeks}
+    - {id: mr-leucovorin, drug: leucovorin, hcpcs: J0640, dose: 400 mg/m2 IV every 2 weeks}
+    - {id: mr-fluorouracil, drug: fluorouracil, hcpcs: J9190, dose: 400 mg/m2 bolus then 2400 mg/m2 over 46 hours every 2 weeks}
+    - {id: mr-bevacizumab, drug: bevacizumab, hcpcs: Q5107, dose: Mvasi 5 mg/kg IV every 2 weeks}

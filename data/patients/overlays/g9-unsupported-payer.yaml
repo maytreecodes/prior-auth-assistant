@@ -1,0 +1,18 @@
+# Golden G9: unsupported insurer (Cigna is out of scope) → Needs human review.
+case_id: g9-unsupported-payer
+title: "Cigna (unsupported insurer) · nonsquamous NSCLC · carboplatin + pemetrexed + pembrolizumab"
+profile: {min_age: 45, max_age: 64}
+coverage: {payer: cigna, plan: cigna-commercial, member_id: SYN-CIG-0009, plan_in_program: true}
+conditions:
+  - id: dx-nsclc
+    icd10: C34.11
+    display: Malignant neoplasm of upper lobe, right bronchus or lung
+    onset: 2026-10-01
+    stage: Stage IV (metastatic)
+    histology: Adenocarcinoma, nonsquamous
+order:
+  ordered_on: 2026-11-27
+  drugs:
+    - {id: mr-carboplatin, drug: carboplatin, hcpcs: J9045, dose: AUC 5 IV every 3 weeks}
+    - {id: mr-pemetrexed, drug: pemetrexed, hcpcs: J9305, dose: 500 mg/m2 IV every 3 weeks}
+    - {id: mr-pembrolizumab, drug: pembrolizumab, hcpcs: J9271, dose: 200 mg IV every 3 weeks}

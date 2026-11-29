@@ -1,0 +1,29 @@
+# Demo case 2: Missing evidence. Aetna commercial, metastatic colorectal cancer, single-agent
+# pembrolizumab. MSI/MMR testing was sent to an outside lab and the result isn't in the chart,
+# so the agent should draft a document request to the outside lab.
+case_id: demo-2
+title: "Aetna · metastatic colorectal cancer · pembrolizumab (MSI/MMR result pending at outside lab)"
+profile: {min_age: 40, max_age: 64}
+coverage: {payer: aetna, plan: aetna-commercial, member_id: SYN-AET-0002, plan_in_program: true}
+conditions:
+  - id: dx-crc
+    icd10: C18.7
+    display: Malignant neoplasm of sigmoid colon
+    onset: 2026-08-14
+    stage: Stage IV (metastatic)
+    histology: Adenocarcinoma
+documents:
+  - id: path-report
+    kind: pathology report
+    date: 2026-08-20
+    author: Synthetic Pathology Group
+    text: "Sigmoid colon resection: moderately differentiated adenocarcinoma. Mismatch repair immunohistochemistry and MSI PCR sent to outside reference lab."
+  - id: lab-pending
+    kind: outside lab order
+    date: 2026-11-20
+    author: Synthetic Reference Laboratory
+    text: "MSI/MMR testing sent to outside lab on 11/20/2026; result pending. Requisition number SYN-RL-55120."
+order:
+  ordered_on: 2026-11-27
+  drugs:
+    - {id: mr-pembrolizumab, drug: pembrolizumab, hcpcs: J9271, dose: 200 mg IV every 3 weeks}
