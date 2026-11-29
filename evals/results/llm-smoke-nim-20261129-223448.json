@@ -1,0 +1,39 @@
+[
+  {
+    "provider": "nim",
+    "model": "mistralai/mistral-large-4-1t-a52b",
+    "calls": 3,
+    "parsed": 0.6666666666666666,
+    "first_try_json": 0.6666666666666666,
+    "correct": 0.6666666666666666,
+    "quotes_verbatim": 0.6666666666666666,
+    "avg_seconds": 63.7,
+    "rows": [
+      {
+        "case": "met",
+        "parsed": false,
+        "failure": "provider_unavailable",
+        "reason": "all: nim: APITimeoutError",
+        "seconds": 90.2
+      },
+      {
+        "case": "missing_evidence",
+        "parsed": true,
+        "attempts": 1,
+        "correct": true,
+        "quotes_verbatim": true,
+        "status": "missing_evidence",
+        "seconds": 87.6
+      },
+      {
+        "case": "not_met",
+        "parsed": true,
+        "attempts": 1,
+        "correct": true,
+        "quotes_verbatim": true,
+        "status": "not_met",
+        "seconds": 13.2
+      }
+    ]
+  }
+]

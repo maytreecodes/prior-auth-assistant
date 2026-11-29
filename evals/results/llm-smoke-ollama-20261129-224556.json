@@ -1,0 +1,41 @@
+[
+  {
+    "provider": "ollama",
+    "model": "qwen3:4b",
+    "calls": 3,
+    "parsed": 1.0,
+    "first_try_json": 1.0,
+    "correct": 0.6666666666666666,
+    "quotes_verbatim": 0.3333333333333333,
+    "avg_seconds": 16.5,
+    "rows": [
+      {
+        "case": "met",
+        "parsed": true,
+        "attempts": 1,
+        "correct": true,
+        "quotes_verbatim": false,
+        "status": "met",
+        "seconds": 17.2
+      },
+      {
+        "case": "missing_evidence",
+        "parsed": true,
+        "attempts": 1,
+        "correct": true,
+        "quotes_verbatim": true,
+        "status": "missing_evidence",
+        "seconds": 12.1
+      },
+      {
+        "case": "not_met",
+        "parsed": true,
+        "attempts": 1,
+        "correct": false,
+        "quotes_verbatim": false,
+        "status": "met",
+        "seconds": 20.1
+      }
+    ]
+  }
+]

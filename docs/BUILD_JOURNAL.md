@@ -318,3 +318,25 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 - Green: 58 passed (incl. 4 integration tests on Docker Postgres), ruff + `mypy --strict` clean, both check scripts pass. Live: `uvicorn app.main:app` → `/health` `{"db":"up","demo_allow_unreviewed_criteria":false}`.
 - `reviewer` subagent: 8 findings, all fixed — (must) naive `since` caused 500 → read as UTC; (must) test fixture could drop any DB → refuses names not ending `_test`; redaction gaps (nested/substring/exceptions/pre-config); Postgres exposed on all interfaces; settings read at import; YAML errors/unknown keys/loose bools; DB URL with password in tracebacks; no offline migrations.
 **Production note:** `GET /logs` is a demo convenience (off in production; logs go to a central platform). Local Postgres password is a throwaway dev value; production uses a secrets vault.
+
+### 2026-11-29 17:39 — 03-build — Task 2: LLM adapter, failover, FakeLlm, model choice
+**Maitri asked/decided:** (continuing the unattended build; NIM → OpenRouter → Ollama was her design decision D6.)
+**Claude did:** on `feat/02-llm-adapter`:
+- `app/ports/llm.py`: `ChatBackend` / `LlmClient` port; `LlmSuccess` / `LlmFailure` results (a structured call never raises).
+- `app/adapters/llm/`: `OpenAICompatibleChat` (official `openai` client, which uses `httpx2`), `ProviderChain` failover, `RateLimiter`, `parsing` (strips `<think>` reasoning, fences, prose; picks the top-level object that passes the schema), `StructuredLlm` (one retry with the error, then fail safe), `FakeLlm`, `factory`.
+- `app/prompts.py` + `prompts/llm_smoke.v1.md`: versioned prompt files, single-pass `{{var}}` rendering, refuses values containing the template's data-delimiter tags.
+- `config/settings.yaml` `llm:` section; `scripts/llm_smoke.py`.
+- Switched committed DB URLs to `127.0.0.1` (Docker now binds IPv4 localhost only; `localhost` tried IPv6 first and hung the integration tests).
+**Claude proposed, Maitri changed/rejected:** Proposals: 408 counts as a retryable timeout; a 429 backs off once on the same provider before failing over; OpenRouter uses the free Nemotron Lightning model (same model family as NIM — chosen because it was the only free model that answered; a different family would be better for diversity once rate limits allow).
+**Verification:**
+- Red: every new test module failed with `ModuleNotFoundError: No module named 'app.adapters'`. Second red after review: 10 new tests failed before the fixes.
+- Green: 131 passed, ruff + `mypy --strict` clean.
+- `reviewer`: 10 findings, all fixed — (must) nested JSON object could be returned instead of its container, turning a *not met* into *met*; (must) `complete()` could still raise (deep nesting `RecursionError`, unmapped `openai` errors, raising fakes) → now a last-resort `LlmFailure`; data-delimiter injection in prompt values; missing tests (provider-unavailable kind, missing field, per-prompt scripts); 408/409 handling; rate-limiter lock; unknown provider name; duplicated key list; model kept on failure.
+- **Live smoke test** (3 synthetic cases: met / missing evidence / not met; share parsed · correct · quotes verbatim · avg seconds):
+  - NIM `nvidia/nemotron-3.5-lightning-30b-a3b`: 100% · 100% · 100% · 13.8 s → **primary**
+  - NIM `mistralai/mistral-large-4-1t-a52b`: 67% · 67% · 67% · 63.7 s
+  - NIM `z-ai/glm-5.3-flash`: 0% (timed out at 90 s)
+  - OpenRouter `google/gemma-4-31b-it:free`: 0% — every call HTTP 429 (free-tier upstream limit, not a quality result)
+  - OpenRouter `nvidia/nemotron-3.5-lightning:free`: 100% · 100% · 100% · 14.8 s → **backup**
+  - Ollama `qwen3:4b`: first run 0% (every call timed out at 90 s while the model "thought"); added a per-provider `reasoning_effort` setting (`none` for Ollama, tested first), rerun: 100% parsed · 67% correct · 33% verbatim · 16.5 s → **last-resort fallback only**; the strict citation check (Task 7) turns its non-verbatim quotes into Unknown → human review.
+**Production note:** free tiers must never receive PHI; production needs a BAA-covered or self-hosted model. Model choice is re-checked by the golden set (Task 13).

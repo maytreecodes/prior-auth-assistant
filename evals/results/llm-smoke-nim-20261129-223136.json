@@ -1,0 +1,41 @@
+[
+  {
+    "provider": "nim",
+    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "calls": 3,
+    "parsed": 1.0,
+    "first_try_json": 1.0,
+    "correct": 1.0,
+    "quotes_verbatim": 1.0,
+    "avg_seconds": 13.8,
+    "rows": [
+      {
+        "case": "met",
+        "parsed": true,
+        "attempts": 1,
+        "correct": true,
+        "quotes_verbatim": true,
+        "status": "met",
+        "seconds": 16.5
+      },
+      {
+        "case": "missing_evidence",
+        "parsed": true,
+        "attempts": 1,
+        "correct": true,
+        "quotes_verbatim": true,
+        "status": "missing_evidence",
+        "seconds": 11.9
+      },
+      {
+        "case": "not_met",
+        "parsed": true,
+        "attempts": 1,
+        "correct": true,
+        "quotes_verbatim": true,
+        "status": "not_met",
+        "seconds": 13.1
+      }
+    ]
+  }
+]

@@ -14,3 +14,25 @@ log_file: logs/app.jsonl
 confidence:
   high: 0.85
   medium: 0.6
+
+# LLM providers in failover order (design §10). Keys come from the env vars named here.
+# Models chosen by scripts/llm_smoke.py on 2026-11-29 (Task 2; results in evals/results/);
+# confirmed later by the golden set.
+llm:
+  timeout_seconds: 90
+  backoff_seconds: 2
+  providers:
+    - name: nim
+      base_url: https://integrate.api.nvidia.com/v1
+      model: nvidia/nemotron-3.5-lightning-30b-a3b
+      api_key_env: NVIDIA_API_KEY
+      requests_per_minute: 40
+    - name: openrouter
+      base_url: https://openrouter.ai/api/v1
+      model: nvidia/nemotron-3.5-lightning:free
+      api_key_env: OPENROUTER_API_KEY
+      requests_per_minute: 20
+    - name: ollama  # base URL from OLLAMA_BASE_URL; slow last-resort fallback
+      model: qwen3:4b
+      requests_per_minute: 30
+      reasoning_effort: none  # without this qwen3 "thinks" for 90 s+ on a laptop CPU

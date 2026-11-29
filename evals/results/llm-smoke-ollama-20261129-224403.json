@@ -1,0 +1,35 @@
+[
+  {
+    "provider": "ollama",
+    "model": "qwen3:4b",
+    "calls": 3,
+    "parsed": 0.0,
+    "first_try_json": 0.0,
+    "correct": 0.0,
+    "quotes_verbatim": 0.0,
+    "avg_seconds": 92.1,
+    "rows": [
+      {
+        "case": "met",
+        "parsed": false,
+        "failure": "provider_unavailable",
+        "reason": "all: ollama: APITimeoutError",
+        "seconds": 92.1
+      },
+      {
+        "case": "missing_evidence",
+        "parsed": false,
+        "failure": "provider_unavailable",
+        "reason": "all: ollama: APITimeoutError",
+        "seconds": 92.1
+      },
+      {
+        "case": "not_met",
+        "parsed": false,
+        "failure": "provider_unavailable",
+        "reason": "all: ollama: APITimeoutError",
+        "seconds": 92.1
+      }
+    ]
+  }
+]
