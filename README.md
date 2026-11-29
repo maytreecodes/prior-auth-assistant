@@ -6,14 +6,19 @@ CoverMyMeds/FastAuth already handles PA submission at US Oncology. This agent do
 
 ## Project status
 
-**Current phase:** `02-design` **approved** (2026-11-29), on branch `phase-2-design` waiting for review and merge into `main`. **Next:** `03-build`, which starts once the setup steps below are done.
+**Current phase:** `03-build`, starting 2026-11-29. Setup is done and verified. Claude builds while Maitri reviews asynchronously. **Next:** `04-testing`, after Maitri approves the build.
+
+**How the build is delivered:** as a **stack of feature PRs**, `feat/00-guardrails` → `main`, then `feat/01-skeleton` → `feat/00-…`, and so on.
+- Each PR is opened by Claude Code on Maitri's behalf, with tests written first, the `reviewer` subagent's findings, and CI results.
+- **Only Maitri merges**, bottom-up, using "Create a merge commit".
+- Anything needing her review or a decision is listed in [docs/REVIEW_QUEUE.md](docs/REVIEW_QUEUE.md).
 
 | Phase | Status | Output |
 |---|---|---|
 | 00 — Idea | Done | [docs/00-idea.md](docs/00-idea.md) |
 | 01 — PRD | **Approved 2026-11-29** | [docs/01-prd.md](docs/01-prd.md) |
 | 02 — Design | **Approved 2026-11-29** | [docs/02-design.md](docs/02-design.md) |
-| 03 — Build | Not started | `docs/03-tasks.md` |
+| 03 — Build | **In progress** | `docs/03-tasks.md`, feature PRs, [review queue](docs/REVIEW_QUEUE.md) |
 | 04 — Testing | Not started | `docs/04-test-report.md` |
 
 Each phase ends at a gate. Maitri approves it before the next phase starts. See [CLAUDE.md](CLAUDE.md) for how we work.
@@ -32,18 +37,26 @@ Each phase ends at a gate. Maitri approves it before the next phase starts. See 
 - **Free open-source AI models:** NVIDIA NIM (primary), OpenRouter (backup), Ollama on the laptop (fallback), all through one interface. Embeddings come from a local open-source model.
 - **Policy rules** come from a **reviewed checklist** (`data/criteria/`), with RAG used only to show and verify exact policy quotes. **Citations are checked strictly by code.**
 - **Synthetic patients** from Synthea's free 100-patient FHIR sample, plus a scripted overlay per case.
-- **Test-driven development:** each build task lists its test cases and edge cases first, and tests are written before code. A **Playwright** browser test covers the demo path end to end.
+- **Test-driven development:** each build task lists its test cases and edge cases first, and tests are written before code. A **Playwright** browser test covers the demo path end to end. **GitHub Actions CI** checks every PR.
+- **Safety while Claude works unattended:** CLAUDE.md has git and guardrail rules, and `.claude/settings.json` blocks pushing to `main`, force-pushing, merging or commenting on PRs, editing settings or hooks, and reading `.env`.
+- **Demo switch for unreviewed criteria:** `DEMO_ALLOW_UNREVIEWED_CRITERIA` is off by default. When on, a red "DEMO ONLY" banner shows and handoff is blocked. The normal path is Maitri reviewing the criteria (PR 4).
 
 Full details: [PRD](docs/01-prd.md) · [Design](docs/02-design.md) · [Sources](data/sources.md).
 
 ## Open items
 
-- Maitri to complete the setup steps below (including the frontend-design plugin) before the build starts.
-- Build task 1 picks the exact NIM, OpenRouter and Ollama models with a short smoke test.
+See [docs/REVIEW_QUEUE.md](docs/REVIEW_QUEUE.md) for the live list.
 
 ## Setup (do this before the build phase)
 
-These steps are for Windows 11. They take about 30–45 minutes. **Never paste API keys into chat or commit them.** They go only in your local `.env` file.
+✅ **Done and verified on Maitri's laptop on 2026-11-29:**
+- uv 0.13.10 + Python 3.12.16
+- Docker 29.9 (WSL 2, 4 GB cap)
+- Ollama 0.40 with `qwen3:4b`
+- NIM and OpenRouter keys working
+- gh 2.106
+
+The steps below are kept for collaborators setting up a new machine. They are for Windows 11. They take about 30–45 minutes. **Never paste API keys into chat or commit them.** They go only in your local `.env` file.
 
 ### 1. Python (via uv)
 

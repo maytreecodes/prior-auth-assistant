@@ -41,6 +41,8 @@ AI calls go to **free open-source models**: NVIDIA NIM first, OpenRouter as the 
 | D10 | Citation checks | **Strict.** The quote must appear (after normalising whitespace and case) in the cited policy chunk or FHIR resource, and the cited ID must exist. Otherwise the result is **Unknown**. | Decided |
 | D11 | Patients | Synthea **100-patient FHIR R4 sample** download, about 15 trimmed patients plus a scripted overlay committed; the raw download is gitignored | Decided |
 | D12 | Database host | **Docker**, memory capped at about 4 GB through `.wslconfig`. Fallbacks: Podman, then native Postgres. | Decided |
+| D13 | Delivery (decided 2026-11-29, at build start) | **Stacked feature PRs**, one per feature: `feat/00-guardrails` → `main`, then `feat/01-…` → `feat/00-…`, and so on. Claude pushes `feat/*` and opens PRs labelled "Opened by Claude Code on Maitri's behalf". **Only Maitri merges**, bottom-up, with merge commits. **GitHub Actions CI** runs lint, typecheck and unit tests on every PR. | Decided |
+| D14 | Unreviewed-criteria demo switch (decided 2026-11-29, Maitri's choice "1b") | `DEMO_ALLOW_UNREVIEWED_CRITERIA` env var, **default `false`**. When `true`: a red "UNREVIEWED CRITERIA — DEMO ONLY" banner on every screen, affected cases and audit steps are tagged `unreviewed_criteria`, and **handoff is blocked** for any case that used unreviewed criteria (Claude's proposed safeguard). Must be removed before production. | Decided (handoff block: Proposal) |
 
 ## 3. Architecture
 
@@ -211,6 +213,8 @@ exclusions:
     evidence_needed: [prior_therapy]
 ```
 
+**Demo switch (D14):** with `DEMO_ALLOW_UNREVIEWED_CRITERIA=true`, `FileCriteriaStore` loads unreviewed files instead of refusing them, and marks every result from them `unreviewed_criteria: true`. The UI then shows the red banner, and `approve-handoff` is refused for those cases.
+
 For UHC, the diagnosis criterion is marked `defers_to: nccn` and carries an `fda_label_ref`. This produces the **"Met (FDA-label stand-in)"** result (PRD FR-4a).
 
 ### 6.4 PA requirement lists (`data/pa-requirements/*.yaml`)
@@ -338,7 +342,10 @@ The **numeric score** (0–1) is the share of criteria resolved with verified st
   3. **On failure, retry once, then fail safe to NEEDS_HUMAN_REVIEW** (CLAUDE.md).
 - **Prompts are versioned files** in `prompts/`, e.g. `criterion_eval.v1.md` or `doc_request.v1.md`. The prompt ID and version are stored with each audit step.
 - **Prompt-injection defence:** policy and chart text are passed as clearly delimited **data**. The system prompt says to treat them as data, never instructions. The output schema permits only criterion IDs from the reviewed list.
-- **Model choice:** the exact NIM, OpenRouter and Ollama models are **chosen in the first build task** by a short smoke test (rate limits, JSON reliability), then confirmed by the golden set. Ollama needs a small model of about 3–8B parameters that fits in the laptop's memory.
+- **Model choice:** the exact NIM, OpenRouter and Ollama models are **chosen in the LLM-adapter task** by a short smoke test (rate limits, JSON reliability), then confirmed by the golden set. Ollama needs a small model of about 3–8B parameters that fits in the laptop's memory.
+- **Observed during setup (2026-11-29):**
+  - **NIM:** the key works, with 30 models listed (e.g. `nvidia/nemotron-3.5-lightning-30b-a3b`). That model returns its **reasoning text inside the reply**, so the adapter must strip reasoning before parsing JSON.
+  - **Ollama:** `qwen3:4b` (2.5 GB) is downloaded. It took about 28 s for a one-word reply and also leaks its reasoning, so it is the slow last-resort fallback only.
 
 ## 11. Persistence (Postgres tables, Proposal)
 
@@ -449,6 +456,16 @@ Two more views (from PR #3 review, Proposal):
 
   It runs against the **`FakeLlm` / recorded-response mode** so the result is deterministic and free. An optional live run uses the configured provider.
 - **Lint/typecheck:** `ruff`, `mypy` (backend) and `eslint`, `tsc` (frontend). Run before every commit.
+- **CI (D13):** a GitHub Actions workflow runs on every PR:
+  - backend: ruff, mypy, pytest against a Postgres + pgvector service container
+  - frontend: eslint, tsc, vitest
+
+  It uses `FakeLlm` only, so no secrets are needed. The golden set and live LLM calls never run in CI.
+- **Pinned versions** (pre-fetched into local caches on 2026-11-29; the lockfiles pin them in the build):
+  - Python 3.12.16, FastAPI 0.165.0, Pydantic 2.14.4, SQLAlchemy 2.1.9, Alembic 1.20.1, psycopg 3.3.9, pgvector 0.5.1
+  - **LangGraph 1.2.24** (+ checkpoint-postgres 3.2.1), openai 3.60.0, fastembed 0.9.1 (`BAAI/bge-small-en-v1.5`, 384 dimensions), structlog 26.1.0, pypdf 7.2.0, beautifulsoup4 4.15.0
+  - pytest 9.2.0, ruff 0.17.6, mypy 2.4.1, Playwright 1.65.1
+  - Docker image `pgvector/pgvector:pg17`
 - **Golden set:** `evals/golden/G1…G15.yaml`, each with the input event, patient and expected outcome per drug and per criterion. `evals/run.py --provider nim|openrouter|ollama` reports the PRD §9 metrics:
   - correct path
   - valid citations
@@ -491,7 +508,8 @@ See [05-production-readiness.md](05-production-readiness.md). Additions from des
 
 Every task in `docs/03-tasks.md` will list its **test cases and edge cases first** (TDD, §15).
 
-1. Project skeleton: uv, FastAPI, Docker Postgres, Alembic, config loading, logging (+ `GET /logs`), a single check script that runs tests + lint for backend and frontend (Windows has no `make`)
+0. Guardrails (PR `feat/00-guardrails`): the CLAUDE.md git and unattended-work rules, the permission settings, `docs/REVIEW_QUEUE.md`, these doc updates
+1. Project skeleton: uv, FastAPI, Docker Postgres, Alembic, config loading (including `DEMO_ALLOW_UNREVIEWED_CRITERIA`), logging (+ `GET /logs`), a single check script that runs tests + lint for backend and frontend (Windows has no `make`), **GitHub Actions CI**
 2. LLM adapter + provider smoke test (choose models); `FakeLlm`
 3. Coverage registry tables + `sync_registry.py`; source ingestion, chunking, embeddings, hybrid retrieval
 4. `policy-analyst` extracts criteria YAML → **Maitri reviews**
