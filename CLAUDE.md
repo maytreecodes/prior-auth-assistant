@@ -23,7 +23,13 @@ Product details live in @docs/01-prd.md. Technical design lives in @docs/02-desi
 Phases: `00-idea` → `01-prd` → `02-design` → `03-build` → `04-testing`. Each phase has a doc in `docs/`.
 - At the end of each phase, summarize what's ready and **stop**. Wait until Maitri replies "approved" before starting the next phase.
 - Don't write application code before `docs/02-design.md` is approved.
-- In the build phase, work from the task list in `docs/03-tasks.md`, one task at a time. Each task ships with unit tests.
+- In the build phase, work from the task list in `docs/03-tasks.md`, one task at a time.
+- **Test-driven development (TDD).** Each task in `docs/03-tasks.md` lists its test cases, including edge cases, before any code is written. Then for each task:
+  1. **Red:** write the tests first and run them, confirming they fail for the expected reason. Record that run in the journal entry.
+  2. **Green:** write the smallest code that makes them pass.
+  3. **Refactor:** clean up with the tests still green.
+
+  The edge cases cover at least: empty or missing input, invalid input at boundaries, unsupported payer/drug/code, duplicate events, and the fail-safe paths (parse failure, failed citation check → Unknown / NEEDS_HUMAN_REVIEW). For LLM-dependent steps, unit tests use `FakeLlm`. The golden set is the test-first check for AI behaviour: its expected outcomes are written before prompts are tuned.
 - If a requirement is unclear or conflicts with a doc, ask instead of guessing. If a doc must change, propose the change.
 - **Keep the README current for collaborators.** At every phase gate, before asking for "approved", update `README.md` so someone new can see where the project stands: current phase and status, what each phase produced (with links to its docs), key decisions so far, what's next, and any open items. Setup and run steps also go there once they exist.
 

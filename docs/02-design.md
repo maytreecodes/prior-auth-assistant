@@ -105,6 +105,8 @@ backend/
     config.py               # loads config/*.yaml + env vars
   tests/                    # unit tests (one per task), integration tests
 frontend/                   # React + TS + Vite + Tailwind + shadcn/ui
+  e2e/                      # Playwright end-to-end smoke test
+logs/                       # app.jsonl rotating log file (gitignored)
 config/
   settings.yaml             # thresholds, model names, provider order, auto_submit: false
   payers.yaml               # supported payers, plan types, drugs, HCPCS map
@@ -152,7 +154,7 @@ Each outside system is a Python `Protocol` in `app/ports/`. Business logic depen
 
 ### 6.1 Policy documents and the source register
 
-The source documents live in `data/policies/`, which is gitignored. The **source register moves to [data/sources.md](../data/sources.md)** (committed). It lists every document's URL, retrieval date and SHA-256 hash, and is updated whenever a document is added.
+The source documents live in `data/policies/`, which is gitignored. The **source register moves to [data/sources.md](../data/sources.md)** (committed). It lists every document's URL, retrieval date and SHA-256 hash, and is updated whenever a document is added. It is also loaded into the `policy_documents` table (§11), so the app can query it.
 
 Added in design:
 - the CMS PA initiatives page and the CMS outpatient PA list (retrieved 2026-11-29)
@@ -187,7 +189,7 @@ hcpcs: [J9271, J9277]
 policy_version: "Last review 10/27/2026"
 as_of: 2026-11-28
 source_url: https://www.aetna.com/cpb/medical/data/800_899/0890.html
-reviewed_by: null              # Maitri sets this; runtime refuses files where it is null
+reviewed_by: null              # human sign-off: Maitri sets this after checking each criterion; runtime refuses the file while null
 reviewed_on: null
 indications:
   - id: nsclc-nonsquamous-combo
@@ -266,7 +268,7 @@ stateDiagram-v2
 | `verify_citations` | Strict code check (D10). A failed check downgrades the result to **Unknown** and records why. | No |
 | `score_confidence` | Rule-based High/Medium/Low plus a numeric score (§9) | No |
 | `route` | Decide the case outcome (§8) | No |
-| `build_packet` | Assemble the CoverMyMeds case packet (PRD FR-8) | No |
+| `build_packet` | Assemble the CoverMyMeds case packet (PRD FR-8) from data that is **already verified**: patient and plan, drugs with HCPCS/ICD-10, dose and schedule, criteria results with their checked citations, attached documents | **No, on purpose.** Copying verified facts into a fixed structure is exact work for code. Using an LLM here could reword or drop something after the citation check, letting unverified content reach the insurer. |
 | `draft_doc_request` | Draft the request and pick the recipient (outside lab, referring provider or internal staff). Saved **unsent** for coordinator review. | **Yes** (the wording only; the recipient is chosen by rule) |
 | `draft_care_team_note` | Draft the reasons and alternatives (preferred product, peer-to-peer). Saved **unsent**. | **Yes** (the wording only) |
 | `finalize` | Persist the state transition and audit step | No |
@@ -352,16 +354,38 @@ The **numeric score** (0–1) is the share of criteria resolved with verified st
 | `outbox` | Drafted and sent messages: recipient type, body, status (draft/sent), sent_by |
 | `submissions` | Case packets handed to MockCoverMyMeds: reference number, simulated decision |
 | `approvals` | Approved authorizations (codes, products, dates), used by drift. Seeded for G5. |
-| `policy_chunks` | Chunk text, embedding (`vector`), `tsvector`, document, section, page, version |
+| `policy_chunks` | Chunk text, embedding (`vector`), `tsvector`, document, section, page, version. Links to `policy_documents`. |
+| **Coverage registry** (from PR #3 review) | |
+| `payers` | Payer (UHC, Aetna, CMS/Medicare), active flag |
+| `plans` | Plan type per payer (commercial, traditional Medicare…), `supported` flag |
+| `drugs` | Generic name, brand/biosimilar products, therapeutic class, `supported` flag |
+| `drug_codes` | Product → HCPCS code, effective dates (e.g. Keytruda J9271, Keytruda Qlex J9277, Mvasi Q5107) |
+| `policy_documents` | **The source register in the database**: payer, document type (criteria policy / PA list / CMS page), title, version, URL, retrieved date, SHA-256, local file, status (current / superseded) |
+| `policy_coverage` | Which document covers which payer × plan × drug (e.g. Aetna commercial × bevacizumab → CPB 0685) |
+| `criteria_sets` | One row per reviewed criteria YAML: policy document, file hash, `reviewed_by`, `reviewed_on`, active flag |
+| `pa_requirement_rules` | Loaded from `data/pa-requirements/*.yaml`: payer, plan, code or code range, required, bundle rule, citation |
 | LangGraph checkpoint tables | Resume support only, never read by the UI |
 
 Migrations use Alembic. A `scripts/reset_demo.py` resets the database to its seeded state for demos and evals.
+
+**How the coverage registry works (Proposal, from Maitri's PR #3 comment):**
+- **In the prototype, the reviewed files in git stay the source of truth**: `config/payers.yaml`, `data/sources.md`, `data/criteria/`, `data/pa-requirements/`. Changes to them go through a PR, which is how Maitri reviews them.
+- A `scripts/sync_registry.py` loads them into the registry tables at startup. It **refuses** a criteria file without `reviewed_by`, and **refuses** a document whose file hash doesn't match `data/sources.md`.
+- The app then reads payers, drugs and coverage **from the database**:
+  - every criterion result records the `policy_documents` row it relied on, so the audit trail keeps the exact version even after a policy changes
+  - adding an insurer or drug becomes a data change, not a code change
+  - the UI can show a **coverage matrix** (payer × drug × policy, version, retrieved date)
+- **In production** the direction flips: an admin screen with a review-and-approve workflow writes to these tables directly, and policy-change monitoring marks documents `superseded`.
 
 ## 12. API (Proposal)
 
 | Method + path | Purpose |
 |---|---|
-| `POST /events/ehr-order` | Simulate an EHR order or regimen change (idempotent on `event_id`) |
+| `GET /simulation/scenarios` | List the prepared scenarios for the "Simulate EHR order" dialog (§13.1) |
+| `POST /simulation/ehr-order` | Build an EHR order event from a chosen scenario (or a custom patient + regimen) and post it to `/events/ehr-order` |
+| `POST /events/ehr-order` | Receive an EHR order or regimen-change event (idempotent on `event_id`). In production this is where the real EHR integration delivers events. |
+| `GET /registry/coverage` | Coverage matrix: payer × plan × drug → policy document, version, retrieved date, criteria reviewed by/on |
+| `GET /logs?case_id=…&level=…&since=…` | Recent structured log lines, filtered. **Dev/demo only**: enabled by `expose_logs_api` in config (on by default in the prototype, off in production). See §14. |
 | `GET /cases`, `GET /cases/{id}` | Work queue and case detail (drugs, criteria, citations, confidence, plan-in-program note) |
 | `GET /cases/{id}/outbox`, `GET /cases/{id}/audit` | Outbox tab and audit trail tab |
 | `POST /cases/{id}/nccn-confirmations` | Tick the NCCN checkbox for one criterion result |
@@ -384,18 +408,45 @@ The screens are those in PRD §8:
 
 Built with React + TypeScript + Vite + Tailwind + shadcn/ui, using TanStack Query for data fetching. The UI polls a case while it is `CHECKING`. The frontend-design plugin will guide the visual polish; Maitri installs it before the build.
 
+Two more views (from PR #3 review, Proposal):
+- a **Coverage** page showing the registry matrix
+- a **Logs** tab in case detail showing that case's structured log lines from `GET /logs`, next to the Audit trail tab
+
+### 13.1 How "Simulate EHR order" works (from PR #3 review, Proposal)
+
+**Synthea doesn't run when the button is clicked.** The patients are prepared once, ahead of time, by `scripts/build_patients.py`: about 15 base Synthea patients plus their overlays, written to `data/patients/build/`. The button picks from those prepared patients and sends an order event, exactly as the EHR would when an oncologist signs a treatment plan.
+
+1. The coordinator clicks **Simulate EHR order** (labelled as a simulation). A dialog opens with two choices:
+   - **Demo scenarios.** One-click cards for the 5 demo cases, each showing patient, cancer, plan, regimen and the expected path. The 4 core cases are listed first, then drift.
+   - **Custom order.** Pick any prepared patient, a supported regimen and the payer, plus an optional **Randomise** button. A random combination often lacks the evidence its policy needs, so it will usually (realistically) land in *Needs documents* or *Needs human review*.
+2. The backend builds a treatment-plan event: a new `event_id`, the patient reference, the ordered drugs and the timestamp. It posts the event to `/events/ehr-order`, the same endpoint a real EHR integration would use. That proves the event path end to end.
+3. A case appears in the work queue as `NEW` → `CHECKING`, and the worker runs the workflow.
+4. **Regimen change (drift):** on an `APPROVED` case, a **Simulate regimen change** button sends a regimen-change event for the same patient, e.g. FOLFOX + Mvasi → FOLFIRI + Mvasi.
+5. **Idempotency demo:** a **Resend last event** control sends the same `event_id` again, and the queue shows no duplicate case (golden case G13).
+
 ## 14. Configuration, secrets and logging
 
 - **`config/settings.yaml`:** confidence thresholds, provider order, model names, rate limits, `auto_submit: false`, golden-set paths.
-- **`config/payers.yaml`:** payers, plan types, supported drugs, drug → HCPCS map.
+- **`config/payers.yaml`:** payers, plan types, supported drugs, drug → HCPCS map. Loaded into the coverage registry tables (§11).
 - **Secrets:** env vars only (`NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, `DATABASE_URL`, `OLLAMA_BASE_URL`). `.env.example` is committed and `.env` is gitignored.
 - **Logging:** structured JSON logs (structlog) with `case_id` on every line. **No PHI in logs.** Even though the data is synthetic, logs carry IDs and statuses only, never names, notes or chart text.
+- **Viewing logs (from PR #3 review, Proposal).** The API and worker both write JSON log lines to the console and to a rotating file, `logs/app.jsonl` (gitignored). `GET /logs` reads that file and filters by `case_id`, level and time, so logs can be seen in the UI without a terminal. Because logs contain no PHI by design, exposing them is safe in the prototype. The endpoint is still controlled by `expose_logs_api` and **off in production**, where logs go to a central log platform with access control.
+- **Logs vs audit trail:** the **audit trail** (`agent_steps`, `human_actions`) is the permanent record of *what was decided and why*. **Logs** are operational detail (timings, retries, provider failovers, errors) for debugging.
 
 ## 15. Testing and evaluation
 
-- **Unit tests (pytest)** ship with every task. LLM-dependent code is tested with a **`FakeLlm`** that returns fixed outputs, so tests are free, fast and deterministic.
+- **Test-driven development (Decided, from PR #3 review).** Every task in `docs/03-tasks.md` lists its test cases and edge cases first. Tests are written and seen failing (**red**), then the code makes them pass (**green**), then it is cleaned up (**refactor**). The failing run is recorded in the journal. The minimum edge cases for every task are listed in CLAUDE.md. The `reviewer` checks that the listed cases exist and test behaviour.
+- **Unit tests (pytest).** LLM-dependent code is tested with a **`FakeLlm`** that returns fixed outputs, so tests are free, fast and deterministic.
 - **Integration tests** run against the Docker Postgres, covering idempotency, the state machine and the citation verifier on real chunks.
-- **Frontend:** Vitest for components. A Playwright smoke test of the demo path is a stretch goal.
+- **Frontend:** Vitest for components.
+- **Playwright end-to-end smoke test (Decided, from PR #3 review: required, no longer a stretch goal).** A real browser runs the demo path:
+  1. simulate an order for each of the 4 core scenarios and wait for the expected status
+  2. open case detail and check that citations and the plan-in-program note show
+  3. on a UHC stand-in case, check that approval is blocked until the NCCN box is ticked
+  4. approve a handoff and simulate an insurer decision
+  5. simulate the drift regimen change
+
+  It runs against the **`FakeLlm` / recorded-response mode** so the result is deterministic and free. An optional live run uses the configured provider.
 - **Lint/typecheck:** `ruff`, `mypy` (backend) and `eslint`, `tsc` (frontend). Run before every commit.
 - **Golden set:** `evals/golden/G1…G15.yaml`, each with the input event, patient and expected outcome per drug and per criterion. `evals/run.py --provider nim|openrouter|ollama` reports the PRD §9 metrics:
   - correct path
@@ -437,9 +488,11 @@ See [05-production-readiness.md](05-production-readiness.md). Additions from des
 
 ## 19. Build plan outline (becomes `docs/03-tasks.md` at the start of the build)
 
-1. Project skeleton: uv, FastAPI, Docker Postgres, Alembic, config loading, logging, CI-style `make check`
+Every task in `docs/03-tasks.md` will list its **test cases and edge cases first** (TDD, §15).
+
+1. Project skeleton: uv, FastAPI, Docker Postgres, Alembic, config loading, logging (+ `GET /logs`), CI-style `make check`
 2. LLM adapter + provider smoke test (choose models); `FakeLlm`
-3. Source ingestion, chunking, embeddings, hybrid retrieval
+3. Coverage registry tables + `sync_registry.py`; source ingestion, chunking, embeddings, hybrid retrieval
 4. `policy-analyst` extracts criteria YAML → **Maitri reviews**
 5. PA requirement YAML + `pa_requirements` logic
 6. Synthea selection + overlay script → patient bundles
@@ -448,9 +501,10 @@ See [05-production-readiness.md](05-production-readiness.md). Additions from des
 9. API endpoints + audit trail
 10. MockCoverMyMeds, notifier/outbox, simulated decision, NCCN checkbox
 11. Drift graph + seeded approval
-12. UI: queue, case detail, tabs, actions, "Acting as"
+12. UI: queue, case detail, tabs (Outbox, Audit trail, Logs), actions, "Acting as", Simulate EHR order dialog (§13.1), Coverage page
 13. Golden set (G1–G15) + eval runner + test report
-14. README, production-readiness update, demo script
+14. **Playwright end-to-end smoke test** of the demo path (required)
+15. README, production-readiness update, demo script
 
 ## 20. Terms used in this doc
 

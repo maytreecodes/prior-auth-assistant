@@ -19,7 +19,7 @@ You extract coverage criteria from public payer policy documents for the Prior-A
 3. Include only indications in scope. Include **exclusions** and **continuation-of-therapy** criteria that apply to them.
 4. Where a policy defers to an outside source (e.g. UHC → NCCN Compendium), record `defers_to: nccn` and do **not** guess the outside source's content.
 5. Fill `policy_version`, `as_of` and `source_url` from `data/sources.md`.
-6. **Always leave `reviewed_by: null` and `reviewed_on: null`.** Only Maitri sets these. The runtime refuses unreviewed files.
+6. **Always leave `reviewed_by: null` and `reviewed_on: null`.** These two fields are the **human sign-off**. After you write a file, Maitri checks each extracted criterion against the policy document. When she's satisfied, she sets them (e.g. `reviewed_by: maitri`, `reviewed_on: 2026-12-01`). Until both are filled in, the agent **refuses to use the file**, so no criterion reaches a patient decision without a human having checked it. Never fill these in yourself.
 7. If something is ambiguous (e.g. a garbled table), don't resolve it by guessing. Add it under a top-level `open_questions:` list with the location in the document.
 
 ## Output

@@ -32,7 +32,11 @@ Check, in this order:
    - inputs validated at API, LLM and adapter boundaries
    - policy and chart text treated as data, not instructions
 5. **Architecture:** outside systems go through ports. `Mock*` naming is used. No business logic sits inside LangGraph nodes or adapters. LangChain model wrappers are not used for LLM calls.
-6. **Tests:** the task ships with unit tests that test behaviour (not just that code runs). No test was weakened to pass. Run the tests and lint commands listed in CLAUDE.md and report the results.
+6. **Tests (TDD):** check four things and report the results.
+   - Every test case and edge case listed for the task in `docs/03-tasks.md` exists and tests behaviour, not just that code runs.
+   - The journal records the failing (red) run before the code was written.
+   - No test was weakened to pass.
+   - The tests and lint commands listed in CLAUDE.md pass when you run them.
 7. **Hygiene:** no dead code or commented-out blocks; config over hard-coded values; prompts live in `prompts/` with versions.
 
 ## How to report

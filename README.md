@@ -32,6 +32,7 @@ Each phase ends at a gate. Maitri approves it before the next phase starts. See 
 - **Free open-source AI models:** NVIDIA NIM (primary), OpenRouter (backup), Ollama on the laptop (fallback), all through one interface. Embeddings come from a local open-source model.
 - **Policy rules** come from a **reviewed checklist** (`data/criteria/`), with RAG used only to show and verify exact policy quotes. **Citations are checked strictly by code.**
 - **Synthetic patients** from Synthea's free 100-patient FHIR sample, plus a scripted overlay per case.
+- **Test-driven development:** each build task lists its test cases and edge cases first, and tests are written before code. A **Playwright** browser test covers the demo path end to end.
 
 Full details: [PRD](docs/01-prd.md) · [Design](docs/02-design.md) · [Sources](data/sources.md).
 
