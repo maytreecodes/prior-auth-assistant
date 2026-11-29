@@ -37,6 +37,8 @@ def migrated_db_url() -> Iterator[str]:
 
 REGISTRY_TABLES = (
     "policy_chunks",
+    "pa_requirement_rules",
+    "pa_requirement_sets",
     "policy_coverage",
     "criteria_sets",
     "policy_documents",

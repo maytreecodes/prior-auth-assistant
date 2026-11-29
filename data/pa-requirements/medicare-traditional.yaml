@@ -1,0 +1,15 @@
+# Traditional Medicare (fee-for-service) has no PA program for these drugs (design §6.4).
+# This is a citation of ABSENCE: the CMS page lists its current PA programs (hospital outpatient
+# services, ambulance transport, DMEPOS, ...) and none covers office-infused cancer drugs.
+# So confidence is Medium, never High.
+plan: medicare-traditional
+document: cms-ffs-pa-initiatives
+bundle: per_drug
+rules: []
+default:
+  required: false
+  confidence: medium
+  section: "Prior Authorization and Pre-Claim Review Initiatives > Current Initiatives"
+  # The complete list of current CMS fee-for-service PA initiatives; none covers office-infused drugs.
+  quote: "Find out about the initiatives currently in place: Prior Authorization for Certain Hospital Outpatient Department (OPD) Services Prior Authorization of Repetitive, Scheduled Non-Emergent Ambulance Transport (RSNAT) Prior Authorization Process for Certain Durable Medical Equipment, Prosthetics, Orthotics, and Supplies (DMEPOS) Items Review Choice Demonstration for Home Health Services Review Choice Demonstration for Inpatient Rehabilitation Facility Services"
+  note: "No CMS prior authorization program covers these drugs for traditional Medicare (citation of absence)"

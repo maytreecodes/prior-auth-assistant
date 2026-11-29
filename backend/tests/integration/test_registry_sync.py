@@ -60,7 +60,8 @@ def workspace(tmp_path: Path) -> dict[str, Path]:
         encoding="utf-8",
     )
     (tmp_path / "payers.yaml").write_text(CATALOG, encoding="utf-8")
-    return {"root": tmp_path, "policies": policies, "criteria": criteria}
+    (tmp_path / "pa").mkdir()
+    return {"root": tmp_path, "policies": policies, "criteria": criteria, "pa": tmp_path / "pa"}
 
 
 def _sync(ws: dict[str, Path], engine: Engine, demo: bool = False):  # type: ignore[no-untyped-def]
@@ -70,6 +71,7 @@ def _sync(ws: dict[str, Path], engine: Engine, demo: bool = False):  # type: ign
         sources=load_sources(ws["root"] / "sources.md"),
         policies_dir=ws["policies"],
         criteria_dir=ws["criteria"],
+        pa_requirements_dir=ws["pa"],
         demo_allow_unreviewed_criteria=demo,
     )
 
@@ -455,3 +457,111 @@ def test_blank_reviewer_is_refused_by_the_sync(
         _criteria_yaml(reviewed_by='""'), encoding="utf-8"
     )
     assert _sync(workspace, clean_engine).criteria["doc-ok--pembrolizumab"].startswith("refused")
+
+
+def _pa_list(
+    document: str = "doc-ok",
+    quote: str = "Must be MSI-H for J9271.",
+    plan: str = "aetna-commercial",
+) -> str:
+    return f"""
+plan: {plan}
+document: {document}
+bundle: per_drug
+rules:
+  - {{codes: [J9271], required: true, section: Policy, quote: "{quote}"}}
+default: {{required: false, confidence: high, section: Policy, quote: "Must be MSI-H for J9271.", note: Not listed}}
+"""
+
+
+def _write_pa(ws: dict[str, Path], text: str, name: str = "aetna-commercial.yaml") -> None:
+    (ws["pa"] / name).write_text(text, encoding="utf-8")
+
+
+def test_verified_pa_list_is_loaded_with_its_rules(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _write_pa(workspace, _pa_list())
+    assert _sync(workspace, clean_engine).pa_lists == {"aetna-commercial": "active"}
+    with clean_engine.connect() as conn:
+        rules = conn.execute(
+            text(
+                "SELECT matcher, required, quote FROM pa_requirement_rules"
+                " WHERE plan_id='aetna-commercial' ORDER BY seq"
+            )
+        ).all()
+        bundle = conn.execute(text("SELECT bundle FROM pa_requirement_sets")).scalar()
+    assert [(r.matcher, r.required) for r in rules] == [("codes:J9271", True), ("default", False)]
+    assert bundle == "per_drug"
+
+
+def test_pa_list_with_a_non_verbatim_quote_is_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _write_pa(workspace, _pa_list(quote="Every drug needs PA forever."))
+    assert _sync(workspace, clean_engine).pa_lists == {
+        "aetna-commercial": "refused_quote_not_found"
+    }
+    with clean_engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM pa_requirement_rules")).scalar() == 0
+
+
+def test_pa_list_citing_a_tampered_document_is_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _write_pa(workspace, _pa_list(document="doc-tampered"))
+    assert _sync(workspace, clean_engine).pa_lists == {
+        "aetna-commercial": "refused_document_not_current"
+    }
+
+
+def test_pa_list_for_an_unknown_plan_is_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _write_pa(workspace, _pa_list(plan="cigna-commercial"), name="cigna-commercial.yaml")
+    assert _sync(workspace, clean_engine).pa_lists == {"cigna-commercial": "refused_unknown_plan"}
+
+
+def test_invalid_pa_list_is_refused_not_fatal(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _write_pa(workspace, "plan: aetna-commercial\nrules: oops\n")
+    report = _sync(workspace, clean_engine)
+    assert report.pa_lists == {"aetna-commercial": "refused_invalid"}
+    assert report.documents["doc-ok"] == "current"
+
+
+def test_pa_list_whose_codes_are_not_in_its_quote_is_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _write_pa(workspace, _pa_list().replace("codes: [J9271]", "codes: [J9045]"))
+    assert _sync(workspace, clean_engine).pa_lists == {
+        "aetna-commercial": "refused_codes_not_in_quote"
+    }
+
+
+def test_pa_file_named_for_another_plan_is_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _write_pa(workspace, _pa_list(), name="wrong-name.yaml")
+    assert _sync(workspace, clean_engine).pa_lists == {"wrong-name": "refused_invalid"}
+
+
+def test_pa_sync_twice_gives_the_same_rows(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _write_pa(workspace, _pa_list())
+
+    def rows() -> list[tuple[object, ...]]:
+        with clean_engine.connect() as conn:
+            return [
+                tuple(r)
+                for r in conn.execute(
+                    text("SELECT * FROM pa_requirement_rules ORDER BY plan_id, seq")
+                )
+            ]
+
+    _sync(workspace, clean_engine)
+    first = rows()
+    _sync(workspace, clean_engine)
+    assert rows() == first and len(first) == 2

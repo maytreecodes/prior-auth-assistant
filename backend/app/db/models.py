@@ -121,3 +121,30 @@ class PolicyChunk(Base):
             postgresql_ops={"embedding": "vector_cosine_ops"},
         ),
     )
+
+
+class PaRequirementSet(Base):
+    """One plan's PA list file. `status` is `active` only if every quote verified."""
+
+    __tablename__ = "pa_requirement_sets"
+    plan_id: Mapped[str] = mapped_column(String, primary_key=True)
+    document_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    file_path: Mapped[str] = mapped_column(String)
+    file_sha256: Mapped[str] = mapped_column(String(64))
+    bundle: Mapped[str | None] = mapped_column(String, nullable=True)
+    status: Mapped[str] = mapped_column(String)
+
+
+class PaRequirementRule(Base):
+    __tablename__ = "pa_requirement_rules"
+    plan_id: Mapped[str] = mapped_column(
+        ForeignKey("pa_requirement_sets.plan_id", ondelete="CASCADE"), primary_key=True
+    )
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # "codes:J9271,J9277" | "range:J9000-J9999" | "prefix:Q" | "default"
+    matcher: Mapped[str] = mapped_column(String)
+    required: Mapped[bool] = mapped_column(Boolean)
+    confidence: Mapped[str] = mapped_column(String)
+    section: Mapped[str] = mapped_column(Text)
+    page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    quote: Mapped[str] = mapped_column(Text)

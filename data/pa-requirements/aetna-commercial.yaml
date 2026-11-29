@@ -1,0 +1,61 @@
+# Which drugs need PA (precertification) under Aetna commercial plans (design §6.4).
+# Source: Aetna participating provider precertification list, updated December 1, 2026.
+# Every quote is verified verbatim against the hash-checked document by the registry sync.
+plan: aetna-commercial
+document: aetna-precert-list
+bundle: per_drug  # each drug that needs PA is its own request
+rules:
+  - codes: [J9271, J9277]
+    required: true
+    section: "Other drugs and medical injectables > PD1/PDL1 drugs"
+    page: 31
+    quote: "PD1/PDL1 drugs (precertification required for the drug and site of care): … Keytruda (pembrolizumab, J9271) Keytruda Qlex (pembrolizumab and berahyaluronidase alfa-pmph, J9277)"
+  - codes: [J9035]
+    required: true
+    section: "Other drugs and medical injectables > Avastin"
+    page: 20
+    quote: "Avastin (bevacizumab, J9035) — precertification required for the drug and site of care for oncology indications only"
+  - codes: [Q5107]
+    required: true
+    section: "Other drugs and medical injectables > Mvasi"
+    page: 29
+    quote: "Mvasi (bevacizumab-awwb, Q5107) — precertification required for the drug and site of care for oncology indications only"
+  - codes: [Q5118]
+    required: true
+    section: "Other drugs and medical injectables > Zirabev"
+    page: 35
+    quote: "Zirabev (bevacizumab-bvzr, Q5118) — precertification required for the drug and site of care for oncology indications only"
+  - codes: [Q5126]
+    required: true
+    section: "Other drugs and medical injectables > Alymsys"
+    page: 19
+    quote: "Alymsys (bevacizumab, Q5126) — precertification required for the drug and site of care for oncology indications only"
+  - codes: [Q5129]
+    required: true
+    section: "Other drugs and medical injectables > Vegzelma"
+    page: 34
+    quote: "Vegzelma (bevacizumab-adcd, Q5129) — precertificatoin required for the drug and site of care for oncology indications"
+  - codes: [Q5160]
+    required: true
+    effective_from: 2026-10-01
+    section: "Other drugs and medical injectables > Jobevne"
+    page: 28
+    quote: "Jobevne (bevacizumab-nwgd, Q5160)— precertification required for the drug and site of care effective October 1, 2026"
+  # Branded pemetrexed (golden case G15): listed for commercial members from July 1, 2026.
+  - codes: [J9304]
+    required: true
+    effective_from: 2026-07-01  # commercial members
+    section: "Other drugs and medical injectables > Pemfexy"
+    page: 32
+    quote: "Pemfexy (pemetrexed, J9304) — precertification required for Medicare Advantage members. precertification required for commercial members effective July 1, 2026"
+# Anything not named above is not on the list, so no PA (e.g. generic carboplatin J9045,
+# pemetrexed J9305, oxaliplatin J9263, fluorouracil J9190, leucovorin J0640).
+default:
+  required: false
+  # Medium: the list itself says "Drugs newly approved by the FDA may require precertification
+  # review" and gives a phone line for injectable medications not listed.
+  confidence: medium
+  section: "Participating provider precertification list (title page)"
+  page: 1
+  quote: "Participating provider precertification list for Aetna® Updated December 1, 2026"
+  note: "Not on the Aetna precertification list (updated December 1, 2026)"

@@ -37,6 +37,7 @@ from app.ingest.parsers import parse_document
 from app.logging_setup import get_logger
 from app.registry.catalog import Catalog
 from app.registry.sources import SourceEntry
+from app.registry.sync_pa import sync_pa_lists
 
 log = get_logger()
 
@@ -45,6 +46,7 @@ log = get_logger()
 class SyncReport:
     documents: dict[str, str] = field(default_factory=dict)
     criteria: dict[str, str] = field(default_factory=dict)
+    pa_lists: dict[str, str] = field(default_factory=dict)
 
 
 def _sha256(path: Path) -> str:
@@ -292,6 +294,7 @@ def sync_registry(
     sources: dict[str, SourceEntry],
     policies_dir: Path,
     criteria_dir: Path,
+    pa_requirements_dir: Path,
     demo_allow_unreviewed_criteria: bool,
 ) -> SyncReport:
     report = SyncReport()
@@ -304,5 +307,13 @@ def sync_registry(
         report.criteria = _sync_criteria(
             session, report.documents, texts, criteria_dir, demo_allow_unreviewed_criteria
         )
-    log.info("registry_synced", documents=report.documents, criteria=report.criteria)
+        report.pa_lists = sync_pa_lists(
+            session, catalog, report.documents, texts.text, pa_requirements_dir
+        )
+    log.info(
+        "registry_synced",
+        documents=report.documents,
+        criteria=report.criteria,
+        pa_lists=report.pa_lists,
+    )
     return report
