@@ -97,7 +97,7 @@ Run unit tests and lint before every commit. Don't commit failing tests.
 ## Subagents (in `.claude/agents/`)
 Use them for independence and focused context, not for parallel building. Main-session Claude builds the code.
 - `reviewer`: reviews the diff at the end of each task for correctness, security, PHI leaks and adherence to this file. It did not write the code.
-- `policy-analyst`: reads payer policy PDFs and extracts structured criteria with citations into `data/policies/`.
+- `policy-analyst`: reads the payer policy documents in `data/policies/` (gitignored source files) and extracts structured criteria with citations into `data/criteria/` (committed, and reviewed by Maitri before use).
 - `evaluator`: runs the golden set and the tests, then writes results to `docs/04-test-report.md`.
 
 Log each subagent's findings in the build journal, along with what was fixed.

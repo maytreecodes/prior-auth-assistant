@@ -113,3 +113,58 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 **Verification:** Docs only. Links point to files that exist.
 
 **Production note:** None.
+
+### 2026-11-29 14:18 — 02-design — Design interview and design doc draft
+
+**Maitri asked/decided:**
+- Started Phase 2 on branch `phase-2-design`.
+- Assigned items closed:
+  - the UHC URL is confirmed (identical SHA-256)
+  - the CMS source for "no PA required" is found
+- **Patients:** asked "Can we not use this?" about the Synthea downloads page. Decided to use the 100-patient FHIR R4 sample, commit only about 15 trimmed patients plus the overlay script, and keep the 36 MB download out of git.
+- **Stack:** **Option B** (Python + FastAPI + Postgres/pgvector in Docker), "with just 1 change": no Java. Asked why Docker rather than native Postgres, then chose Docker.
+- **Agent shape:** a workflow. **Policy knowledge:** the checked list plus RAG for quotes.
+- **Models:** asked for free alternatives to the paid Anthropic API, explored Hugging Face, the Azure free credit, then Groq, Cerebras, OpenRouter and NVIDIA NIM. Decided: **NIM primary, OpenRouter backup, Ollama fallback**.
+- Embeddings: local open-source model. UI: React + TS + Vite + Tailwind + shadcn/ui.
+- Asked for the LangGraph vs plain Python trade-offs in detail ("leaning towards langraph"), then decided: **"Go with LangGraph used your way"**.
+- Postgres job table; YAML criteria with `reviewed_by`; "Acting as" picker; strict citation checks.
+- Will do all installs and sign-ups herself, and asked for step-by-step instructions before the build.
+
+**Claude did:**
+- Verified the UHC URL by download and hash. Found and saved the CMS PA initiatives page and the CMS outpatient PA list to `data/policies/`.
+- Checked this machine: Node 24 and git only. No Python, Java or Docker. 12 GB RAM, 4-core CPU, integrated GPU.
+- Researched the free model options from provider sources:
+  - Azure credits can't pay for Claude on Foundry
+  - Hugging Face's free tier is about $0.10/month
+  - Cerebras is now a $5 trial
+  - OpenRouter allows 50 free requests/day (1,000 after $10)
+  - NIM is free and rate-limited, for prototyping
+  - Groq's limits are too tight for our prompt sizes
+- Read the Synthea downloads page and its licence.
+- Wrote:
+  - `docs/02-design.md`
+  - `data/sources.md` (the source register moves here from PRD §12)
+  - `.claude/agents/`: `reviewer.md`, `policy-analyst.md`, `evaluator.md` (CLAUDE.md referenced them but they didn't exist)
+  - `.env.example`
+  - the README status and setup instructions
+  - updates to `docs/05-production-readiness.md`
+- Changed:
+  - CLAUDE.md: `policy-analyst` now writes to `data/criteria/`, since `data/policies/` is gitignored (approved with design Q3)
+  - `.gitignore`: added `data/patients/raw/`
+
+**Claude proposed, Maitri changed/rejected:**
+- Claude recommended Option A (all TypeScript, SQLite). Maitri chose Option B.
+- Claude recommended plain Python over LangGraph. Maitri chose LangGraph, with Claude's guardrails.
+- Claude's first model recommendation was Claude Opus 5.5 (paid). Maitri asked for free options, and the free provider chain replaced it. No Claude adapter is planned (she chose option a, without the Claude comparison).
+- Claude's first patient plan was running Synthea locally with a portable Java. Maitri pointed to the downloadable sample, which needs no Java.
+- Design details labelled "Proposal" in 02-design.md are still to be approved:
+  - repo layout
+  - routing priority rule
+  - confidence rules
+  - provider failover
+  - API and table details
+  - build-plan outline
+
+**Verification:** Docs and config only, no application code. Source files hashed. The UHC URL was verified by identical SHA-256.
+
+**Production note:** Free LLM tiers are for synthetic data only. Production needs a BAA-covered or self-hosted model. See `docs/05-production-readiness.md`.
