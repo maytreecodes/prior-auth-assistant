@@ -25,6 +25,7 @@ Phases: `00-idea` → `01-prd` → `02-design` → `03-build` → `04-testing`. 
 - Don't write application code before `docs/02-design.md` is approved.
 - In the build phase, work from the task list in `docs/03-tasks.md`, one task at a time. Each task ships with unit tests.
 - If a requirement is unclear or conflicts with a doc, ask instead of guessing. If a doc must change, propose the change.
+- **Keep the README current for collaborators.** At every phase gate, before asking for "approved", update `README.md` so someone new can see where the project stands: current phase and status, what each phase produced (with links to its docs), key decisions so far, what's next, and any open items. Setup and run steps also go there once they exist.
 
 ## Build journal: proof of what Maitri did vs what Claude did
 Three layers of evidence:

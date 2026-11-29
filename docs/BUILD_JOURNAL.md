@@ -94,3 +94,22 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 **Verification:** No code. Downloaded files were checked by grepping for key phrases and hashed with SHA-256. `data/policies/` is gitignored (an existing `.gitignore` rule), so the policy files are **not** in the commit. The PRD's source register is the record of where they came from. The GitHub CLI (`gh`) isn't installed on this machine, so Claude couldn't open the PR from the CLI.
 
 **Production note:** Policy files are fetched by hand and recorded with a hash. Production needs scheduled re-fetching, version comparison and alerts on change (policy-change monitoring, in `05-production-readiness.md`).
+
+### 2026-11-29 13:27 — 01-prd — README kept current at every phase gate
+
+**Maitri asked/decided:** "keep the readme updated after every phase as well so if I am collaborating I know whats happening, add that as a rule to claude.md"
+
+**Claude did:**
+- Added a rule to `CLAUDE.md` under "How we work": at every phase gate, before asking for "approved", update `README.md` with:
+  - the current phase and status
+  - what each phase produced, with links
+  - key decisions so far
+  - what's next
+  - open items
+- Rewrote `README.md` with a project-status table, the key PRD decisions, open items, a repo guide, and a setup placeholder.
+
+**Claude proposed, Maitri changed/rejected:** None.
+
+**Verification:** Docs only. Links point to files that exist.
+
+**Production note:** None.
