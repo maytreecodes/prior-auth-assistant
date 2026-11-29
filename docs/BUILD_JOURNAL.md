@@ -1,0 +1,96 @@
+# Build Journal
+
+Append-only. Each entry records what Maitri asked or decided and what Claude did. Format is defined in [CLAUDE.md](../CLAUDE.md).
+
+---
+
+### 2026-11-29 13:02 — 01-prd — PRD interview, source check, PRD draft
+
+**Maitri asked/decided:**
+- Asked for a PRD interview in small batches, then a ~10-bullet summary to approve, then the PRD draft. Created branch `phase-1-prd`.
+- **Users:** the PA coordinator is the primary persona. The care team only receives notifications. A review screen for the oncologist or nurse is a later phase. Confirmed Claude's description of today's workflow.
+- **Scope:** UHC and Aetna **commercial** only, plus one traditional Medicare "no PA required" patient. Medicare Advantage is out (it needs its own policies). Stretch: the CMS Coverage API. Asked Claude to check which drug × insurer combinations the PDFs actually cover before locking scope.
+- **Regimen:** split the full regimen and show "No PA needed" for backbone drugs. After seeing the PA lists, she refined this: decide per drug from each plan's real list, showing the contrast between Aetna (no PA for the backbone) and UHC (PA for every drug, bundled into one regimen request).
+- Asked whether public documents could make the demo closer to real, and whether a brain-tumour use case would help. Accepted Claude's recommendation:
+  - keep lung/colorectal, pembrolizumab/bevacizumab, UHC/Aetna
+  - add the real PA lists and Aetna's bevacizumab policy
+  - Cigna/Anthem as a backup
+- **NCCN gap:** use public FDA labels as the stand-in and mark the NCCN criterion "needs human verification".
+- **Patients:** Synthea in FHIR format with a scripted per-case overlay in the repo. Time-boxed to ~2 h, with hand-written FHIR JSON as the fallback, to be noted in the journal.
+- **No brain metastases.** Keep the lung case simple.
+- **CoverMyMeds:** mock handoff plus a "simulate insurer decision" button, clearly labelled as a simulation.
+- **UI:** outbox and audit trail become tabs inside case detail instead of separate views. The UI should be **polished** (this changes 00-idea, which had polish out of scope). Remind her to install the frontend-design plugin before the build phase.
+- **Metrics:** golden set of **10–15 cases** with edge cases (policy silent, conflicting chart, unsupported insurer or drug), plus a metric for correctly answering "unknown".
+- **Priorities:**
+  - Must: the 4 core cases, citations, "unknown" behaviour, human approval, golden set
+  - Should: polished UI, drift case, Synthea
+  - Could: CMS API, Cigna backup, Aetna preferred-biosimilar rule
+- Document requests: the agent drafts them and picks the recipient; the coordinator reviews and sends. Confidence: High/Medium/Low with reasons, numeric score in the audit trail, thresholds in config. Site of care is out of scope. Record every source URL with its retrieval date.
+- **Drift case:** move to UHC (FOLFOX + Mvasi approved → FOLFIRI + Mvasi), citing UHC's new-authorization rule. Keep Aetna Keytruda → Keytruda Qlex as a golden-set edge case. Show the policy version and "as of" date on every citation. Policy-change monitoring is production work. Add the plan-in-program flag and the "confirm against the member's benefit document" note.
+- **Approved the summary with three PRD changes:**
+  1. a "What already exists" section that frames the gaps as hypotheses to validate
+  2. seed the drift case's existing approval as test data
+  3. expand the production work list and use it to seed 05-production-readiness
+
+**Claude did:**
+- Ran the interview in 5 batches (18 questions), with plain-language explanations per CLAUDE.local.md.
+- **Coverage check of `data/policies/`:**
+  - The UHC PDF (policy 2026D0030AR, effective 09/01/2026) covers both drugs. Its clinical criteria defer to the NCCN Compendium. Its only explicit criterion for these drugs is the preferred-product rule (Mvasi preferred over Avastin and the other biosimilars).
+  - The Aetna PDF is CPB 0890, **pembrolizumab only**, confirming Maitri's hunch. It is a 161-page "Microsoft Print to PDF" file with no text layer. Claude OCR'd it in the scratchpad with Windows' built-in PDF and OCR APIs; no repo files were changed.
+- **Web search and reading** of public UHC and Aetna pages (with Maitri's OK), using a `web-fetch` subagent and local text extraction of the Aetna precert PDF. Findings:
+  - UHC requires PA for all injectable chemo (J9000–J9999, Q codes, leucovorin J0640), reviewed per regimen.
+  - UHC states the drift rule ("adding a new injectable chemotherapy drug… will require new authorization").
+  - Aetna's precert list (updated 12/01/2026) requires PA for Keytruda, Keytruda Qlex, Avastin and the biosimilars, but not for generic carboplatin, pemetrexed, oxaliplatin, fluorouracil or leucovorin.
+  - Aetna CPB 0685 covers bevacizumab for CRC and non-squamous NSCLC.
+- Wrote `docs/01-prd.md`, seeded `docs/05-production-readiness.md`, and started this journal.
+- Saved a Claude memory to remind Maitri about the frontend-design plugin before the build phase.
+
+**Claude proposed, Maitri changed/rejected:**
+- Claude proposed a lung case with brain metastases. Maitri rejected it ("keep the lung case simple").
+- Claude proposed six separate views. Maitri changed outbox and audit trail into tabs inside case detail, and moved the UI from unpolished to polished.
+- Claude proposed the 5 demo cases as the golden set. Maitri expanded it to 10–15 cases with edge cases and added the "correct unknown" metric.
+- Claude first proposed an Aetna drift case (Keytruda → Keytruda Qlex). Maitri asked for UHC's drift rule to be cited, so Claude proposed moving drift to UHC. Maitri accepted and kept the Aetna case as a golden-set edge case.
+- Claude first proposed a `MockCompendium` for the NCCN gap. After reading that UHC's policy itself falls back to FDA labelling, Claude proposed FDA labels as the stand-in, and Maitri accepted.
+- Correction by data, not by either party: Claude's early assumption that backbone chemo needs no PA held only for Aetna. The UHC PA page showed every injectable chemo drug needs PA, and Maitri updated the decision.
+
+**Verification:** No code, so no tests. The source facts were checked against the documents: UHC PDF text, Aetna CPB 0890 via OCR, the UHC PA page and Aetna CPB 0685 via web fetch, and the Aetna precert list via text extraction. Not yet verified:
+- whether the UHC PDF URL serves the same version as the in-repo file
+- the scrambled UHC pembrolizumab table, left for the `policy-analyst` subagent
+- the CPB 0685 dates, which came from a model summary rather than verbatim text
+
+**Production note:** All payer documents are public. NCCN is replaced by an FDA-label stand-in. EHR, eligibility, CoverMyMeds and notifications will be `Mock*` adapters. Production needs are listed in `docs/05-production-readiness.md`. Open questions are in PRD §13.
+
+### 2026-11-29 13:18 — 01-prd — Phase gate: PRD approved, sources downloaded
+
+**Maitri asked/decided:**
+- **"Approved"** Phase 1.
+- Chose Claude's proposal for the NCCN gap: a "Met (FDA-label stand-in)" result with a required coordinator checkbox confirming NCCN before approval, recorded in the audit trail.
+- Assigned two items to the design phase: finding the CMS source for "no PA required", and confirming the UHC URL by matching the policy number and effective date to her file.
+- Approved golden-set cases G7–G15 as written.
+- Asked Claude to download the Aetna bevacizumab policy, the Aetna PA list and UHC's PA page into `data/policies` and record their retrieval dates.
+- Asked Claude to commit, push and open a PR into `main`. She will review and merge it.
+
+**Claude did:**
+- Downloaded three public documents (all HTTP 200) on 2026-11-29:
+  - `aetna-cpb-0685-bevacizumab.html`
+  - `aetna-2026-precert-list.pdf`
+  - `uhc-oncology-injectable-chemo-pa.html`
+- Checked each file contains the expected content:
+  - CPB 0685 has its "Requires Precertification" note
+  - the precert list is "Updated December 1, 2026" and lists Keytruda (J9271)
+  - the UHC page has its "new authorization" and "NCCN regimens" text
+- Confirmed the CPB 0685 dates verbatim (effective 05/14/2004, last review 04/07/2026, next review 01/28/2027). The earlier entry had flagged these as coming from a model summary.
+- Updated `docs/01-prd.md`:
+  - marked the phase approved
+  - added FR-4a and the "Met (FDA-label stand-in)" result
+  - FR-13 now records the checkbox in the audit trail
+  - marked G7–G15 approved
+  - turned §12 into a source register with local file, retrieval date and SHA-256 hash
+  - marked §13 items as resolved or assigned to design
+- Committed the Phase 1 docs to `phase-1-prd` and pushed.
+
+**Claude proposed, Maitri changed/rejected:** None this step. Maitri adopted the FDA-label stand-in + checkbox proposal as written.
+
+**Verification:** No code. Downloaded files were checked by grepping for key phrases and hashed with SHA-256. `data/policies/` is gitignored (an existing `.gitignore` rule), so the policy files are **not** in the commit. The PRD's source register is the record of where they came from. The GitHub CLI (`gh`) isn't installed on this machine, so Claude couldn't open the PR from the CLI.
+
+**Production note:** Policy files are fetched by hand and recorded with a hash. Production needs scheduled re-fetching, version comparison and alerts on change (policy-change monitoring, in `05-production-readiness.md`).
