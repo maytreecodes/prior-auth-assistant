@@ -1,0 +1,25 @@
+# Source register
+
+Every public document the agent relies on. The files themselves are in `data/policies/` (gitignored). Re-download from the URL and compare the SHA-256 hash to confirm a copy is identical.
+
+| Document | Local file (`data/policies/`) | Version / date | URL | Retrieved | SHA-256 |
+|---|---|---|---|---|---|
+| UHC Oncology Medication Clinical Coverage (Commercial and Individual Exchange) | `uhc-oncology-medication.pdf` | 2026D0030AR, effective 09/01/2026 | https://www.uhcprovider.com/content/dam/provider/docs/public/policies/comm-medical-drug/oncology-medication-clinical-coverage-policy.pdf | 2026-11-28 (Maitri). URL **confirmed** 2026-11-29: identical hash. | `042617091794de442521986eff3a14d4bb223f3c1fbd10b8f8262e5def4328c1` |
+| UHC PA for injectable chemotherapy and related cancer therapies | `uhc-oncology-injectable-chemo-pa.html` | No date on page ("© 2026") | https://www.uhcprovider.com/en/prior-auth-advance-notification/oncology-prior-auth/oncology-injectable-chemo-prior-auth.html | 2026-11-29 (Claude) | `c0a8acad47c84ecc5ac2b8b5d56390bfeea3351d60295d450065e86a86d641ab` |
+| Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex) | `aetna-cpb-0890-pembrolizumab.pdf` (image-only print) | Last review 10/27/2026 | https://www.aetna.com/cpb/medical/data/800_899/0890.html | 2026-11-28 (Maitri) | `541f792b565d0f9aac2c46cc8aedadb7ea78d12173abe69b78bcf6f9ee96969b` |
+| Aetna CPB 0685: Bevacizumab for Non-Ocular Indications | `aetna-cpb-0685-bevacizumab.html` | Effective 05/14/2004; last review 04/07/2026; next review 01/28/2027 | https://www.aetna.com/cpb/medical/data/600_699/0685.html | 2026-11-29 (Claude) | `0758a180de5f631989bf67871ffb0f33682de279f3cd3a89c2032f93af2a4121` |
+| Aetna participating provider precertification list | `aetna-2026-precert-list.pdf` | Updated December 1, 2026 | https://www.aetna.com/content/dam/aetna/pdfs/aetnacom/healthcare-professionals/2026_Precert_List.pdf | 2026-11-29 (Claude) | `04f8293ac6c48019be12698fdb9c55aa19767db031cbeae8913f86cf799317e6` |
+| CMS: Prior Authorization and Pre-Claim Review Initiatives (Medicare fee-for-service) | `cms-ffs-pa-initiatives.html` | No date on page | https://www.cms.gov/data-research/monitoring-programs/medicare-fee-service-compliance-programs/prior-authorization-and-pre-claim-review-initiatives | 2026-11-29 (Claude) | `3537906b10919f4767770ec906d6e9da4c96c2eb88a8912e653722f9432b9233` |
+| CMS-1717-FC: Final list of outpatient department services that require PA (Table 65) | `cms-opd-pa-list-cms-1717-fc.pdf` | Federal Register Vol. 84, No. 218, 11/12/2019 (original list) | https://www.cms.gov/files/document/cpi-opps-pa-list-services.pdf | 2026-11-29 (Claude) | `f201e0f897e6d1d76313d0860cd7790baca5e34d677d60a60f5256ea44bc64d6` |
+
+## Planned (build phase)
+
+| Document | Why |
+|---|---|
+| Aetna CPB 0890 as HTML | Text source of record, replacing the image-only PDF |
+| FDA labels (DailyMed) for pembrolizumab and bevacizumab | The NCCN stand-in for UHC (PRD FR-4a) |
+| Synthea 100-patient FHIR R4 sample: https://synthetichealth.github.io/synthea-sample-data/downloads/latest/synthea_sample_data_fhir_latest.zip | Base synthetic patients ("free from cost, privacy, and security restrictions") |
+
+## Notes
+
+- The CMS outpatient list is the 2019 original. The "No PA required" answer for traditional Medicare cites the CMS initiatives page (the current list of programs) and is a **citation of absence**, so it carries Medium confidence. Hospital-outpatient PA also doesn't apply to infusions given in a physician's office.

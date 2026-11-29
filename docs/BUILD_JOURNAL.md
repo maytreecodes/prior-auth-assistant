@@ -113,3 +113,112 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 **Verification:** Docs only. Links point to files that exist.
 
 **Production note:** None.
+
+### 2026-11-29 14:18 — 02-design — Design interview and design doc draft
+
+**Maitri asked/decided:**
+- Started Phase 2 on branch `phase-2-design`.
+- Assigned items closed:
+  - the UHC URL is confirmed (identical SHA-256)
+  - the CMS source for "no PA required" is found
+- **Patients:** asked "Can we not use this?" about the Synthea downloads page. Decided to use the 100-patient FHIR R4 sample, commit only about 15 trimmed patients plus the overlay script, and keep the 36 MB download out of git.
+- **Stack:** **Option B** (Python + FastAPI + Postgres/pgvector in Docker), "with just 1 change": no Java. Asked why Docker rather than native Postgres, then chose Docker.
+- **Agent shape:** a workflow. **Policy knowledge:** the checked list plus RAG for quotes.
+- **Models:** asked for free alternatives to the paid Anthropic API, explored Hugging Face, the Azure free credit, then Groq, Cerebras, OpenRouter and NVIDIA NIM. Decided: **NIM primary, OpenRouter backup, Ollama fallback**.
+- Embeddings: local open-source model. UI: React + TS + Vite + Tailwind + shadcn/ui.
+- Asked for the LangGraph vs plain Python trade-offs in detail ("leaning towards langraph"), then decided: **"Go with LangGraph used your way"**.
+- Postgres job table; YAML criteria with `reviewed_by`; "Acting as" picker; strict citation checks.
+- Will do all installs and sign-ups herself, and asked for step-by-step instructions before the build.
+
+**Claude did:**
+- Verified the UHC URL by download and hash. Found and saved the CMS PA initiatives page and the CMS outpatient PA list to `data/policies/`.
+- Checked this machine: Node 24 and git only. No Python, Java or Docker. 12 GB RAM, 4-core CPU, integrated GPU.
+- Researched the free model options from provider sources:
+  - Azure credits can't pay for Claude on Foundry
+  - Hugging Face's free tier is about $0.10/month
+  - Cerebras is now a $5 trial
+  - OpenRouter allows 50 free requests/day (1,000 after $10)
+  - NIM is free and rate-limited, for prototyping
+  - Groq's limits are too tight for our prompt sizes
+- Read the Synthea downloads page and its licence.
+- Wrote:
+  - `docs/02-design.md`
+  - `data/sources.md` (the source register moves here from PRD §12)
+  - `.claude/agents/`: `reviewer.md`, `policy-analyst.md`, `evaluator.md` (CLAUDE.md referenced them but they didn't exist)
+  - `.env.example`
+  - the README status and setup instructions
+  - updates to `docs/05-production-readiness.md`
+- Changed:
+  - CLAUDE.md: `policy-analyst` now writes to `data/criteria/`, since `data/policies/` is gitignored (approved with design Q3)
+  - `.gitignore`: added `data/patients/raw/`
+
+**Claude proposed, Maitri changed/rejected:**
+- Claude recommended Option A (all TypeScript, SQLite). Maitri chose Option B.
+- Claude recommended plain Python over LangGraph. Maitri chose LangGraph, with Claude's guardrails.
+- Claude's first model recommendation was Claude Opus 5.5 (paid). Maitri asked for free options, and the free provider chain replaced it. No Claude adapter is planned (she chose option a, without the Claude comparison).
+- Claude's first patient plan was running Synthea locally with a portable Java. Maitri pointed to the downloadable sample, which needs no Java.
+- Design details labelled "Proposal" in 02-design.md are still to be approved:
+  - repo layout
+  - routing priority rule
+  - confidence rules
+  - provider failover
+  - API and table details
+  - build-plan outline
+
+**Verification:** Docs and config only, no application code. Source files hashed. The UHC URL was verified by identical SHA-256.
+
+**Production note:** Free LLM tiers are for synthetic data only. Production needs a BAA-covered or self-hosted model. See `docs/05-production-readiness.md`.
+
+### 2026-11-29 15:23 — 02-design — Actioned Maitri's PR #3 review comments
+
+**Maitri asked/decided:** "check PR #3". She left 7 inline review comments on PR #3. Claude read them through the public GitHub API, acted only on comments from `maytreecodes`, and replied in chat, not on GitHub, per her earlier choice.
+1. `evaluator.md`: "Can we change the development process to be TDD? … This should cover edge cases for each task."
+2. `policy-analyst.md` (`reviewed_by: null`): "What does this mean?"
+3. `02-design.md` (`build_packet`): "Wouldn't this use LLM?"
+4. `02-design.md` (persistence): "Should we add insurers and drugs table for scalability … maybe replicating sources.md in the database layer?"
+5. `02-design.md` (logging): "Should we add an api endpoint through which we can see the logs?"
+6. `02-design.md` (testing): "We need playwright smoke test."
+7. `02-design.md` (build plan): "We need simulation button to trigger EHR order and that should automatically simulate a patient from synthea? How would that work?"
+
+**Claude did:**
+- **Synced the branch.** Fast-forwarded `phase-2-design` to Maitri's commit `8f1c94b` (activity log). Checked that her committed log lines were an exact prefix of the local file before restoring the newer local lines, so nothing in the hook log was lost or edited.
+- **(1) TDD:**
+  - CLAUDE.md now has a red/green/refactor rule. Each task in 03-tasks lists its test cases and edge cases first, and the failing run is recorded in the journal. The minimum edge-case list is in CLAUDE.md.
+  - 02-design §15 and §19 updated.
+  - The `reviewer` now checks the listed cases and the red run.
+- **(2)** Reworded `policy-analyst.md` rule 6 and the design's YAML comment to explain that `reviewed_by`/`reviewed_on` are the human sign-off. No change in behaviour.
+- **(3)** `build_packet` stays deterministic. The design now says why: no LLM after the citation check, so nothing unverified reaches the insurer. Claude offered an optional LLM-drafted clinical summary as a follow-up question; it is not added.
+- **(4)** Added a **coverage registry** to 02-design §11 (Proposal):
+  - tables: `payers`, `plans`, `drugs`, `drug_codes`, `policy_documents` (sources.md in the database), `policy_coverage`, `criteria_sets`, `pa_requirement_rules`
+  - `sync_registry.py` loads them from the reviewed files in git, which stay the source of truth in the prototype
+  - a `GET /registry/coverage` endpoint and a Coverage page
+- **(5)** Added `GET /logs` (dev only, behind `expose_logs_api`, off in production), a rotating `logs/app.jsonl` file, and a Logs tab in case detail. Explained logs vs audit trail. Added `logs/` to `.gitignore`.
+- **(6)** Playwright end-to-end smoke test is now **required** (was a stretch goal). It runs deterministically against `FakeLlm`/recorded responses. Added as build task 14.
+- **(7)** Added design §13.1:
+  - patients are prepared ahead of time; Synthea doesn't run on click
+  - "Simulate EHR order" opens a dialog with demo-scenario cards and a custom/randomise order
+  - it posts a real event to `/events/ehr-order`
+  - plus "Simulate regimen change" (drift) and "Resend last event" (idempotency)
+  - new endpoints `GET /simulation/scenarios` and `POST /simulation/ehr-order`
+- Updated README key decisions (TDD and Playwright).
+
+**Claude proposed, Maitri changed/rejected:** The Playwright smoke test was a stretch goal in Claude's draft; Maitri made it required. The development process changed to TDD at her request. The coverage registry and the logs endpoint were her suggestions; their details are labelled Proposal.
+
+**Verification:** Docs and config only. Checked that every edit landed (grep for "PR #3" in 02-design.md).
+
+**Production note:** In production the registry is written by an admin review workflow, and logs go to a central platform with access control. The logs API is off in production.
+
+### 2026-11-29 15:25 — 02-design — Clinical summary added as a Could
+
+**Maitri asked/decided:** "Yes, add the clinical summary as a Could". This answers the follow-up question from PR #3 comment 3 (`build_packet`).
+
+**Claude did:**
+- Added **FR-20** to the PRD's Could list, marked as Maitri's 2026-11-29 decision. It's an AI-drafted clinical summary that uses only verified facts, is reviewed and edited by the coordinator, and is attached only on approval.
+- Added a `draft_clinical_summary` node to 02-design §7. Every sentence must cite verified result IDs, and code drops any sentence without a valid citation.
+- Added build task 16, listing the Could items in priority order: FR-20, FR-17, FR-19, FR-18.
+
+**Claude proposed, Maitri changed/rejected:** Claude proposed the summary in the PR #3 reply. Maitri accepted it as a Could. The priority order of the Could items is Claude's proposal.
+
+**Verification:** Docs only.
+
+**Production note:** Production would use the payer-specific letter-of-medical-necessity templates CoverMyMeds supports, with the same verified-facts-only rule.
