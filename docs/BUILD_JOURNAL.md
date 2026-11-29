@@ -222,3 +222,26 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 **Verification:** Docs only.
 
 **Production note:** Production would use the payer-specific letter-of-medical-necessity templates CoverMyMeds supports, with the same verified-facts-only rule.
+
+### 2026-11-29 15:31 — 02-design — Phase gate: design approved
+
+**Maitri asked/decided:** **"approved"** for Phase 2. This includes every item labelled "Proposal" in 02-design.md:
+- repo layout
+- routing priority
+- rule-based confidence
+- provider failover
+- table and API details
+- coverage registry, logs API and simulation-flow details
+- build-plan outline and the order of the Could items
+
+**Claude did:**
+- Marked 02-design.md approved.
+- Filled in CLAUDE.md "Stack and commands" with the stack and the **planned** commands. Build task 1 creates them, and the section is updated if any change.
+- Replaced the design's `make check` with a single check script, since Windows has no `make`.
+- Updated the README status (phase table, open items).
+
+**Claude proposed, Maitri changed/rejected:** None at the gate.
+
+**Verification:** Docs only.
+
+**Production note:** No change. See `docs/05-production-readiness.md`.
