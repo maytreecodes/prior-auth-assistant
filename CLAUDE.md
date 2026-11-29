@@ -51,12 +51,20 @@ Journal entry format:
 Be accurate and specific. Don't inflate what either side did.
 
 ## Stack and commands
-Decided in the design phase. Once `docs/02-design.md` is approved, fill this in and keep it current:
-- Install: `TBD`
-- Run locally: `TBD`
-- Unit tests: `TBD`
-- Lint/typecheck: `TBD`
-- Eval (golden set): `TBD`
+Decided in the design phase (`docs/02-design.md`, approved 2026-11-29). The stack is:
+- **Backend:** Python 3.12 (uv), FastAPI, Pydantic, SQLAlchemy + Alembic, LangGraph (orchestration only)
+- **Database:** Postgres + pgvector in Docker
+- **Frontend:** React + TypeScript + Vite + Tailwind + shadcn/ui
+- **LLMs:** NVIDIA NIM → OpenRouter → Ollama, through one OpenAI-compatible adapter
+- **Embeddings:** a local open-source model
+
+These commands are **planned**. Build task 1 creates them, and this section must be updated if any change:
+- Install: `uv sync` (in `backend/`) · `npm install` (in `frontend/`) · `docker compose up -d db`
+- Run locally: `docker compose up -d db` · `uv run alembic upgrade head` · `uv run uvicorn app.main:app --reload` · `uv run python -m app.worker` · `npm run dev`
+- Unit tests: `uv run pytest` (backend) · `npm test` (frontend)
+- Lint/typecheck: `uv run ruff check . && uv run mypy app` · `npm run lint && npm run typecheck`
+- End-to-end smoke test: `npx playwright test` (in `frontend/`)
+- Eval (golden set): `uv run python -m evals.run --provider nim|openrouter|ollama`
 
 Run unit tests and lint before every commit. Don't commit failing tests.
 

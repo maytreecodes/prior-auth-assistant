@@ -6,13 +6,13 @@ CoverMyMeds/FastAuth already handles PA submission at US Oncology. This agent do
 
 ## Project status
 
-**Current phase:** `02-design`, drafted on branch `phase-2-design` and **waiting for approval** at the phase gate (2026-11-29). **Next:** `03-build`, after approval and the setup steps below.
+**Current phase:** `02-design` **approved** (2026-11-29), on branch `phase-2-design` waiting for review and merge into `main`. **Next:** `03-build`, which starts once the setup steps below are done.
 
 | Phase | Status | Output |
 |---|---|---|
 | 00 — Idea | Done | [docs/00-idea.md](docs/00-idea.md) |
 | 01 — PRD | **Approved 2026-11-29** | [docs/01-prd.md](docs/01-prd.md) |
-| 02 — Design | **Drafted, awaiting approval** | [docs/02-design.md](docs/02-design.md) |
+| 02 — Design | **Approved 2026-11-29** | [docs/02-design.md](docs/02-design.md) |
 | 03 — Build | Not started | `docs/03-tasks.md` |
 | 04 — Testing | Not started | `docs/04-test-report.md` |
 
@@ -38,8 +38,8 @@ Full details: [PRD](docs/01-prd.md) · [Design](docs/02-design.md) · [Sources](
 
 ## Open items
 
-- Maitri to approve the design (including the items labelled "Proposal" in it).
-- Maitri to complete the setup steps below before the build starts.
+- Maitri to complete the setup steps below (including the frontend-design plugin) before the build starts.
+- Build task 1 picks the exact NIM, OpenRouter and Ollama models with a short smoke test.
 
 ## Setup (do this before the build phase)
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Phase | `02-design`, waiting on approval at the phase gate |
+| Phase | `02-design`, **approved by Maitri on 2026-11-29**, including the items labelled "Proposal" |
 | Owner (decisions) | Maitri |
 | Author | Claude, drafted from Maitri's design-interview answers on 2026-11-29 |
 | Inputs | [01-prd.md](01-prd.md) (approved), the public sources in [data/sources.md](../data/sources.md) |
@@ -491,7 +491,7 @@ See [05-production-readiness.md](05-production-readiness.md). Additions from des
 
 Every task in `docs/03-tasks.md` will list its **test cases and edge cases first** (TDD, §15).
 
-1. Project skeleton: uv, FastAPI, Docker Postgres, Alembic, config loading, logging (+ `GET /logs`), CI-style `make check`
+1. Project skeleton: uv, FastAPI, Docker Postgres, Alembic, config loading, logging (+ `GET /logs`), a single check script that runs tests + lint for backend and frontend (Windows has no `make`)
 2. LLM adapter + provider smoke test (choose models); `FakeLlm`
 3. Coverage registry tables + `sync_registry.py`; source ingestion, chunking, embeddings, hybrid retrieval
 4. `policy-analyst` extracts criteria YAML → **Maitri reviews**
