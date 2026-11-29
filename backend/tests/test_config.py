@@ -176,3 +176,20 @@ def test_importing_app_main_does_not_load_settings(monkeypatch: pytest.MonkeyPat
 
     monkeypatch.setattr(app.config, "load_settings", boom)
     importlib.reload(app.main)
+
+
+def test_committed_rag_settings_load() -> None:
+    s = load_settings(env={})
+    assert s.embeddings.model == "BAAI/bge-small-en-v1.5"
+    assert s.embeddings.dim == 384
+    assert 0 < s.retrieval.min_similarity < 1
+    assert s.retrieval.chunk_overlap < s.retrieval.chunk_chars
+
+
+def test_overlap_must_be_smaller_than_chunk(tmp_path: Path) -> None:
+    (tmp_path / "settings.yaml").write_text(
+        "confidence: {high: 0.9, medium: 0.5}\nretrieval: {chunk_chars: 100, chunk_overlap: 100}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigError, match="chunk_overlap"):
+        load_settings(tmp_path / "settings.yaml", env={})

@@ -1,0 +1,340 @@
+import hashlib
+from pathlib import Path
+
+import pytest
+from sqlalchemy import Engine, text
+
+from app.adapters.embeddings.fake import HashEmbedder
+from app.ingest.ingest import ingest_documents
+from app.registry.catalog import load_catalog
+from app.registry.sources import load_sources
+from app.registry.sync import sync_registry
+
+pytestmark = pytest.mark.integration
+
+CATALOG = """
+payers:
+  - id: aetna
+    name: Aetna
+    plans: [{id: aetna-commercial, plan_type: commercial, name: Aetna Commercial, supported: true}]
+drugs:
+  - id: pembrolizumab
+    drug_class: PD-1 inhibitor
+    role: target
+    products: [{name: Keytruda, hcpcs: J9271}]
+documents:
+  - {id: doc-ok, file: ok.html, payer: aetna, doc_type: criteria_policy, format: html}
+  - {id: doc-tampered, file: tampered.html, payer: aetna, doc_type: criteria_policy, format: html}
+  - {id: doc-missing, file: missing.html, payer: aetna, doc_type: criteria_policy, format: html}
+  - {id: doc-unregistered, file: unregistered.html, payer: aetna, doc_type: pa_list, format: html}
+coverage:
+  - {plan: aetna-commercial, drug: pembrolizumab, document: doc-ok}
+"""
+
+OK_HTML = "<html><body><main><h2>Policy</h2><p>Must be MSI-H for J9271.</p></main></body></html>"
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+@pytest.fixture
+def workspace(tmp_path: Path) -> dict[str, Path]:
+    policies = tmp_path / "policies"
+    criteria = tmp_path / "criteria"
+    policies.mkdir()
+    criteria.mkdir()
+    (policies / "ok.html").write_text(OK_HTML, encoding="utf-8")
+    (policies / "tampered.html").write_text(OK_HTML + "<!-- edited -->", encoding="utf-8")
+    (policies / "unregistered.html").write_text(OK_HTML, encoding="utf-8")
+    ok_sha = _sha((policies / "ok.html").read_bytes())
+    rows = [
+        f"| OK policy | `ok.html` | v1 | https://x.test/ok | 2026-11-29 | `{ok_sha}` |",
+        f"| Tampered | `tampered.html` | v1 | https://x.test/t | 2026-11-29 | `{ok_sha}` |",
+        f"| Missing | `missing.html` | v1 | https://x.test/m | 2026-11-29 | `{'d' * 64}` |",
+    ]
+    (tmp_path / "sources.md").write_text(
+        "| Document | Local file | Version | URL | Retrieved | SHA-256 |\n|---|---|---|---|---|---|\n"
+        + "\n".join(rows)
+        + "\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "payers.yaml").write_text(CATALOG, encoding="utf-8")
+    return {"root": tmp_path, "policies": policies, "criteria": criteria}
+
+
+def _sync(ws: dict[str, Path], engine: Engine, demo: bool = False):  # type: ignore[no-untyped-def]
+    return sync_registry(
+        engine,
+        catalog=load_catalog(ws["root"] / "payers.yaml"),
+        sources=load_sources(ws["root"] / "sources.md"),
+        policies_dir=ws["policies"],
+        criteria_dir=ws["criteria"],
+        demo_allow_unreviewed_criteria=demo,
+    )
+
+
+def test_document_statuses(workspace: dict[str, Path], clean_engine: Engine) -> None:
+    report = _sync(workspace, clean_engine)
+    assert report.documents == {
+        "doc-ok": "current",
+        "doc-tampered": "hash_mismatch",
+        "doc-missing": "missing",
+        "doc-unregistered": "not_registered",
+    }
+    with clean_engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT url, version, sha256, status FROM policy_documents WHERE id='doc-ok'")
+        ).one()
+    assert row.url == "https://x.test/ok"
+    assert row.status == "current"
+
+
+def test_registry_rows_and_idempotent_resync(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _sync(workspace, clean_engine)
+    _sync(workspace, clean_engine)
+    with clean_engine.connect() as conn:
+        counts = {
+            t: conn.execute(text(f"SELECT count(*) FROM {t}")).scalar()  # noqa: S608
+            for t in (
+                "payers",
+                "plans",
+                "drugs",
+                "drug_codes",
+                "policy_documents",
+                "policy_coverage",
+            )
+        }
+    assert counts == {
+        "payers": 1,
+        "plans": 1,
+        "drugs": 1,
+        "drug_codes": 1,
+        "policy_documents": 4,
+        "policy_coverage": 1,
+    }
+
+
+def _criteria(ws: dict[str, Path], reviewed_by: str, reviewed_on: str) -> None:
+    (ws["criteria"] / "doc-ok.yaml").write_text(
+        f"policy_id: doc-ok\nreviewed_by: {reviewed_by}\nreviewed_on: {reviewed_on}\n",
+        encoding="utf-8",
+    )
+
+
+def test_unreviewed_criteria_are_refused(workspace: dict[str, Path], clean_engine: Engine) -> None:
+    _criteria(workspace, "null", "null")
+    assert _sync(workspace, clean_engine).criteria == {"doc-ok": "refused_unreviewed"}
+    with clean_engine.connect() as conn:
+        active = conn.execute(text("SELECT active FROM criteria_sets WHERE id='doc-ok'")).scalar()
+    assert active is False
+
+
+def test_demo_switch_loads_unreviewed_criteria_flagged(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _criteria(workspace, "null", "null")
+    report = _sync(workspace, clean_engine, demo=True)
+    assert report.criteria == {"doc-ok": "active_unreviewed_demo"}
+    with clean_engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT active, unreviewed FROM criteria_sets WHERE id='doc-ok'")
+        ).one()
+    assert (row.active, row.unreviewed) == (True, True)
+
+
+def test_review_without_date_is_refused(workspace: dict[str, Path], clean_engine: Engine) -> None:
+    _criteria(workspace, "maitri", "null")
+    assert _sync(workspace, clean_engine).criteria == {"doc-ok": "refused_incomplete_review"}
+
+
+def test_reviewed_criteria_are_active(workspace: dict[str, Path], clean_engine: Engine) -> None:
+    _criteria(workspace, "maitri", "2026-11-30")
+    assert _sync(workspace, clean_engine).criteria == {"doc-ok": "active"}
+
+
+def test_criteria_for_unknown_document_are_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    (workspace["criteria"] / "x.yaml").write_text(
+        "policy_id: ghost\nreviewed_by: maitri\nreviewed_on: 2026-11-30\n", encoding="utf-8"
+    )
+    assert _sync(workspace, clean_engine).criteria == {"ghost": "refused_unknown_document"}
+
+
+def test_ingest_only_current_documents_and_reingest_replaces(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    catalog = load_catalog(workspace["root"] / "payers.yaml")
+    _sync(workspace, clean_engine)
+    embedder = HashEmbedder(dim=384)
+    first = ingest_documents(
+        clean_engine, embedder, catalog, workspace["policies"], max_chars=500, overlap=50
+    )
+    second = ingest_documents(
+        clean_engine, embedder, catalog, workspace["policies"], max_chars=500, overlap=50
+    )
+    assert first == second == {"doc-ok": 1}
+    with clean_engine.connect() as conn:
+        rows = conn.execute(text("SELECT id, document_id, text FROM policy_chunks")).all()
+    assert len(rows) == 1
+    assert rows[0].document_id == "doc-ok"
+    assert "Must be MSI-H for J9271." in rows[0].text
+
+
+def _ingest(ws: dict[str, Path], engine: Engine) -> dict[str, int]:
+    return ingest_documents(
+        engine,
+        HashEmbedder(dim=384),
+        load_catalog(ws["root"] / "payers.yaml"),
+        ws["policies"],
+        max_chars=500,
+        overlap=50,
+    )
+
+
+def _chunk_docs(engine: Engine) -> list[str]:
+    with engine.connect() as conn:
+        return list(conn.execute(text("SELECT DISTINCT document_id FROM policy_chunks")).scalars())
+
+
+def test_tampered_after_ingest_removes_its_chunks_on_resync_and_ingest(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _sync(workspace, clean_engine)
+    _ingest(workspace, clean_engine)
+    assert _chunk_docs(clean_engine) == ["doc-ok"]
+    (workspace["policies"] / "ok.html").write_text(OK_HTML + "<p>edited</p>", encoding="utf-8")
+    assert _sync(workspace, clean_engine).documents["doc-ok"] == "hash_mismatch"
+    assert _ingest(workspace, clean_engine) == {}
+    assert _chunk_docs(clean_engine) == []
+
+
+def test_ingest_rehashes_and_refuses_a_file_changed_since_sync(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _sync(workspace, clean_engine)
+    _ingest(workspace, clean_engine)
+    (workspace["policies"] / "ok.html").write_text(OK_HTML + "<p>edited</p>", encoding="utf-8")
+    assert _ingest(workspace, clean_engine) == {}
+    assert _chunk_docs(clean_engine) == []
+    with clean_engine.connect() as conn:
+        status = conn.execute(
+            text("SELECT status FROM policy_documents WHERE id='doc-ok'")
+        ).scalar()
+    assert status == "hash_mismatch"
+
+
+def test_empty_document_logs_a_warning_and_has_no_chunks(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    from structlog.testing import capture_logs
+
+    empty = b"<html><body></body></html>"
+    (workspace["policies"] / "ok.html").write_bytes(empty)
+    sources = (workspace["root"] / "sources.md").read_text(encoding="utf-8")
+    old_sha = sources.split("`ok.html` | v1 | https://x.test/ok | 2026-11-29 | `")[1][:64]
+    (workspace["root"] / "sources.md").write_text(
+        sources.replace(old_sha, _sha(empty)), encoding="utf-8"
+    )
+    _sync(workspace, clean_engine)
+    with capture_logs() as logs:
+        assert _ingest(workspace, clean_engine) == {}
+    assert any(e["event"] == "policy_document_empty" and e["document_id"] == "doc-ok" for e in logs)
+
+
+def test_criteria_for_a_non_current_document_are_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    (workspace["criteria"] / "t.yaml").write_text(
+        "policy_id: doc-tampered\nreviewed_by: maitri\nreviewed_on: 2026-11-30\n", encoding="utf-8"
+    )
+    assert _sync(workspace, clean_engine).criteria == {
+        "doc-tampered": "refused_document_not_current"
+    }
+
+
+@pytest.mark.parametrize("body", ["policy_id: [unclosed\n", "- just\n- a list\n"])
+def test_malformed_criteria_file_is_refused_not_fatal(
+    workspace: dict[str, Path], clean_engine: Engine, body: str
+) -> None:
+    (workspace["criteria"] / "bad.yaml").write_text(body, encoding="utf-8")
+    report = _sync(workspace, clean_engine)
+    assert report.criteria == {"bad": "refused_malformed"}
+    assert report.documents["doc-ok"] == "current"  # the rest of the sync still ran
+
+
+def test_duplicate_criteria_policy_id_is_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    for name in ("a.yaml", "b.yaml"):
+        (workspace["criteria"] / name).write_text(
+            "policy_id: doc-ok\nreviewed_by: maitri\nreviewed_on: 2026-11-30\n", encoding="utf-8"
+        )
+    report = _sync(workspace, clean_engine)
+    assert report.criteria == {"doc-ok": "active", "doc-ok (b.yaml)": "refused_duplicate"}
+
+
+def _dump(engine: Engine) -> dict[str, list[tuple[object, ...]]]:
+    tables = {
+        "payers": "id",
+        "plans": "id",
+        "drugs": "id",
+        "drug_codes": "hcpcs",
+        "policy_coverage": "plan_id, drug_id",
+        "criteria_sets": "id",
+    }
+    with engine.connect() as conn:
+        out = {
+            t: [tuple(r) for r in conn.execute(text(f"SELECT * FROM {t} ORDER BY {k}"))]  # noqa: S608
+            for t, k in tables.items()
+        }
+        out["policy_documents"] = [
+            tuple(r)
+            for r in conn.execute(
+                text(
+                    "SELECT id, payer_id, doc_type, title, version, url, retrieved, sha256,"
+                    " local_file, format, status FROM policy_documents ORDER BY id"
+                )
+            )
+        ]
+    return out
+
+
+def test_resync_leaves_identical_rows(workspace: dict[str, Path], clean_engine: Engine) -> None:
+    _criteria(workspace, "maitri", "2026-11-30")
+    _sync(workspace, clean_engine)
+    first = _dump(clean_engine)
+    _sync(workspace, clean_engine)
+    assert _dump(clean_engine) == first
+
+
+def test_entries_removed_from_the_catalog_are_retired(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _sync(workspace, clean_engine)
+    _ingest(workspace, clean_engine)
+    catalog = (workspace["root"] / "payers.yaml").read_text(encoding="utf-8")
+    trimmed = catalog.replace(
+        "  - {id: doc-ok, file: ok.html, payer: aetna, doc_type: criteria_policy, format: html}\n",
+        "",
+    ).replace("  - {plan: aetna-commercial, drug: pembrolizumab, document: doc-ok}\n", "")
+    (workspace["root"] / "payers.yaml").write_text(trimmed, encoding="utf-8")
+    _sync(workspace, clean_engine)
+    with clean_engine.connect() as conn:
+        status = conn.execute(
+            text("SELECT status FROM policy_documents WHERE id='doc-ok'")
+        ).scalar()
+    assert status == "superseded"
+    assert _ingest(workspace, clean_engine) == {}
+    assert _chunk_docs(clean_engine) == []
+
+
+def test_embedding_size_must_match_the_table(clean_engine: Engine) -> None:
+    from app.ingest.chunking import Chunk
+    from app.ingest.ingest import store_chunks
+
+    with pytest.raises(ValueError, match="384"):
+        store_chunks(clean_engine, HashEmbedder(dim=8), [Chunk("d#a#p0#0", "d", "a", None, 0, "x")])

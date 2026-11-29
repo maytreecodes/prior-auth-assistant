@@ -7,7 +7,7 @@ import os
 from collections.abc import Iterator
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 
 from app.db.migrate import upgrade_head
@@ -33,3 +33,25 @@ def migrated_db_url() -> Iterator[str]:
     rendered = url.render_as_string(hide_password=False)
     upgrade_head(rendered)
     yield rendered
+
+
+REGISTRY_TABLES = (
+    "policy_chunks",
+    "policy_coverage",
+    "criteria_sets",
+    "policy_documents",
+    "drug_codes",
+    "drugs",
+    "plans",
+    "payers",
+)
+
+
+@pytest.fixture
+def clean_engine(migrated_db_url: str) -> Iterator[Engine]:
+    """An engine on the test DB with the registry and chunk tables emptied first."""
+    engine = create_engine(migrated_db_url)
+    with engine.begin() as conn:
+        conn.execute(text(f"TRUNCATE {', '.join(REGISTRY_TABLES)} CASCADE"))
+    yield engine
+    engine.dispose()

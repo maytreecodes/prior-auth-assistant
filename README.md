@@ -139,15 +139,19 @@ I'll then verify each piece (versions, Docker, Ollama, and that both API keys wo
 
 ## Running the app
 
-The backend skeleton exists (Task 1). The workflow, UI and evals arrive in later tasks.
+Built so far: the backend skeleton (Task 1), the LLM adapter (Task 2), and the coverage registry plus policy search (Task 3). The workflow, UI and evals arrive in later tasks.
 
 ```powershell
 docker compose up -d db                      # Postgres + pgvector, localhost only
 cd backend
 uv sync                                      # install pinned dependencies
 uv run alembic upgrade head                  # create/upgrade the schema
+uv run python ../scripts/sync_registry.py     # load payers/drugs/documents; checks each policy file's hash
+uv run python ../scripts/ingest_policies.py   # chunk + embed policies locally (~80 s); add --search "J9271" to try it
 uv run uvicorn app.main:app --reload         # API on http://localhost:8000 (try /health, /logs)
 ```
+
+The policy files themselves live in `data/policies/` (gitignored). Download them from the URLs in [data/sources.md](data/sources.md). The sync refuses any file whose hash doesn't match.
 
 **Checks (run before every commit; CI runs the same):** `powershell -File scripts/check.ps1` on Windows, or `bash scripts/check.sh`. They run ruff, mypy and pytest. Integration tests use a separate `priorauth_test` database and need `docker compose up -d db`.
 

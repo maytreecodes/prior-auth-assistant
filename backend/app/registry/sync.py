@@ -1,0 +1,249 @@
+"""Load the reviewed files in git into the registry tables (design §11, "coverage registry").
+
+The files stay the source of truth in the prototype. This refuses:
+- a document whose local file hash doesn't match `data/sources.md` (status `hash_mismatch`)
+- a document with no register row (`not_registered`) or no local file (`missing`)
+- a criteria file without `reviewed_by` + `reviewed_on` — unless Maitri's demo switch is on,
+  in which case it is loaded and flagged `unreviewed` (design D14)
+Running it twice gives the same rows.
+"""
+
+import hashlib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+from sqlalchemy import Engine, delete, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.db.models import (
+    CriteriaSet,
+    Drug,
+    DrugCode,
+    Payer,
+    Plan,
+    PolicyChunk,
+    PolicyCoverage,
+    PolicyDocument,
+)
+from app.logging_setup import get_logger
+from app.registry.catalog import Catalog
+from app.registry.sources import SourceEntry
+
+log = get_logger()
+
+
+@dataclass
+class SyncReport:
+    documents: dict[str, str] = field(default_factory=dict)
+    criteria: dict[str, str] = field(default_factory=dict)
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _upsert(session: Session, model: Any, rows: list[dict[str, Any]], keys: list[str]) -> None:
+    if not rows:
+        return
+    stmt = insert(model).values(rows)
+    updates = {c: stmt.excluded[c] for c in rows[0] if c not in keys}
+    session.execute(stmt.on_conflict_do_update(index_elements=keys, set_=updates))
+
+
+def _document_status(path: Path, source: SourceEntry | None) -> str:
+    if source is None:
+        return "not_registered"
+    if not path.is_file():
+        return "missing"
+    return "current" if _sha256(path) == source.sha256 else "hash_mismatch"
+
+
+def _sync_catalog(session: Session, catalog: Catalog) -> None:
+    _upsert(
+        session,
+        Payer,
+        [{"id": p.id, "name": p.name, "active": True} for p in catalog.payers],
+        ["id"],
+    )
+    _upsert(
+        session,
+        Plan,
+        [
+            {
+                "id": p.id,
+                "payer_id": p.payer_id,
+                "plan_type": p.plan_type,
+                "name": p.name,
+                "supported": p.supported,
+            }
+            for p in catalog.plans
+        ],
+        ["id"],
+    )
+    _upsert(
+        session,
+        Drug,
+        [
+            {"id": d.id, "drug_class": d.drug_class, "role": d.role, "supported": True}
+            for d in catalog.drugs
+        ],
+        ["id"],
+    )
+    _upsert(
+        session,
+        DrugCode,
+        [
+            {
+                "hcpcs": p.hcpcs,
+                "drug_id": d.id,
+                "product_name": p.name,
+                "biosimilar": p.biosimilar,
+                "branded": p.branded,
+            }
+            for d in catalog.drugs
+            for p in d.products
+        ],
+        ["hcpcs"],
+    )
+
+
+def _sync_documents(
+    session: Session, catalog: Catalog, sources: dict[str, SourceEntry], policies_dir: Path
+) -> dict[str, str]:
+    statuses: dict[str, str] = {}
+    rows = []
+    for doc in catalog.documents:
+        source = sources.get(doc.file)
+        status = _document_status(policies_dir / doc.file, source)
+        statuses[doc.id] = status
+        if status != "current":
+            log.warning("policy_document_refused", document_id=doc.id, status=status)
+        rows.append(
+            {
+                "id": doc.id,
+                "payer_id": doc.payer,
+                "doc_type": doc.doc_type,
+                "title": source.title if source else doc.id,
+                "version": source.version if source else None,
+                "url": source.url if source else None,
+                "retrieved": source.retrieved if source else None,
+                "sha256": source.sha256 if source else None,
+                "local_file": doc.file,
+                "format": doc.format,
+                "status": status,
+            }
+        )
+    _upsert(session, PolicyDocument, rows, ["id"])
+    session.execute(delete(PolicyCoverage))
+    _upsert(
+        session,
+        PolicyCoverage,
+        [
+            {"plan_id": c.plan, "drug_id": c.drug, "document_id": c.document}
+            for c in catalog.coverage
+        ],
+        ["plan_id", "drug_id"],
+    )
+    return statuses
+
+
+def _criteria_status(data: dict[str, Any], doc_status: dict[str, str], demo: bool) -> str:
+    policy_id = data.get("policy_id")
+    if policy_id not in doc_status:
+        return "refused_unknown_document"
+    if doc_status[policy_id] != "current":
+        return "refused_document_not_current"  # tampered, missing or unregistered source
+    reviewed_by, reviewed_on = data.get("reviewed_by"), data.get("reviewed_on")
+    if reviewed_by and reviewed_on:
+        return "active"
+    if reviewed_by or reviewed_on:
+        return "refused_incomplete_review"
+    return "active_unreviewed_demo" if demo else "refused_unreviewed"
+
+
+def _read_criteria(path: Path) -> dict[str, Any] | None:
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _sync_criteria(
+    session: Session, doc_status: dict[str, str], criteria_dir: Path, demo: bool
+) -> dict[str, str]:
+    statuses: dict[str, str] = {}
+    rows: dict[str, dict[str, Any]] = {}
+    for path in sorted(criteria_dir.glob("*.yaml")):
+        data = _read_criteria(path)
+        if data is None:
+            statuses[path.stem] = "refused_malformed"
+            log.warning("criteria_refused", file=path.name, status="refused_malformed")
+            continue
+        policy_id = str(data.get("policy_id") or path.stem)
+        if policy_id in rows:
+            statuses[f"{policy_id} ({path.name})"] = "refused_duplicate"
+            log.warning("criteria_refused", file=path.name, status="refused_duplicate")
+            continue
+        status = _criteria_status(data, doc_status, demo)
+        statuses[policy_id] = status
+        if status.startswith("refused"):
+            log.warning("criteria_refused", policy_id=policy_id, status=status)
+        rows[policy_id] = {
+            "id": policy_id,
+            "document_id": policy_id if policy_id in doc_status else None,
+            "file_path": path.name,
+            "file_sha256": _sha256(path),
+            "reviewed_by": str(data["reviewed_by"]) if data.get("reviewed_by") else None,
+            "reviewed_on": str(data["reviewed_on"]) if data.get("reviewed_on") else None,
+            "status": status,
+            "active": status.startswith("active"),
+            "unreviewed": status == "active_unreviewed_demo",
+        }
+    session.execute(delete(CriteriaSet))
+    _upsert(session, CriteriaSet, list(rows.values()), ["id"])
+    return statuses
+
+
+def _retire_removed(session: Session, catalog: Catalog) -> None:
+    """Entries no longer in payers.yaml stay for the audit trail but are switched off."""
+    payer_ids = [p.id for p in catalog.payers]
+    plan_ids = [p.id for p in catalog.plans]
+    drug_ids = [d.id for d in catalog.drugs]
+    doc_ids = [d.id for d in catalog.documents]
+    session.execute(update(Payer).where(Payer.id.not_in(payer_ids)).values(active=False))
+    session.execute(update(Plan).where(Plan.id.not_in(plan_ids)).values(supported=False))
+    session.execute(update(Drug).where(Drug.id.not_in(drug_ids)).values(supported=False))
+    session.execute(
+        update(PolicyDocument).where(PolicyDocument.id.not_in(doc_ids)).values(status="superseded")
+    )
+
+
+def _drop_chunks_of_non_current_documents(session: Session) -> None:
+    current = select(PolicyDocument.id).where(PolicyDocument.status == "current")
+    session.execute(delete(PolicyChunk).where(PolicyChunk.document_id.not_in(current)))
+
+
+def sync_registry(
+    engine: Engine,
+    *,
+    catalog: Catalog,
+    sources: dict[str, SourceEntry],
+    policies_dir: Path,
+    criteria_dir: Path,
+    demo_allow_unreviewed_criteria: bool,
+) -> SyncReport:
+    report = SyncReport()
+    with Session(engine) as session, session.begin():
+        _sync_catalog(session, catalog)
+        report.documents = _sync_documents(session, catalog, sources, policies_dir)
+        _retire_removed(session, catalog)
+        _drop_chunks_of_non_current_documents(session)
+        report.criteria = _sync_criteria(
+            session, report.documents, criteria_dir, demo_allow_unreviewed_criteria
+        )
+    log.info("registry_synced", documents=report.documents, criteria=report.criteria)
+    return report

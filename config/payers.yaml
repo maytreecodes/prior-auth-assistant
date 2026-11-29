@@ -1,0 +1,133 @@
+# Coverage registry source (design §11, §14). Reviewed in git; loaded into the registry tables
+# by scripts/sync_registry.py. Adding a payer, drug or document is a data change, not a code change.
+#
+# HCPCS codes and product names are copied from the policies themselves (Aetna CPB 0685 / 0890
+# code lists, UHC Oncology Medication policy 2026D0030AR), retrieved 2026-11-29.
+
+payers:
+  - id: uhc
+    name: UnitedHealthcare
+    plans:
+      - {id: uhc-commercial, plan_type: commercial, name: UHC Commercial, supported: true}
+  - id: aetna
+    name: Aetna
+    plans:
+      - {id: aetna-commercial, plan_type: commercial, name: Aetna Commercial, supported: true}
+  - id: cms
+    name: Medicare (CMS)
+    plans:
+      - {id: medicare-traditional, plan_type: traditional_medicare, name: Traditional Medicare (fee-for-service), supported: true}
+
+# role: target = criteria are evaluated (PRD scope); backbone = only "PA needed?" is decided.
+drugs:
+  - id: pembrolizumab
+    drug_class: PD-1 inhibitor
+    role: target
+    products:
+      - {name: Keytruda, hcpcs: J9271}
+      - {name: Keytruda Qlex, hcpcs: J9277}
+  - id: bevacizumab
+    drug_class: VEGF inhibitor
+    role: target
+    products:
+      - {name: Avastin, hcpcs: J9035}
+      - {name: Mvasi, hcpcs: Q5107, biosimilar: true}
+      - {name: Zirabev, hcpcs: Q5118, biosimilar: true}
+      - {name: Alymsys, hcpcs: Q5126, biosimilar: true}
+      - {name: Vegzelma, hcpcs: Q5129, biosimilar: true}
+      - {name: Jobevne, hcpcs: Q5160, biosimilar: true}
+  - id: carboplatin
+    drug_class: platinum chemotherapy
+    role: backbone
+    products:
+      - {name: carboplatin, hcpcs: J9045}
+  - id: cisplatin
+    drug_class: platinum chemotherapy
+    role: backbone
+    products:
+      - {name: cisplatin, hcpcs: J9060}
+  - id: pemetrexed
+    drug_class: antifolate chemotherapy
+    role: backbone
+    products:
+      - {name: pemetrexed, hcpcs: J9305}
+      - {name: Pemfexy, hcpcs: J9304, branded: true}
+  - id: oxaliplatin
+    drug_class: platinum chemotherapy
+    role: backbone
+    products:
+      - {name: oxaliplatin, hcpcs: J9263}
+  - id: fluorouracil
+    drug_class: antimetabolite chemotherapy
+    role: backbone
+    products:
+      - {name: fluorouracil, hcpcs: J9190}
+  - id: leucovorin
+    drug_class: folate analog (chemotherapy modulator)
+    role: backbone
+    products:
+      - {name: leucovorin, hcpcs: J0640}
+  - id: irinotecan
+    drug_class: topoisomerase inhibitor chemotherapy
+    role: backbone
+    products:
+      - {name: irinotecan, hcpcs: J9206}
+
+# Every file here must have a row (URL, version, SHA-256) in data/sources.md.
+# doc_type: criteria_policy | pa_list | cms_page | fda_label
+documents:
+  - id: uhc-oncology-medication
+    file: uhc-oncology-medication.pdf
+    payer: uhc
+    doc_type: criteria_policy
+    format: pdf
+  - id: uhc-injectable-chemo-pa
+    file: uhc-oncology-injectable-chemo-pa.html
+    payer: uhc
+    doc_type: pa_list
+    format: html
+  - id: aetna-cpb-0890
+    file: aetna-cpb-0890-pembrolizumab.html
+    payer: aetna
+    doc_type: criteria_policy
+    format: html
+    exclude_sections: [Background, References]
+  - id: aetna-cpb-0685
+    file: aetna-cpb-0685-bevacizumab.html
+    payer: aetna
+    doc_type: criteria_policy
+    format: html
+    exclude_sections: [Background, References]
+  - id: aetna-precert-list
+    file: aetna-2026-precert-list.pdf
+    payer: aetna
+    doc_type: pa_list
+    format: pdf
+  - id: cms-ffs-pa-initiatives
+    file: cms-ffs-pa-initiatives.html
+    payer: cms
+    doc_type: cms_page
+    format: html
+  - id: cms-opd-pa-list
+    file: cms-opd-pa-list-cms-1717-fc.pdf
+    payer: cms
+    doc_type: pa_list
+    format: pdf
+  # FDA labels are the NCCN stand-in (PRD FR-4a). Only section 1 (Indications and Usage) is needed.
+  - id: fda-label-pembrolizumab
+    file: fda-label-pembrolizumab-keytruda.xml
+    doc_type: fda_label
+    format: spl_xml
+    include_sections: ["1"]
+  - id: fda-label-bevacizumab
+    file: fda-label-bevacizumab-avastin.xml
+    doc_type: fda_label
+    format: spl_xml
+    include_sections: ["1"]
+
+# Which criteria policy covers which plan × drug (traditional Medicare has none: no PA).
+coverage:
+  - {plan: aetna-commercial, drug: pembrolizumab, document: aetna-cpb-0890}
+  - {plan: aetna-commercial, drug: bevacizumab, document: aetna-cpb-0685}
+  - {plan: uhc-commercial, drug: pembrolizumab, document: uhc-oncology-medication}
+  - {plan: uhc-commercial, drug: bevacizumab, document: uhc-oncology-medication}

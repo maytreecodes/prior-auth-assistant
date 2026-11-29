@@ -11,8 +11,8 @@ function Invoke-Step([string]$Dir, [string[]]$Cmd) {
 }
 
 Write-Host "== backend =="
-Invoke-Step "backend" @("uv", "run", "ruff", "check", ".")
-Invoke-Step "backend" @("uv", "run", "ruff", "format", "--check", ".")
+Invoke-Step "backend" @("uv", "run", "ruff", "check", ".", "../scripts")
+Invoke-Step "backend" @("uv", "run", "ruff", "format", "--check", ".", "../scripts")
 Invoke-Step "backend" @("uv", "run", "mypy", "app")
 Invoke-Step "backend" @("uv", "run", "pytest", "-q")
 
