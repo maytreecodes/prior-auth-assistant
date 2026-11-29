@@ -1,0 +1,65 @@
+policy_id: aetna-cpb-0890
+payer: aetna
+plan_types: [commercial]
+drug: pembrolizumab
+hcpcs: [J9271, J9277]
+policy_version: "Effective 11/07/2014; last review 10/27/2026; next review 07/22/2027"
+as_of: 2026-11-29
+source_url: https://www.aetna.com/cpb/medical/data/800_899/0890.html
+reviewed_by: null
+reviewed_on: null
+
+indications:
+  - id: nsclc-nonsquamous-pemetrexed-platinum
+    label: "Recurrent, advanced or metastatic nonsquamous NSCLC, with pemetrexed and carboplatin or cisplatin"
+    applies_when:
+      cancer: nsclc
+      histology: nonsquamous
+      regimen_all: [pemetrexed]
+      regimen_any: [[carboplatin, cisplatin]]
+    criteria:
+      - id: II.U.1-stage
+        text: "For treatment of recurrent, advanced, or metastatic NSCLC"
+        section: "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1"
+        evidence_needed: [diagnosis, stage]
+      - id: II.U.1-drivers
+        text: "…when there are no EGFR exon 19 deletions or exon 21 L858R mutations or ALK, RET or ROS1 gene fusions (unless testing is not feasible due to insufficient tissue)…"
+        section: "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1"
+        evidence_needed: [biomarker:EGFR, biomarker:ALK, biomarker:RET, biomarker:ROS1]
+      - id: II.U.1.c
+        text: "The requested medication will be used in combination with pemetrexed and either carboplatin or cisplatin for nonsquamous cell histology"
+        section: "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1.c"
+        evidence_needed: [histology, regimen]
+
+  - id: crc-msi-h-dmmr-single-agent
+    label: "Colorectal cancer, MSI-H / dMMR (or POLE/POLD1 ultra-hypermutated), single agent"
+    applies_when:
+      cancer: crc
+      single_agent: true
+    criteria:
+      - id: II.H
+        text: "Colorectal cancer - as a single agent for the treatment of colorectal cancer, including appendiceal neoplasms and carcinoma, for microsatellite instability-high (MSI-H), mismatch repair deficient, (dMMR), or polymerase epsilon/delta (POLE/POLD1) tumors with ultra-hypermutated phenotype (tumor mutational burden [TMB] greater than 50 mutations/megabase [mut/Mb])"
+        section: "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.H"
+        evidence_needed: [diagnosis, regimen, "biomarker:MSI|biomarker:MMR|biomarker:POLE"]
+
+exclusions:
+  - id: I.B
+    text: "Members who have experienced disease progression while on programmed death receptor-1 (PD-1) or PD-L1 inhibitor therapy (other than when used for metastatic or unresectable melanoma in combination with ipilimumab or lenvatinib as subsequent therapy or in combination with trametinib/dabrafenib for re-induction)"
+    section: "Policy > Pembrolizumab (Keytruda) > Exclusions, I.B"
+    evidence_needed: [prior_therapy, disease_progression]
+
+product_criteria: []
+
+continuation:
+  - id: III.B
+    text: "Non-small cell lung cancer (NSCLC), head and neck squamous cell cancer (HNSCC)… microsatellite instability-high (MSI-H) or mismatch repair deficient (dMMR) cancers… for continued treatment (up to 24 months of continuous use) in members requesting reauthorization for NSCLC… MSI-H or dMMR cancers… who have not experienced disease progression or unacceptable toxicity"
+    section: "Policy > Continuation of Therapy, III.B"
+    evidence_needed: [prior_therapy, disease_progression, toxicity]
+
+open_questions:
+  - "Criterion labels (I.B, II.H, II.U.1, II.U.1.c, III.B) are not in the parsed text. They were derived from the HTML's nested <ol> lists and the page's own CSS (OL LI upper-roman, OL OL LI upper-alpha, OL OL OL LI decimal, OL OL OL OL LI lower-alpha). The PDF print is image-only and could not be rendered here. Please confirm the labels against the rendered page."
+  - "Keytruda Qlex (J9277) has its own sections with different wording; this file uses the Keytruda (J9271) wording for both codes. Differences in the Qlex sections: (1) Qlex Exclusions I.B ends at 'PD-1 or PD-L1 inhibitor therapy.' with no melanoma carve-out; (2) Qlex NSCLC is labelled II.B (not II.U) and reads 'L858R mutations, or ALK, RET or ROS1' (extra comma), with the same four sub-bullets; (3) Qlex Colorectal Cancer (II.H) reads 'mismatch repair deficient (dMMR)' and '(TMB greater than 50 mut/Mb)'; (4) Qlex Continuation III.B list omits cHL, PMBCL, Richter transformation, primary cutaneous lymphomas, extranodal NK/T-cell lymphoma and small cell lung cancer (NSCLC and MSI-H/dMMR cancers are still listed). Should J9277 get its own criteria set with the Qlex wording?"
+  - "II.U.1-drivers includes an exception: '(unless testing is not feasible due to insufficient tissue)'. A patient with no driver-mutation results but documented insufficient tissue may still meet the criterion; how should the agent treat that?"
+  - "'Brand Selection for Medically Necessary Indications' says Aetna commercial plans 'may require a trial of a lower-cost drug (preferred medication)' and points to the Aetna Commercial Clinical Program Summary, which is not in data/policies/. Whether a preferred PD-1/PD-L1 alternative applies to pembrolizumab cannot be determined from this document, so no product_criteria were recorded."
+  - "Continuation III.B caps continued treatment at 'up to 24 months of continuous use'. The cap is quoted but no evidence tag for treatment duration exists; confirm how the agent should check it."
+  - "Section II.U.1.b ('single agent or in combination with pemetrexed for maintenance therapy') was not extracted because the in-scope regimen is the induction combination; a maintenance-phase order of pembrolizumab + pemetrexed would match no indication here and go to human review. Confirm this is intended."

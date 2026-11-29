@@ -1,0 +1,67 @@
+policy_id: aetna-cpb-0685
+payer: aetna
+plan_types: [commercial]
+drug: bevacizumab
+hcpcs: [J9035, Q5107, Q5118, Q5126, Q5129, Q5160]
+policy_version: "Effective 05/14/2004; last review 04/07/2026; next review 01/28/2027"
+as_of: 2026-11-29
+source_url: https://www.aetna.com/cpb/medical/data/600_699/0685.html
+reviewed_by: null
+reviewed_on: null
+
+indications:
+  - id: crc
+    label: "Colorectal cancer, including appendiceal adenocarcinoma, and anal adenocarcinoma"
+    applies_when:
+      cancer: crc
+    criteria:
+      - id: I.E
+        text: "Colorectal cancer, including appendiceal adenocarcinoma, and anal adenocarcinoma"
+        section: "Policy > Criteria for Initial Approval, I.E"
+        evidence_needed: [diagnosis]
+
+  - id: nsclc-nonsquamous
+    label: "Recurrent, unresectable, advanced, or metastatic non-squamous NSCLC"
+    applies_when:
+      cancer: nsclc
+      histology: nonsquamous
+    criteria:
+      - id: I.I
+        text: "Non-small cell lung cancer (NSCLC) - for treatment of recurrent, unresectable, advanced, or metastatic non-squamous NSCLC"
+        section: "Policy > Criteria for Initial Approval, I.I"
+        evidence_needed: [diagnosis, histology, stage]
+
+exclusions:
+  - id: EIU-I.squamous-lung
+    text: "Aetna considers bevacizumab (Avastin) and respective biosimilars experimental, investigational, or unproven for the treatment of the following non-ocular indications… Squamous cell carcinoma of the lung"
+    section: "Experimental, Investigational, or Unproven, item I (bulleted list)"
+    evidence_needed: [histology]
+  - id: EIU-II
+    text: "Aetna considers bevacizumab and its biosimilars in combination with cetuximab (Erbitux) or panitumumab (Vectibix) experimental, investigational, or unproven because the effectiveness and safety of these combinations has not been established."
+    section: "Experimental, Investigational, or Unproven, item II"
+    evidence_needed: [regimen]
+  - id: EIU-IV
+    text: "Aetna considers bevacizumab and its biosimilars in combination with pemetrexed as maintenance therapy for non-squamous non-small cell lung cancer experimental, investigational, or unproven."
+    section: "Experimental, Investigational, or Unproven, item IV"
+    evidence_needed: [regimen, line_of_therapy]
+
+product_criteria: []
+
+continuation:
+  - id: II.A.1
+    text: "Non-small cell lung cancer (NSCLC) - In members requesting reauthorization for NSCLC when either of the following criteria are met… There is no evidence of unacceptable toxicity or disease progression while on the current regimen"
+    section: "Policy > Continuation of Therapy, II.A.1"
+    evidence_needed: [prior_therapy, disease_progression, toxicity]
+  - id: II.C
+    text: "All other indications - In members requesting reauthorization for an indication listed in Criteria for Initial Approval section when there is no evidence of unacceptable toxicity or disease progression while on the current regimen."
+    section: "Policy > Continuation of Therapy, II.C"
+    evidence_needed: [prior_therapy, disease_progression, toxicity]
+
+open_questions:
+  - "Criterion labels (I.E, I.I, II.A.1, II.C) are not in the parsed text. They were derived from the HTML's nested <ol> lists and the page's CSS (upper-roman, then upper-alpha, then decimal). Please confirm against the rendered page."
+  - "CPB 0685 has no 'Exclusions' heading. The three exclusions recorded here come from the 'Experimental, Investigational, or Unproven' section, which restarts its own list at I; the IDs are prefixed 'EIU-' to keep them apart from the Criteria for Initial Approval labels. In item I the indications are square bullets (class 'bullet'), not lettered, so 'Squamous cell carcinoma of the lung' has no label of its own. Please confirm treating these E/I/U statements as exclusions."
+  - "I.E (colorectal cancer) states no line of therapy, stage, regimen or biomarker requirement. Nothing was added (golden case G7: 'Not found in the policy')."
+  - "Continuation II.A.2 (NSCLC: 'continuation of therapy in combination with erlotinib' when 'Disease is T790M negative' and 'There is no evidence of unacceptable toxicity') was not extracted: erlotinib is not an in-scope drug. II.A.1 and II.A.2 are alternatives ('either'), so II.A.1 alone is sufficient but not the only way to meet NSCLC continuation. Should II.A.2 be added?"
+  - "'Brand Selection for Medically Necessary Indications' says Aetna commercial plans 'may require a trial of a lower-cost drug (preferred medication)' and refers to the Aetna Commercial Clinical Program Summary, which is not in data/policies/. Whether Aetna prefers a particular bevacizumab biosimilar cannot be determined from this document, so no product_criteria were recorded."
+  - "The policy also covers Avzivi (bevacizumab-tnjn), listed as 'no specific code' under HCPCS codes covered; it is not in this file's hcpcs list."
+  - "Dosage and Administration lists FDA-label regimens for metastatic colorectal cancer (bolus-IFL, FOLFOX4, fluoropyrimidine-irinotecan or -oxaliplatin after progression on a first-line bevacizumab product-containing regimen) and for first-line non-squamous NSCLC (carboplatin and paclitaxel). These are dosing statements, not coverage criteria, and were not extracted. Confirm they should not be read as line-of-therapy requirements."

@@ -117,18 +117,48 @@ def test_registry_rows_and_idempotent_resync(
     }
 
 
+def _criteria_yaml(
+    policy_id: str = "doc-ok",
+    reviewed_by: str = "maitri",
+    reviewed_on: str = "2026-11-30",
+    quote: str = "Must be MSI-H for J9271.",
+) -> str:
+    """A schema-valid criteria file whose one quote is (by default) verbatim in ok.html."""
+    return f"""
+policy_id: {policy_id}
+payer: aetna
+plan_types: [commercial]
+drug: pembrolizumab
+hcpcs: [J9271]
+policy_version: v1
+as_of: 2026-11-29
+source_url: https://x.test/ok
+reviewed_by: {reviewed_by}
+reviewed_on: {reviewed_on}
+indications:
+  - id: crc
+    label: CRC
+    applies_when: {{cancer: crc, single_agent: true}}
+    criteria:
+      - {{id: c1, text: "{quote}", section: Policy, evidence_needed: [biomarker:MSI]}}
+"""
+
+
 def _criteria(ws: dict[str, Path], reviewed_by: str, reviewed_on: str) -> None:
     (ws["criteria"] / "doc-ok.yaml").write_text(
-        f"policy_id: doc-ok\nreviewed_by: {reviewed_by}\nreviewed_on: {reviewed_on}\n",
-        encoding="utf-8",
+        _criteria_yaml(reviewed_by=reviewed_by, reviewed_on=reviewed_on), encoding="utf-8"
     )
 
 
 def test_unreviewed_criteria_are_refused(workspace: dict[str, Path], clean_engine: Engine) -> None:
     _criteria(workspace, "null", "null")
-    assert _sync(workspace, clean_engine).criteria == {"doc-ok": "refused_unreviewed"}
+    assert _sync(workspace, clean_engine).criteria == {
+        "doc-ok--pembrolizumab": "refused_unreviewed"
+    }
     with clean_engine.connect() as conn:
-        active = conn.execute(text("SELECT active FROM criteria_sets WHERE id='doc-ok'")).scalar()
+        active = conn.execute(
+            text("SELECT active FROM criteria_sets WHERE id='doc-ok--pembrolizumab'")
+        ).scalar()
     assert active is False
 
 
@@ -137,31 +167,35 @@ def test_demo_switch_loads_unreviewed_criteria_flagged(
 ) -> None:
     _criteria(workspace, "null", "null")
     report = _sync(workspace, clean_engine, demo=True)
-    assert report.criteria == {"doc-ok": "active_unreviewed_demo"}
+    assert report.criteria == {"doc-ok--pembrolizumab": "active_unreviewed_demo"}
     with clean_engine.connect() as conn:
         row = conn.execute(
-            text("SELECT active, unreviewed FROM criteria_sets WHERE id='doc-ok'")
+            text("SELECT active, unreviewed FROM criteria_sets WHERE id='doc-ok--pembrolizumab'")
         ).one()
     assert (row.active, row.unreviewed) == (True, True)
 
 
 def test_review_without_date_is_refused(workspace: dict[str, Path], clean_engine: Engine) -> None:
     _criteria(workspace, "maitri", "null")
-    assert _sync(workspace, clean_engine).criteria == {"doc-ok": "refused_incomplete_review"}
+    assert _sync(workspace, clean_engine).criteria == {
+        "doc-ok--pembrolizumab": "refused_incomplete_review"
+    }
 
 
 def test_reviewed_criteria_are_active(workspace: dict[str, Path], clean_engine: Engine) -> None:
     _criteria(workspace, "maitri", "2026-11-30")
-    assert _sync(workspace, clean_engine).criteria == {"doc-ok": "active"}
+    assert _sync(workspace, clean_engine).criteria == {"doc-ok--pembrolizumab": "active"}
 
 
 def test_criteria_for_unknown_document_are_refused(
     workspace: dict[str, Path], clean_engine: Engine
 ) -> None:
     (workspace["criteria"] / "x.yaml").write_text(
-        "policy_id: ghost\nreviewed_by: maitri\nreviewed_on: 2026-11-30\n", encoding="utf-8"
+        _criteria_yaml(policy_id="ghost"), encoding="utf-8"
     )
-    assert _sync(workspace, clean_engine).criteria == {"ghost": "refused_unknown_document"}
+    assert _sync(workspace, clean_engine).criteria == {
+        "ghost--pembrolizumab": "refused_unknown_document"
+    }
 
 
 def test_ingest_only_current_documents_and_reingest_replaces(
@@ -249,10 +283,10 @@ def test_criteria_for_a_non_current_document_are_refused(
     workspace: dict[str, Path], clean_engine: Engine
 ) -> None:
     (workspace["criteria"] / "t.yaml").write_text(
-        "policy_id: doc-tampered\nreviewed_by: maitri\nreviewed_on: 2026-11-30\n", encoding="utf-8"
+        _criteria_yaml(policy_id="doc-tampered"), encoding="utf-8"
     )
     assert _sync(workspace, clean_engine).criteria == {
-        "doc-tampered": "refused_document_not_current"
+        "doc-tampered--pembrolizumab": "refused_document_not_current"
     }
 
 
@@ -270,11 +304,12 @@ def test_duplicate_criteria_policy_id_is_refused(
     workspace: dict[str, Path], clean_engine: Engine
 ) -> None:
     for name in ("a.yaml", "b.yaml"):
-        (workspace["criteria"] / name).write_text(
-            "policy_id: doc-ok\nreviewed_by: maitri\nreviewed_on: 2026-11-30\n", encoding="utf-8"
-        )
+        (workspace["criteria"] / name).write_text(_criteria_yaml(), encoding="utf-8")
     report = _sync(workspace, clean_engine)
-    assert report.criteria == {"doc-ok": "active", "doc-ok (b.yaml)": "refused_duplicate"}
+    assert report.criteria == {
+        "doc-ok--pembrolizumab": "active",
+        "doc-ok--pembrolizumab (b.yaml)": "refused_duplicate",
+    }
 
 
 def _dump(engine: Engine) -> dict[str, list[tuple[object, ...]]]:
@@ -338,3 +373,85 @@ def test_embedding_size_must_match_the_table(clean_engine: Engine) -> None:
 
     with pytest.raises(ValueError, match="384"):
         store_chunks(clean_engine, HashEmbedder(dim=8), [Chunk("d#a#p0#0", "d", "a", None, 0, "x")])
+
+
+def test_criteria_quote_not_in_the_policy_is_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    (workspace["criteria"] / "doc-ok.yaml").write_text(
+        _criteria_yaml(quote="Must be MSI-H or TMB-high for J9271."), encoding="utf-8"
+    )
+    assert _sync(workspace, clean_engine).criteria == {
+        "doc-ok--pembrolizumab": "refused_quote_not_found"
+    }
+
+
+def test_criteria_that_fail_the_schema_are_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    (workspace["criteria"] / "doc-ok.yaml").write_text(
+        "policy_id: doc-ok\nreviewed_by: maitri\nreviewed_on: 2026-11-30\n", encoding="utf-8"
+    )
+    assert _sync(workspace, clean_engine).criteria == {"doc-ok": "refused_invalid"}
+
+
+def test_unreviewed_and_unverified_reports_the_quote_problem_first(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    # Even the demo switch can't let a non-verbatim criterion through.
+    (workspace["criteria"] / "doc-ok.yaml").write_text(
+        _criteria_yaml(reviewed_by="null", reviewed_on="null", quote="Invented criterion text."),
+        encoding="utf-8",
+    )
+    assert _sync(workspace, clean_engine, demo=True).criteria == {
+        "doc-ok--pembrolizumab": "refused_quote_not_found"
+    }
+
+
+def test_fda_label_quote_must_be_verbatim_too(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    label = "<html><body><main><h2>1.9 MSI-H CRC</h2><p>KEYTRUDA is indicated for MSI-H colorectal cancer.</p></main></body></html>"
+    (workspace["policies"] / "label.html").write_text(label, encoding="utf-8")
+    catalog = (
+        (workspace["root"] / "payers.yaml")
+        .read_text(encoding="utf-8")
+        .replace(
+            "coverage:\n",
+            "  - {id: fda-x, file: label.html, doc_type: fda_label, format: html}\ncoverage:\n",
+        )
+    )
+    (workspace["root"] / "payers.yaml").write_text(catalog, encoding="utf-8")
+    sources = workspace["root"] / "sources.md"
+    sources.write_text(
+        sources.read_text(encoding="utf-8")
+        + f"| Label | `label.html` | v1 | https://x.test/l | 2026-11-29 | `{_sha(label.encode())}` |\n",
+        encoding="utf-8",
+    )
+    base = _criteria_yaml().replace(
+        "evidence_needed: [biomarker:MSI]}",
+        "evidence_needed: [biomarker:MSI], defers_to: nccn, fda_label_ref: {document: fda-x, section: '1.9', text: 'LABEL_QUOTE'}}",
+    )
+    assert "LABEL_QUOTE" in base  # the stand-in reference really is in the file
+    path = workspace["criteria"] / "doc-ok.yaml"
+    path.write_text(
+        base.replace("LABEL_QUOTE", "KEYTRUDA is indicated for MSI-H colorectal cancer"),
+        encoding="utf-8",
+    )
+    assert _sync(workspace, clean_engine).criteria == {"doc-ok--pembrolizumab": "active"}
+    path.write_text(
+        base.replace("LABEL_QUOTE", "KEYTRUDA is indicated for all colorectal cancers"),
+        encoding="utf-8",
+    )
+    assert _sync(workspace, clean_engine).criteria == {
+        "doc-ok--pembrolizumab": "refused_quote_not_found"
+    }
+
+
+def test_blank_reviewer_is_refused_by_the_sync(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    (workspace["criteria"] / "doc-ok.yaml").write_text(
+        _criteria_yaml(reviewed_by='""'), encoding="utf-8"
+    )
+    assert _sync(workspace, clean_engine).criteria["doc-ok--pembrolizumab"].startswith("refused")

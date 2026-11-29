@@ -3,6 +3,8 @@
 The files stay the source of truth in the prototype. This refuses:
 - a document whose local file hash doesn't match `data/sources.md` (status `hash_mismatch`)
 - a document with no register row (`not_registered`) or no local file (`missing`)
+- a criteria file that fails the schema, or whose quotes (including FDA-label quotes) are not
+  verbatim in the hash-verified source — even with the demo switch on
 - a criteria file without `reviewed_by` + `reviewed_on` — unless Maitri's demo switch is on,
   in which case it is loaded and flagged `unreviewed` (design D14)
 Running it twice gives the same rows.
@@ -14,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from pydantic import ValidationError
 from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -28,6 +31,9 @@ from app.db.models import (
     PolicyCoverage,
     PolicyDocument,
 )
+from app.domain.criteria import CriteriaSet as CriteriaDocument
+from app.domain.criteria import criteria_set_id, quote_found, review_state, unverified_quotes
+from app.ingest.parsers import parse_document
 from app.logging_setup import get_logger
 from app.registry.catalog import Catalog
 from app.registry.sources import SourceEntry
@@ -150,16 +156,63 @@ def _sync_documents(
     return statuses
 
 
-def _criteria_status(data: dict[str, Any], doc_status: dict[str, str], demo: bool) -> str:
+class _DocumentTexts:
+    """Parsed full text of current documents, for verbatim-quote checks (parsed once each)."""
+
+    def __init__(self, catalog: Catalog, doc_status: dict[str, str], policies_dir: Path) -> None:
+        self._catalog = catalog
+        self._status = doc_status
+        self._dir = policies_dir
+        self._cache: dict[str, str] = {}
+
+    def text(self, document_id: str) -> str | None:
+        if self._status.get(document_id) != "current":
+            return None
+        if document_id not in self._cache:
+            doc = self._catalog.document(document_id)
+            sections = parse_document(
+                self._dir / doc.file,
+                doc.format,
+                exclude_sections=doc.exclude_sections,
+                include_sections=doc.include_sections,
+            )
+            self._cache[document_id] = "\n".join(sec.text for sec in sections)
+        return self._cache[document_id]
+
+
+def _quotes_verified(criteria: CriteriaDocument, texts: _DocumentTexts) -> bool:
+    policy_text = texts.text(criteria.policy_id)
+    if policy_text is None or unverified_quotes(criteria, policy_text):
+        return False
+    for criterion in criteria.all_criteria():
+        ref = criterion.fda_label_ref
+        if ref is None:
+            continue
+        label_text = texts.text(ref.document)
+        if label_text is None or not quote_found(ref.text, label_text):
+            return False
+    return True
+
+
+def _criteria_status(
+    data: dict[str, Any], doc_status: dict[str, str], texts: _DocumentTexts, demo: bool
+) -> str:
+    """Order matters: a criterion that isn't verbatim is refused even with the demo switch."""
     policy_id = data.get("policy_id")
     if policy_id not in doc_status:
         return "refused_unknown_document"
     if doc_status[policy_id] != "current":
         return "refused_document_not_current"  # tampered, missing or unregistered source
-    reviewed_by, reviewed_on = data.get("reviewed_by"), data.get("reviewed_on")
-    if reviewed_by and reviewed_on:
+    try:
+        criteria = CriteriaDocument.model_validate(data)
+    except ValidationError:
+        return "refused_invalid"
+    if not _quotes_verified(criteria, texts):
+        return "refused_quote_not_found"
+    state = review_state(criteria.reviewed_by, criteria.reviewed_on)
+    if state == "reviewed":
         return "active"
-    if reviewed_by or reviewed_on:
+    if state == "incomplete":
         return "refused_incomplete_review"
     return "active_unreviewed_demo" if demo else "refused_unreviewed"
 
@@ -173,7 +226,11 @@ def _read_criteria(path: Path) -> dict[str, Any] | None:
 
 
 def _sync_criteria(
-    session: Session, doc_status: dict[str, str], criteria_dir: Path, demo: bool
+    session: Session,
+    doc_status: dict[str, str],
+    texts: _DocumentTexts,
+    criteria_dir: Path,
+    demo: bool,
 ) -> dict[str, str]:
     statuses: dict[str, str] = {}
     rows: dict[str, dict[str, Any]] = {}
@@ -184,16 +241,17 @@ def _sync_criteria(
             log.warning("criteria_refused", file=path.name, status="refused_malformed")
             continue
         policy_id = str(data.get("policy_id") or path.stem)
-        if policy_id in rows:
-            statuses[f"{policy_id} ({path.name})"] = "refused_duplicate"
+        set_id = criteria_set_id(policy_id, data.get("drug"))
+        if set_id in rows:
+            statuses[f"{set_id} ({path.name})"] = "refused_duplicate"
             log.warning("criteria_refused", file=path.name, status="refused_duplicate")
             continue
-        status = _criteria_status(data, doc_status, demo)
-        statuses[policy_id] = status
+        status = _criteria_status(data, doc_status, texts, demo)
+        statuses[set_id] = status
         if status.startswith("refused"):
-            log.warning("criteria_refused", policy_id=policy_id, status=status)
-        rows[policy_id] = {
-            "id": policy_id,
+            log.warning("criteria_refused", criteria_set=set_id, status=status)
+        rows[set_id] = {
+            "id": set_id,
             "document_id": policy_id if policy_id in doc_status else None,
             "file_path": path.name,
             "file_sha256": _sha256(path),
@@ -242,8 +300,9 @@ def sync_registry(
         report.documents = _sync_documents(session, catalog, sources, policies_dir)
         _retire_removed(session, catalog)
         _drop_chunks_of_non_current_documents(session)
+        texts = _DocumentTexts(catalog, report.documents, policies_dir)
         report.criteria = _sync_criteria(
-            session, report.documents, criteria_dir, demo_allow_unreviewed_criteria
+            session, report.documents, texts, criteria_dir, demo_allow_unreviewed_criteria
         )
     log.info("registry_synced", documents=report.documents, criteria=report.criteria)
     return report

@@ -1,0 +1,72 @@
+policy_id: uhc-oncology-medication
+payer: uhc
+plan_types: [commercial]
+drug: bevacizumab
+hcpcs: [J9035, Q5107, Q5118, Q5126, Q5129, Q5160]
+policy_version: "2026D0030AR, effective 09/01/2026"
+as_of: 2026-11-29
+source_url: https://www.uhcprovider.com/content/dam/provider/docs/public/policies/comm-medical-drug/oncology-medication-clinical-coverage-policy.pdf
+reviewed_by: null
+reviewed_on: null
+
+indications:
+  - id: crc
+    label: "Colorectal cancer (NCCN Compendium; FDA label stand-in 1.1)"
+    applies_when:
+      cancer: crc
+    criteria:
+      - id: DSC-crc
+        text: "UnitedHealthcare recognizes indications and uses of injectable oncology medications, including therapeutic radiopharmaceuticals, listed in the NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus of 1, 2A, and 2B as proven and medically necessary, and Categories of Evidence and Consensus of 3 as unproven and not medically necessary. When there is no NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus, coverage determinations shall be based upon FDA labelling."
+        section: "Coverage Rationale > Diagnosis-Specific Criteria > Injectable Oncology Medications"
+        page: 4
+        evidence_needed: [diagnosis, stage, regimen, line_of_therapy]
+        defers_to: nccn
+        fda_label_ref:
+          document: fda-label-bevacizumab
+          section: "1.1 Metastatic Colorectal Cancer"
+          text: "Avastin, in combination with intravenous fluorouracil-based chemotherapy, is indicated for the first-or second-line treatment of patients with metastatic colorectal cancer (mCRC). Avastin, in combination with fluoropyrimidine-irinotecan- or fluoropyrimidine-oxaliplatin-based chemotherapy, is indicated for the second-line treatment of patients with mCRC who have progressed on a first-line bevacizumab product-containing regimen."
+
+  - id: nsclc-nonsquamous
+    label: "Non-squamous NSCLC (NCCN Compendium; FDA label stand-in 1.2)"
+    applies_when:
+      cancer: nsclc
+      histology: nonsquamous
+    criteria:
+      - id: DSC-nsclc
+        text: "UnitedHealthcare recognizes indications and uses of injectable oncology medications, including therapeutic radiopharmaceuticals, listed in the NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus of 1, 2A, and 2B as proven and medically necessary, and Categories of Evidence and Consensus of 3 as unproven and not medically necessary. When there is no NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus, coverage determinations shall be based upon FDA labelling."
+        section: "Coverage Rationale > Diagnosis-Specific Criteria > Injectable Oncology Medications"
+        page: 4
+        evidence_needed: [diagnosis, histology, stage, regimen, line_of_therapy]
+        defers_to: nccn
+        fda_label_ref:
+          document: fda-label-bevacizumab
+          section: "1.2 First-Line Non-Squamous Non–Small Cell Lung Cancer"
+          text: "Avastin, in combination with carboplatin and paclitaxel, is indicated for the first-line treatment of patients with unresectable, locally advanced, recurrent or metastatic non–squamous non–small cell lung cancer (NSCLC)."
+
+exclusions: []
+
+product_criteria:
+  - id: PPC-intolerance
+    text: "History of intolerance or contraindication to one of the UnitedHealthcare's preferred oncology products"
+    section: "Coverage Rationale > Preferred Product Criteria"
+    page: 2
+    evidence_needed: ["intolerance:preferred_product|contraindication:preferred_product"]
+    applies_to_products: [J9035, Q5118, Q5126, Q5129, Q5160]
+    preferred_products: [Q5107]
+  - id: PPC-attestation
+    text: "Physician attests that, in their clinical opinion, the same intolerance, contraindication, or adverse event would not be expected to occur with the respective non-preferred product"
+    section: "Coverage Rationale > Preferred Product Criteria"
+    page: 2
+    evidence_needed: [prescriber_attestation]
+    applies_to_products: [J9035, Q5118, Q5126, Q5129, Q5160]
+    preferred_products: [Q5107]
+
+continuation: []
+
+open_questions:
+  - "The UHC PDF uses unlabelled paragraphs and bullets, so the criterion IDs (DSC-crc, DSC-nsclc, PPC-intolerance, PPC-attestation) are assigned by the extractor, not taken from the document."
+  - "The Oncology Products table (page 2) loses its column boundaries in the text extraction: the first row reads 'Mvasi (bevacizumab-awwb) Avastin (bevacizumab), Zirabev (bevacizumab-bvzr), Alymsys (bevacizumab-maly), Vegzelma (bevacizumab-adcd), Jobevne (bevacizumab-nwgd) All oncology indications'. Mvasi as preferred and the other five as non-preferred is read from the column order (Preferred | Non-Preferred | Indications). Please confirm against the PDF."
+  - "Page 2 also says 'Members new to therapy will be required to utilize the UnitedHealthcare preferred oncology product unless they meet the criteria in this section.' The policy does not say whether a member already established on a non-preferred bevacizumab product is exempt from the Preferred Product Criteria. This was not encoded as a criterion."
+  - "Avzivi (bevacizumab-tnjn) is not named in the table. Page 4 says an FDA-approved product 'not listed by name in this policy will be considered non-preferred until reviewed by UnitedHealthcare P&T committee'. Avzivi has no HCPCS code in this file."
+  - "The diagnosis criterion defers to the NCCN Compendium, whose content is not in the corpus; the FDA label is the stand-in. The AVASTIN 1.2 label sentence names carboplatin and paclitaxel only, so a carboplatin + pemetrexed + bevacizumab regimen is not covered by the stand-in quote even though NCCN may list it. The agent should not report 'Met (FDA-label stand-in)' for regimens the quoted label sentence does not name; please confirm how this is handled."
+  - "The table also lists 'Tecentriq (atezolizumab) + Mvasi (bevacizumab-awwb)' as preferred over Tecentriq + Avastin/Zirabev/Alymsys/Vegzelma for 'Hepatocellular carcinoma: combination systemic therapy' (page 3). Out of scope (HCC); not extracted."
