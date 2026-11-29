@@ -1,0 +1,38 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.api import system
+from app.config import Settings, load_settings
+from app.db.session import make_engine
+from app.logging_setup import configure_logging, get_logger
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or load_settings()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        configure_logging(settings.log_file)
+        get_logger().info(
+            "api_started",
+            demo_allow_unreviewed_criteria=settings.demo_allow_unreviewed_criteria,
+            auto_submit=settings.auto_submit,
+        )
+        yield
+        app.state.engine.dispose()
+
+    app = FastAPI(title="Prior-auth assistant (prototype)", lifespan=lifespan)
+    app.state.settings = settings
+    app.state.engine = make_engine(settings.database_url)
+    app.include_router(system.router)
+    return app
+
+
+def __getattr__(name: str) -> FastAPI:
+    """`uvicorn app.main:app` builds the app on first access, so importing this module
+    (as the tests do) never reads the developer's `.env` or settings file."""
+    if name == "app":
+        return create_app()
+    raise AttributeError(name)

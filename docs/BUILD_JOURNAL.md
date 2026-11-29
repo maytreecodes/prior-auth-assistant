@@ -300,3 +300,21 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 **Verification:** Settings JSON validated (39 allow, 8 ask, 38 deny rules). The deny rule on pushing to main was confirmed by a blocked dry run. Docs only; no application code yet.
 
 **Production note:** Free LLM tiers and the demo switch are prototype-only. See `docs/05-production-readiness.md`.
+
+### 2026-11-29 17:08 — 03-build — Task list + Task 1: project skeleton and CI
+**Maitri asked/decided:** "go" (start the unattended build as stacked feature PRs).
+**Claude did:**
+- `docs/03-tasks.md`: tasks 1–16 from design §19, each with its test cases and edge cases listed first, one PR per task.
+- Task 1 on `feat/01-skeleton`:
+  - `backend/` uv project, versions pinned (`pyproject.toml`, `uv.lock`). Added beyond the pinned list: `uvicorn`, `pyyaml`, `httpx` (test client), `types-pyyaml` — needed to run the planned commands and read `config/*.yaml`.
+  - `app/config.py`: typed settings from `config/settings.yaml` + env/.env. Demo switch and `auto_submit` default false and are strict booleans; unknown keys rejected; secrets are `SecretStr` and never in `repr`/dumps.
+  - `app/logging_setup.py`: JSON lines with `case_id`; PHI-like keys redacted (substring, any depth); exceptions logged as type + frames only.
+  - `app/logs_reader.py` + `GET /logs` (case/level/since/limit, off via `expose_logs_api`), `GET /health` (DB up/down, demo switch state).
+  - Alembic (`0001` enables pgvector, offline `--sql` mode), `docker-compose.yml` (pgvector/pg17, localhost-only port).
+  - `scripts/check.sh` / `scripts/check.ps1`, `.github/workflows/ci.yml` (Postgres service, no secrets), `.gitattributes`.
+**Claude proposed, Maitri changed/rejected:** none yet. Proposal: `app.main:app` is created lazily (module `__getattr__`) so the planned `uvicorn app.main:app` command is unchanged and importing the module in tests doesn't read a developer's `.env`.
+**Verification:**
+- Red: `uv run pytest` → `ModuleNotFoundError: No module named 'app'` before any app code. Second red after review: the new reviewer-driven tests failed (offline migration hung trying to connect; exception text leaked into the log file via the stdlib formatter; malformed DB URL test failed).
+- Green: 58 passed (incl. 4 integration tests on Docker Postgres), ruff + `mypy --strict` clean, both check scripts pass. Live: `uvicorn app.main:app` → `/health` `{"db":"up","demo_allow_unreviewed_criteria":false}`.
+- `reviewer` subagent: 8 findings, all fixed — (must) naive `since` caused 500 → read as UTC; (must) test fixture could drop any DB → refuses names not ending `_test`; redaction gaps (nested/substring/exceptions/pre-config); Postgres exposed on all interfaces; settings read at import; YAML errors/unknown keys/loose bools; DB URL with password in tracebacks; no offline migrations.
+**Production note:** `GET /logs` is a demo convenience (off in production; logs go to a central platform). Local Postgres password is a throwaway dev value; production uses a secrets vault.
