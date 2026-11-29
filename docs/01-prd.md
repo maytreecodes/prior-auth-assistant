@@ -129,6 +129,7 @@ Every transition is persisted.
 - **FR-17:** Use the real CMS Coverage API for the traditional Medicare case.
 - **FR-18:** A Cigna (or Anthem) policy as a backup for the UHC/NCCN gap.
 - **FR-19:** Aetna's preferred-biosimilar rule, via the Aetna Commercial Clinical Program Summary.
+- **FR-20 (added 2026-11-29, Maitri's decision in the PR #3 review):** An AI-drafted **clinical summary** (letter-of-medical-necessity style) for Ready-for-review cases. It may use **only** facts from the verified criteria results and chart citations. The coordinator reviews and edits it before handoff, and it is attached to the case packet only after approval.
 
 ## 8. Demo experience
 

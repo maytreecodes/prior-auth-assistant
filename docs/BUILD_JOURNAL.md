@@ -207,3 +207,18 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 **Verification:** Docs and config only. Checked that every edit landed (grep for "PR #3" in 02-design.md).
 
 **Production note:** In production the registry is written by an admin review workflow, and logs go to a central platform with access control. The logs API is off in production.
+
+### 2026-11-29 15:25 — 02-design — Clinical summary added as a Could
+
+**Maitri asked/decided:** "Yes, add the clinical summary as a Could". This answers the follow-up question from PR #3 comment 3 (`build_packet`).
+
+**Claude did:**
+- Added **FR-20** to the PRD's Could list, marked as Maitri's 2026-11-29 decision. It's an AI-drafted clinical summary that uses only verified facts, is reviewed and edited by the coordinator, and is attached only on approval.
+- Added a `draft_clinical_summary` node to 02-design §7. Every sentence must cite verified result IDs, and code drops any sentence without a valid citation.
+- Added build task 16, listing the Could items in priority order: FR-20, FR-17, FR-19, FR-18.
+
+**Claude proposed, Maitri changed/rejected:** Claude proposed the summary in the PR #3 reply. Maitri accepted it as a Could. The priority order of the Could items is Claude's proposal.
+
+**Verification:** Docs only.
+
+**Production note:** Production would use the payer-specific letter-of-medical-necessity templates CoverMyMeds supports, with the same verified-facts-only rule.

@@ -269,6 +269,7 @@ stateDiagram-v2
 | `score_confidence` | Rule-based High/Medium/Low plus a numeric score (§9) | No |
 | `route` | Decide the case outcome (§8) | No |
 | `build_packet` | Assemble the CoverMyMeds case packet (PRD FR-8) from data that is **already verified**: patient and plan, drugs with HCPCS/ICD-10, dose and schedule, criteria results with their checked citations, attached documents | **No, on purpose.** Copying verified facts into a fixed structure is exact work for code. Using an LLM here could reword or drop something after the citation check, letting unverified content reach the insurer. |
+| `draft_clinical_summary` (**Could**, PRD FR-20) | After `build_packet`, draft a short clinical summary (letter-of-medical-necessity style) from **only** the verified criteria results and chart citations. Every sentence must carry the IDs of the citations it relies on. Code checks each cited ID exists in the case's verified results, and **drops any sentence with no valid citation**. Saved as an **unsent draft**. The coordinator reviews and edits it, and it joins the packet only when the handoff is approved. | **Yes** (wording only, constrained to verified facts) |
 | `draft_doc_request` | Draft the request and pick the recipient (outside lab, referring provider or internal staff). Saved **unsent** for coordinator review. | **Yes** (the wording only; the recipient is chosen by rule) |
 | `draft_care_team_note` | Draft the reasons and alternatives (preferred product, peer-to-peer). Saved **unsent**. | **Yes** (the wording only) |
 | `finalize` | Persist the state transition and audit step | No |
@@ -505,6 +506,7 @@ Every task in `docs/03-tasks.md` will list its **test cases and edge cases first
 13. Golden set (G1–G15) + eval runner + test report
 14. **Playwright end-to-end smoke test** of the demo path (required)
 15. README, production-readiness update, demo script
+16. **Could** (only if time allows, in this order): `draft_clinical_summary` (FR-20), CMS Coverage API (FR-17), Aetna preferred-biosimilar rule (FR-19), Cigna backup (FR-18)
 
 ## 20. Terms used in this doc
 
