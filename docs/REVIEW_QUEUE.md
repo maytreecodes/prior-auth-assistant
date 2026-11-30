@@ -13,7 +13,14 @@ What needs Maitri's review or decision. Claude updates this after every build ta
 
 ## 🟡 When you're back
 
-1. **Review and merge the PR stack bottom-up**, using "Create a merge commit". Squash merging breaks the stack. Order: #13 → #14 → #15 → #16 → #18 → #25 → #26 → #27 → #28; #24 goes into `main` separately. **Expect conflicts** in `docs/REVIEW_QUEUE.md` and `docs/BUILD_JOURNAL.md` where #24 meets the stack: keep both sides. **Before running the merged app, reset your dev database once** (README).
+1. Done 2026-11-30: the stack and #24 are merged (see Resolved).
+2m. **Phase 04 test run (2026-11-30): your decisions** ([docs/04-test-report.md](04-test-report.md)).
+   - **Demo case 1 / G01 / G13 still time out at 150 s on NIM alone.** The eval calls NIM only; the running app falls back to OpenRouter (today's live demo-1 did, and was correct). Recommendation: for the interview, pre-run the demo cases; after it, decide between letting evals use the fallback chain, a faster model, or checking each drug in parallel.
+   - **The speed target (about 60 s per case) is missed:** mean 89 s, max 150 s, on the free model. Accept it for the prototype, or treat it as a production item.
+   - **Speed experiment (17:21 UTC, reverted):** with the model's thinking off, cases took 6 s on average, but G12 came out wrongly *Ready for review* and G02 (demo 2) *Not met*; see the test report. Option: one more run with `reasoning_effort: low`, a middle setting.
+   - **G05 failed once** (DSC-crc came back Unknown, not a timeout) and passed on a rerun. A one-off model result; the reason isn't saved. Follow-up: save the model's reason text for every Unknown.
+   - **Correction to 2f, G10:** the case stops at the unsupported drug code (`split_regimen` halts), so no drug gets a PA decision. It isn't Aetna's list default, as 2f says. The G10 expectation question still stands.
+   - The other open expectation questions in 2f (G08 and the rest) are unchanged.
 2. **Follow-ups for later PRs from the round-2 changes (no action needed from you yet).** I'll apply these when we review each PR:
    - **Task 7 (PR #12): done 2026-11-30.** Rules for `human_review_if` (a reported exception → Unknown) and `caution` (carried on the result), and citations naming 1–3 consecutive chunks (your option (i)).
    - **Task 8 (PR #13): done 2026-11-30.** Chunks come through the policy port and are chosen by code; the cited document's register row gives version, URL and retrieval date; criteria with their own `document` are cited from it; prompt v3 asks about the `human_review_if` exception; `caution` is saved; Aetna's product rules are applied. Differences from the plan: the page is set by code (the model is never asked for it), and a criterion whose text isn't in any chunk is Unknown, not just a Met.
@@ -89,6 +96,9 @@ What needs Maitri's review or decision. Claude updates this after every build ta
     - **No longer applies:** the earlier note about reviewing the criteria files before a full run. You signed them off, so live cases run end to end.
 
 ## ✅ Resolved
+
+- **2026-11-30: PR stack merged.** Maitri merged #13–#15, #16, #18, #25–#28 and #24. GitHub kept stacked PRs pointed at `feat/10-actions`, so two bridge PRs (#30, #31) carried #16, #18 and #25–#28 into `main`. Claude resolved #24's journal and queue conflicts.
+- **2026-11-30: 2g timeout.** Maitri raised `llm.timeout_seconds` from 90 to 150 s. Result in the phase 04 run: path 11 → 12/15 and criteria 9 → 11/15; G11 and G12 now pass, while G01 and G13 still time out (see 2m).
 
 - **2026-11-30 — PR #13 (`feat/08-workflow`), two citation rules:** Maitri decided that a citation's section label comes from her reviewed criteria file, not from chunk headings (PDF headings were page footers). And when a criterion's own section exists but lacks the text, the whole document is searched; Claude had recommended Unknown, and she chose fewer Unknowns.
 
