@@ -25,6 +25,10 @@ _None right now._
    - **HCPCS codes in `config/payers.yaml`** come from the policies' own code lists. Worth a glance, especially the bevacizumab biosimilars and the branded pemetrexed (Pemfexy J9304, used for golden case G15).
    - **Retrieval can't decide "not in the policy" on its own.** On the real documents, unrelated medical questions still score about 0.7 against Aetna's precert list (real matches score 0.74–0.79). So golden case G7 will rest on the reviewed criteria list plus searching only the covering policy. Production would want a stronger embedding model or a reranker. No action is needed now; this is just so the G7 result isn't a surprise.
    - **New sources registered** in `data/sources.md`: the Aetna CPB 0890 HTML (same version as your PDF) and the FDA labels for Keytruda and Avastin (from DailyMed).
+7. **PR 05 (`feat/05-pa-requirements`), three readings of the payer lists to confirm:**
+   - **UHC "Injectable chemotherapy drugs that have a Q code":** I read this as *any* Q code, which covers the bevacizumab biosimilars. That gives the right answer for our drugs but would over-include non-chemo Q codes, so it's marked Medium confidence.
+   - **UHC "miscellaneous HCPCS code" rule:** mapped to J3490/J3590, the codes for drugs that don't have their own code yet. Also Medium.
+   - **Aetna "not on the list" is Medium, not High:** the list itself says newly approved drugs may need precertification review.
 
 ## ✅ Resolved
 

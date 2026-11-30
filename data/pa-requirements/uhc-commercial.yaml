@@ -1,0 +1,209 @@
+# Which drugs need PA under UHC commercial plans (design §6.4).
+# Source: UHC 'Prior authorization for oral and injectable chemotherapy and related cancer
+# therapies' page (retrieved 2026-11-29). Generated from the page's own lines: every named code
+# is a rule quoting its line. Quotes are verified verbatim by the registry sync.
+plan: uhc-commercial
+document: uhc-injectable-chemo-pa
+# UHC authorizes the whole regimen together; a drug added later needs new authorization.
+bundle: regimen
+rules:
+  - code_range: [J9000, J9999]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "Injectable chemotherapy drugs (J9000-J9999)"
+  - code_prefix: Q
+    required: true
+    confidence: medium
+    interpretation: "Any Q code is read as an injectable chemotherapy drug. Fits the bevacizumab biosimilars; would over-include non-chemo Q codes, so Medium."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "Injectable chemotherapy drugs that have a Q code"
+  - codes: [J3490, J3590]
+    required: true
+    confidence: medium
+    interpretation: "J3490/J3590 are the unclassified-drug HCPCS codes a not-yet-coded chemotherapy drug is billed under."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "Injectable chemotherapy drugs that have not yet received an assigned code and will be billed under a miscellaneous Healthcare Common Procedure Coding System (HCPCS) code will require prior authorization"
+  - codes: [J0185]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J0185 aprepitant (Cinvanti®)"
+  - codes: [J0640]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J0640 Leucovorin calcium (Wellcovorin)"
+  - codes: [J0641]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J0641 Levoleucovorin, not otherwise specified (Fusilev)"
+  - codes: [J0642]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J0642 Levoleucovorin (Khapzory)"
+  - codes: [J0897]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "Injectable chemotherapy and supportive care drugs that require prior authorization: … J0897 Denosumab"
+  - codes: [J1299]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1299 Eculizumab (Soliris)"
+  - codes: [J1323]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1323 Elranatamab-bcmm (Elfrexio)"
+  - codes: [J1326]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1326 Zolbetuximab-clzb (Vyloy)"
+  - codes: [J1434]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1434 Fosaprepitant (Focinvez)"
+  - codes: [J1448]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1448 Trilaciclib (Cosela)"
+  - codes: [J1453]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1453 fosaprepitant (Emend®)"
+  - codes: [J1454]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1454 fosnetupitant and palonosetron (Akynzeo®)"
+  - codes: [J1456]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1456 Fosaprepitant (Teva)"
+  - codes: [J1627]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1627 granisetron, extended-release (Sustol®)"
+  - codes: [J1932]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1932 Lanreotide (Cipla)"
+  - codes: [J1950]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1950 Leuprolide acetate, for depot suspension (Eligard, Lupron Depot, Viadur, Lupron)"
+  - codes: [J1952]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1952 Leuprolide (Camcevi)"
+  - codes: [J1954]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J1954 Leuprolide acetate, for depot suspension (Cipla)"
+  - codes: [J2277]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J2277 Motixafortide (Aphexda)"
+  - codes: [J2468]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J2468 Palonosetron Hydrochloride (Avyxa)"
+  - codes: [J3055]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J3055 Talquetamab-tgvs (Talvey)"
+  - codes: [J3263]
+    required: true
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+    quote: "J3263 Toripalimab-tpzi (Loqtorzi)"
+  - codes: [J1442]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "J1442 Filgrastim (Neupogen®)"
+  - codes: [J1447]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "J1447 Tbo-filgrastim (Granix®)"
+  - codes: [J1449]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "J1449 Eflapegrastim-xnst (Rolvedon)"
+  - codes: [J2506]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "J2506 Pegfilgrastim (Neulasta®)"
+  - codes: [J2820]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "J2820 Sargramostim (Leukine®)"
+  - codes: [Q5101]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "Q5101 Filgrastim, bio similar (Zarxio®)"
+  - codes: [Q5108]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "Q5108 Pegfilgrastim-jmdb (Fulphila™)"
+  - codes: [Q5110]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "Q5110 Filgrastim-aafi (Nivestym™)"
+  - codes: [Q5111]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "Q5111 Pegfilgrastim-cbqv, biosimilar, (Udenyca™)"
+  - codes: [Q5120]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "Q5120 Pegfilgrastim-bmez, Biosimilar (Ziextenzo™)"
+  - codes: [Q5122]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "Q5122 Pegfilgrastim-apgf, biosimilar, (Nyvepria)"
+  - codes: [Q5125]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "Q5125 Filgrastim-ayow (Releuko)"
+  - codes: [Q5127]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "Q5127 Pegfilgrastim-fpgk (Stimufend)"
+  - codes: [Q5130]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "Q5130 Pegfilgrastim-pbbk (Fylnetra)"
+  - codes: [Q5148]
+    required: true
+    confidence: medium
+    interpretation: "Listed only 'when requested for use to treat a cancer diagnosis'."
+    section: "Injectable chemotherapy and related cancer therapies > Program requirements > Colony-stimulating factors"
+    quote: "Q5148 Filgrastim-txid (Nypozi)"
+default:
+  required: false
+  confidence: medium  # outside the program's code list
+  section: "Injectable chemotherapy and related cancer therapies > Program requirements"
+  quote: "Injectable chemotherapy and supportive care drugs that require prior authorization:"
+  note: "Not in UHC's injectable chemotherapy PA code list"
