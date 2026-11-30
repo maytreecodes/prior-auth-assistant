@@ -61,6 +61,10 @@ class Drug(_Strict):
     drug_class: str
     role: Literal["target", "backbone"]
     products: tuple[Product, ...] = Field(min_length=1)
+    # The medicine itself, when one molecule is split into several catalog drugs (Keytruda and
+    # Keytruda Qlex are both pembrolizumab). Unset → the drug id. Drift uses it to tell a new
+    # product code for the same medicine from a new drug.
+    molecule: str | None = None
 
 
 class Document(_Strict):
@@ -126,6 +130,10 @@ class Catalog(_Strict):
     def product_for_code(self, code: str) -> Product | None:
         normalised = code.strip().upper()
         return next((p for d in self.drugs for p in d.products if p.hcpcs == normalised), None)
+
+    def molecule_by_code(self) -> dict[str, str]:
+        """Every product's HCPCS code → its molecule (or its drug id when no molecule is set)."""
+        return {p.hcpcs: d.molecule or d.id for d in self.drugs for p in d.products}
 
     def covering_document(self, plan_id: str, drug_id: str) -> str | None:
         return next(

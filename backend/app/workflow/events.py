@@ -23,3 +23,5 @@ class EhrOrderEvent(BaseModel):
     patient_id: str = Field(min_length=1, max_length=100)
     ordered_on: date
     drugs: tuple[OrderedItem, ...] = Field(min_length=1, max_length=20)
+    # For a regimen change: the approved case this order replaces, when the EHR knows it.
+    replaces_case_id: str | None = Field(default=None, max_length=100)
