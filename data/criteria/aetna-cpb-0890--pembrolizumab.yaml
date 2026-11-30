@@ -2,12 +2,12 @@ policy_id: aetna-cpb-0890
 payer: aetna
 plan_types: [commercial]
 drug: pembrolizumab
-hcpcs: [J9271, J9277]
+hcpcs: [J9271]
 policy_version: "Effective 11/07/2014; last review 10/27/2026; next review 07/22/2027"
 as_of: 2026-11-29
 source_url: https://www.aetna.com/cpb/medical/data/800_899/0890.html
-reviewed_by: null
-reviewed_on: null
+reviewed_by: maitri
+reviewed_on: 2026-11-30
 
 indications:
   - id: nsclc-nonsquamous-pemetrexed-platinum
@@ -26,6 +26,7 @@ indications:
         text: "…when there are no EGFR exon 19 deletions or exon 21 L858R mutations or ALK, RET or ROS1 gene fusions (unless testing is not feasible due to insufficient tissue)…"
         section: "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1"
         evidence_needed: [biomarker:EGFR, biomarker:ALK, biomarker:RET, biomarker:ROS1]
+        human_review_if: "unless testing is not feasible due to insufficient tissue"
       - id: II.U.1.c
         text: "The requested medication will be used in combination with pemetrexed and either carboplatin or cisplatin for nonsquamous cell histology"
         section: "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1.c"
@@ -57,9 +58,9 @@ continuation:
     evidence_needed: [prior_therapy, disease_progression, toxicity]
 
 open_questions:
-  - "Criterion labels (I.B, II.H, II.U.1, II.U.1.c, III.B) are not in the parsed text. They were derived from the HTML's nested <ol> lists and the page's own CSS (OL LI upper-roman, OL OL LI upper-alpha, OL OL OL LI decimal, OL OL OL OL LI lower-alpha). The PDF print is image-only and could not be rendered here. Please confirm the labels against the rendered page."
-  - "Keytruda Qlex (J9277) has its own sections with different wording; this file uses the Keytruda (J9271) wording for both codes. Differences in the Qlex sections: (1) Qlex Exclusions I.B ends at 'PD-1 or PD-L1 inhibitor therapy.' with no melanoma carve-out; (2) Qlex NSCLC is labelled II.B (not II.U) and reads 'L858R mutations, or ALK, RET or ROS1' (extra comma), with the same four sub-bullets; (3) Qlex Colorectal Cancer (II.H) reads 'mismatch repair deficient (dMMR)' and '(TMB greater than 50 mut/Mb)'; (4) Qlex Continuation III.B list omits cHL, PMBCL, Richter transformation, primary cutaneous lymphomas, extranodal NK/T-cell lymphoma and small cell lung cancer (NSCLC and MSI-H/dMMR cancers are still listed). Should J9277 get its own criteria set with the Qlex wording?"
-  - "II.U.1-drivers includes an exception: '(unless testing is not feasible due to insufficient tissue)'. A patient with no driver-mutation results but documented insufficient tissue may still meet the criterion; how should the agent treat that?"
-  - "'Brand Selection for Medically Necessary Indications' says Aetna commercial plans 'may require a trial of a lower-cost drug (preferred medication)' and points to the Aetna Commercial Clinical Program Summary, which is not in data/policies/. Whether a preferred PD-1/PD-L1 alternative applies to pembrolizumab cannot be determined from this document, so no product_criteria were recorded."
-  - "Continuation III.B caps continued treatment at 'up to 24 months of continuous use'. The cap is quoted but no evidence tag for treatment duration exists; confirm how the agent should check it."
-  - "Section II.U.1.b ('single agent or in combination with pemetrexed for maintenance therapy') was not extracted because the in-scope regimen is the induction combination; a maintenance-phase order of pembrolizumab + pemetrexed would match no indication here and go to human review. Confirm this is intended."
+  - "This file covers Keytruda IV (J9271) only. Keytruda Qlex (J9277) has its own file, aetna-cpb-0890--pembrolizumab-qlex.yaml, which cites the Qlex sections of this CPB."
+  - "Preferred products: CPB 0890 'Brand Selection' refers to the Aetna Commercial Clinical Program Summary (October 2026). Its medication table row (page 9) reads 'Keytruda IV Oncology J9271 Y See Immune Checkpoint Inhibitors Drug List'. In the Immune Checkpoint Inhibitors Drug List (page 20) the row parsed as 'Non-Small Cell Lung Cancer - Metastatic Imfinizi Imjudo Opdivo Opdivo Qvantig Ye r v o y Keytruda IV Libtayo Tecentriq Tecentriq Hybreza' has Keytruda IV in the 'Preferred Product(s)' column. The cells are vertically centred, so the columns were read from the PDF text coordinates: Imfinizi, Imjudo, Opdivo, Opdivo Qvantig and Yervoy sit at x≈278 (NonPreferred), Keytruda IV, Libtayo, Tecentriq and Tecentriq Hybreza at x≈404 (Preferred). The table has no colorectal row. So no product_criteria were recorded. Please confirm the column reading on PDF page 20."
+  - "The ICI table row is 'Non-Small Cell Lung Cancer - Metastatic'. The NSCLC indication here also covers 'recurrent, advanced' disease that is not metastatic. The table does not say which product is preferred for those cases, or for colorectal cancer (no row). It states only that 'The preferred drug may vary based on the specific cancer being treated.'"
+  - "In-scope NSCLC routes not extracted: II.U.1.a (single agent for PD-L1 positive disease), II.U.1.d (carboplatin with paclitaxel or albumin-bound paclitaxel, squamous), II.U.2 (neoadjuvant) and II.U.3 (adjuvant). Orders in these settings match no indication and go to human review (criteria review §4, finding 1)."
+  - "Decided 2026-11-30: II.U.1.b (maintenance, single agent or with pemetrexed) is not extracted, so a maintenance order goes to human review."
+  - "Decided 2026-11-30: the 24-month cap in continuation III.B is recorded but not evaluated (the workflow handles initial PA requests only)."

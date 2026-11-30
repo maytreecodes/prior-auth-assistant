@@ -565,3 +565,194 @@ def test_pa_sync_twice_gives_the_same_rows(
     first = rows()
     _sync(workspace, clean_engine)
     assert rows() == first and len(first) == 2
+
+
+# Task 4, AC8–AC10: the sync checks each quote against the criterion's own document.
+
+SUMMARY_HTML = (
+    "<html><body><main><h2>Preferred products</h2>"
+    "<p>Mvasi and Alymsys are preferred for commercial members.</p></main></body></html>"
+)
+
+
+def _add_summary_document(ws: dict[str, Path]) -> None:
+    """Register a second current document, doc-summary, whose text is SUMMARY_HTML."""
+    (ws["policies"] / "summary.html").write_text(SUMMARY_HTML, encoding="utf-8")
+    catalog_path = ws["root"] / "payers.yaml"
+    catalog_path.write_text(
+        catalog_path.read_text(encoding="utf-8").replace(
+            "coverage:\n",
+            "  - {id: doc-summary, file: summary.html, payer: aetna, doc_type: criteria_policy,"
+            " format: html}\ncoverage:\n",
+        ),
+        encoding="utf-8",
+    )
+    sources = ws["root"] / "sources.md"
+    sources.write_text(
+        sources.read_text(encoding="utf-8")
+        + f"| Summary | `summary.html` | v1 | https://x.test/s | 2026-11-29 | "
+        f"`{_sha(SUMMARY_HTML.encode())}` |\n",
+        encoding="utf-8",
+    )
+
+
+def _criteria_with(
+    ws: dict[str, Path], extra: str, quote: str = "Must be MSI-H for J9271."
+) -> None:
+    """A reviewed criteria file whose criterion c1 also has the given extra flow-mapping fields."""
+    base = _criteria_yaml(quote=quote)
+    text = base.replace(
+        "evidence_needed: [biomarker:MSI]}", f"evidence_needed: [biomarker:MSI], {extra}}}"
+    )
+    assert text != base
+    (ws["criteria"] / "doc-ok.yaml").write_text(text, encoding="utf-8")
+
+
+def test_ac8_quote_only_in_the_cited_document_is_active(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _add_summary_document(workspace)
+    _criteria_with(
+        workspace, "document: doc-summary", quote="Mvasi and Alymsys are preferred for commercial"
+    )
+    assert _sync(workspace, clean_engine).criteria == {"doc-ok--pembrolizumab": "active"}
+
+
+def test_ac8_quote_only_in_the_policy_is_refused_when_another_document_is_cited(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _add_summary_document(workspace)
+    _criteria_with(workspace, "document: doc-summary")  # quote is in ok.html, not summary.html
+    assert _sync(workspace, clean_engine).criteria == {
+        "doc-ok--pembrolizumab": "refused_quote_not_found"
+    }
+
+
+def test_ac8_unknown_cited_document_is_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _criteria_with(workspace, "document: no-such-document")
+    report = _sync(workspace, clean_engine, demo=True)
+    assert report.criteria == {"doc-ok--pembrolizumab": "refused_quote_not_found"}
+    with clean_engine.connect() as conn:
+        active = conn.execute(
+            text("SELECT active FROM criteria_sets WHERE id='doc-ok--pembrolizumab'")
+        ).scalar()
+    assert active is False
+
+
+def test_ac8_cited_document_that_is_not_current_is_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _criteria_with(workspace, "document: doc-tampered")  # same text as ok.html, but hash mismatch
+    assert _sync(workspace, clean_engine).criteria == {
+        "doc-ok--pembrolizumab": "refused_quote_not_found"
+    }
+
+
+def test_ac9_verbatim_human_review_if_is_active(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _criteria_with(workspace, 'human_review_if: "Must be MSI-H for J9271."')
+    assert _sync(workspace, clean_engine).criteria == {"doc-ok--pembrolizumab": "active"}
+
+
+def test_ac9_paraphrased_human_review_if_is_refused_even_with_demo_switch(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _criteria_with(workspace, 'human_review_if: "Must be MSI-H or dMMR for J9271."')
+    assert _sync(workspace, clean_engine, demo=True).criteria == {
+        "doc-ok--pembrolizumab": "refused_quote_not_found"
+    }
+
+
+def test_ac9_human_review_if_is_checked_against_the_cited_document(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _add_summary_document(workspace)
+    # text is in summary.html; the exception is only in ok.html (the file's policy).
+    _criteria_with(
+        workspace,
+        'document: doc-summary, human_review_if: "Must be MSI-H for J9271."',
+        quote="Mvasi and Alymsys are preferred for commercial",
+    )
+    assert _sync(workspace, clean_engine).criteria == {
+        "doc-ok--pembrolizumab": "refused_quote_not_found"
+    }
+
+
+def test_ac9_empty_human_review_if_is_refused_as_invalid(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _criteria_with(workspace, 'human_review_if: ""')
+    assert _sync(workspace, clean_engine, demo=True).criteria == {
+        "doc-ok--pembrolizumab": "refused_invalid"
+    }
+
+
+def test_ac10_caution_not_in_the_policy_stays_active(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _criteria_with(workspace, 'caution: "Reviewer note: confirm the test date with the lab."')
+    assert _sync(workspace, clean_engine).criteria == {"doc-ok--pembrolizumab": "active"}
+
+
+# Reviewer finding (2026-11-30): a criterion may cite only its own payer's policy or drug list.
+
+
+def _retag_summary(ws: dict[str, Path], old: str, new: str) -> None:
+    """Change the doc-summary catalog entry (e.g. its payer or doc_type)."""
+    catalog_path = ws["root"] / "payers.yaml"
+    text = catalog_path.read_text(encoding="utf-8")
+    assert old in text
+    catalog_path.write_text(text.replace(old, new), encoding="utf-8")
+
+
+QUOTE_IN_SUMMARY = "Mvasi and Alymsys are preferred for commercial"
+
+
+def test_citing_an_fda_label_as_policy_is_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _add_summary_document(workspace)
+    _retag_summary(
+        workspace,
+        "payer: aetna, doc_type: criteria_policy, format: html}\ncoverage",
+        "payer: aetna, doc_type: fda_label, format: html}\ncoverage",
+    )
+    _criteria_with(workspace, "document: doc-summary", quote=QUOTE_IN_SUMMARY)
+    report = _sync(workspace, clean_engine, demo=True)
+    assert report.criteria == {"doc-ok--pembrolizumab": "refused_invalid_citation"}
+
+
+def test_citing_another_payers_document_is_refused(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _add_summary_document(workspace)
+    _retag_summary(
+        workspace,
+        "payers:\n",
+        "payers:\n  - id: uhc\n    name: UHC\n"
+        "    plans: [{id: uhc-commercial, plan_type: commercial, name: UHC, supported: true}]\n",
+    )
+    _retag_summary(
+        workspace,
+        "{id: doc-summary, file: summary.html, payer: aetna,",
+        "{id: doc-summary, file: summary.html, payer: uhc,",
+    )
+    _criteria_with(workspace, "document: doc-summary", quote=QUOTE_IN_SUMMARY)
+    report = _sync(workspace, clean_engine, demo=True)
+    assert report.criteria == {"doc-ok--pembrolizumab": "refused_invalid_citation"}
+
+
+def test_citing_the_same_payers_drug_list_is_allowed(
+    workspace: dict[str, Path], clean_engine: Engine
+) -> None:
+    _add_summary_document(workspace)
+    _retag_summary(
+        workspace,
+        "payer: aetna, doc_type: criteria_policy, format: html}\ncoverage",
+        "payer: aetna, doc_type: preferred_drug_list, format: html}\ncoverage",
+    )
+    _criteria_with(workspace, "document: doc-summary", quote=QUOTE_IN_SUMMARY)
+    assert _sync(workspace, clean_engine).criteria == {"doc-ok--pembrolizumab": "active"}

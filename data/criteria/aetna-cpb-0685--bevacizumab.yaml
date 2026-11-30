@@ -6,8 +6,8 @@ hcpcs: [J9035, Q5107, Q5118, Q5126, Q5129, Q5160]
 policy_version: "Effective 05/14/2004; last review 04/07/2026; next review 01/28/2027"
 as_of: 2026-11-29
 source_url: https://www.aetna.com/cpb/medical/data/600_699/0685.html
-reviewed_by: null
-reviewed_on: null
+reviewed_by: maitri
+reviewed_on: 2026-11-30
 
 indications:
   - id: crc
@@ -45,7 +45,43 @@ exclusions:
     section: "Experimental, Investigational, or Unproven, item IV"
     evidence_needed: [regimen, line_of_therapy]
 
-product_criteria: []
+product_criteria:
+  - id: CPS-avastin
+    text: "Avastin Oncology J9035 Y Oncology Indications: Alymys, Mvasi"
+    document: aetna-clinical-program-summary
+    section: "Aetna Commercial Clinical Program Summary > Medication table, Preferred Alternative column, row 'Avastin' (Oncology)"
+    page: 2
+    evidence_needed: [prior_therapy:preferred_product]
+    applies_to_products: [J9035]
+    preferred_products: [Q5107, Q5126]
+    caution: "Aetna's wording is 'may require' a trial of a preferred product, and no exception route is stated. Neither the summary nor CPB 0685 gives a rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result."
+  - id: CPS-jobevne
+    text: "Jobevne Oncology Q5160 Y Alymsys, Mvasi (Not indicated for ocular conditions)"
+    document: aetna-clinical-program-summary
+    section: "Aetna Commercial Clinical Program Summary > Medication table, Preferred Alternative column, row 'Jobevne'"
+    page: 9
+    evidence_needed: [prior_therapy:preferred_product]
+    applies_to_products: [Q5160]
+    preferred_products: [Q5107, Q5126]
+    caution: "Aetna's wording is 'may require' a trial of a preferred product, and no exception route is stated. Neither the summary nor CPB 0685 gives a rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result."
+  - id: CPS-vegzelma
+    text: "Vegzelma Oncology Q5129 Y Alymsys, Mvasi (Not indicated for ocular conditions)"
+    document: aetna-clinical-program-summary
+    section: "Aetna Commercial Clinical Program Summary > Medication table, Preferred Alternative column, row 'Vegzelma'"
+    page: 17
+    evidence_needed: [prior_therapy:preferred_product]
+    applies_to_products: [Q5129]
+    preferred_products: [Q5107, Q5126]
+    caution: "Aetna's wording is 'may require' a trial of a preferred product, and no exception route is stated. Neither the summary nor CPB 0685 gives a rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result."
+  - id: CPS-zirabev
+    text: "Zirabev Oncology Q5118 Y Alymsys, Mvasi (Not indicated for ocular conditions)"
+    document: aetna-clinical-program-summary
+    section: "Aetna Commercial Clinical Program Summary > Medication table, Preferred Alternative column, row 'Zirabev'"
+    page: 19
+    evidence_needed: [prior_therapy:preferred_product]
+    applies_to_products: [Q5118]
+    preferred_products: [Q5107, Q5126]
+    caution: "Aetna's wording is 'may require' a trial of a preferred product, and no exception route is stated. Neither the summary nor CPB 0685 gives a rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result."
 
 continuation:
   - id: II.A.1
@@ -58,10 +94,11 @@ continuation:
     evidence_needed: [prior_therapy, disease_progression, toxicity]
 
 open_questions:
-  - "Criterion labels (I.E, I.I, II.A.1, II.C) are not in the parsed text. They were derived from the HTML's nested <ol> lists and the page's CSS (upper-roman, then upper-alpha, then decimal). Please confirm against the rendered page."
-  - "CPB 0685 has no 'Exclusions' heading. The three exclusions recorded here come from the 'Experimental, Investigational, or Unproven' section, which restarts its own list at I; the IDs are prefixed 'EIU-' to keep them apart from the Criteria for Initial Approval labels. In item I the indications are square bullets (class 'bullet'), not lettered, so 'Squamous cell carcinoma of the lung' has no label of its own. Please confirm treating these E/I/U statements as exclusions."
-  - "I.E (colorectal cancer) states no line of therapy, stage, regimen or biomarker requirement. Nothing was added (golden case G7: 'Not found in the policy')."
-  - "Continuation II.A.2 (NSCLC: 'continuation of therapy in combination with erlotinib' when 'Disease is T790M negative' and 'There is no evidence of unacceptable toxicity') was not extracted: erlotinib is not an in-scope drug. II.A.1 and II.A.2 are alternatives ('either'), so II.A.1 alone is sufficient but not the only way to meet NSCLC continuation. Should II.A.2 be added?"
-  - "'Brand Selection for Medically Necessary Indications' says Aetna commercial plans 'may require a trial of a lower-cost drug (preferred medication)' and refers to the Aetna Commercial Clinical Program Summary, which is not in data/policies/. Whether Aetna prefers a particular bevacizumab biosimilar cannot be determined from this document, so no product_criteria were recorded."
-  - "The policy also covers Avzivi (bevacizumab-tnjn), listed as 'no specific code' under HCPCS codes covered; it is not in this file's hcpcs list."
-  - "Dosage and Administration lists FDA-label regimens for metastatic colorectal cancer (bolus-IFL, FOLFOX4, fluoropyrimidine-irinotecan or -oxaliplatin after progression on a first-line bevacizumab product-containing regimen) and for first-line non-squamous NSCLC (carboplatin and paclitaxel). These are dosing statements, not coverage criteria, and were not extracted. Confirm they should not be read as line-of-therapy requirements."
+  - "Preferred products (CPS-* rules) are quoted from the Aetna Commercial Clinical Program Summary, October 2026. The summary's legend (page 1) reads '* preferred medication'. Mvasi (page 11: 'Mvasi Oncology Q5107 Y * (not indicated for ocular conditions)') and Alymsys (page 1: 'Alymsys Oncology Q5126 Y * (not indicated for ocular conditions)') carry the '*'. The four non-preferred rows name 'Alymsys, Mvasi' as the preferred alternative. Columns were read from the PDF text coordinates: the '*' and the 'Alymsys, Mvasi' text sit at x≈317, under the 'Preferred Alternative' header. Please confirm on the PDF pages."
+  - "The Avastin row reads 'Oncology Indications: Alymys, Mvasi'. 'Alymys' is the summary's own spelling, quoted as printed; it was read as Alymsys (Q5126). J9035 also has a second row, 'Avastin Ophthalmic medical injectables J9035 N *Preferred for ocular indications' (page 2). That row is for eye conditions, which CPB 0685 does not cover, so only the oncology row is used."
+  - "Evidence for the CPS-* rules: neither the summary nor CPB 0685 states when a non-preferred bevacizumab product can still be approved. Unlike UHC, they give no intolerance or attestation route. The only condition stated is in CPB 0685 'Brand Selection': 'Aetna commercial plans may require a trial of a lower-cost drug (preferred medication) that is at least as likely to produce equivalent therapeutic results before approving coverage for a higher-cost drug within the same therapeutic class.' The evidence tag prior_therapy:preferred_product (a documented trial of Mvasi or Alymsys) comes from that sentence, not from the summary row. Please confirm this tag. It was not added as a separate CPB-cited product rule, because the sentence is general ('may require') and names no product."
+  - "The summary does not say whether the preference applies to members already established on a non-preferred product. It gives no rule for them."
+  - "Decided 2026-11-30: the 'Experimental, Investigational, or Unproven' statements (CPB 0685 has no 'Exclusions' heading) are treated as exclusions. Their IDs are prefixed 'EIU-'. 'Squamous cell carcinoma of the lung' is an unlettered bullet under item I."
+  - "Decided 2026-11-30: continuation II.A.2 (with erlotinib, T790M negative) is not added. II.A.1 is one of two alternative NSCLC continuation routes."
+  - "Decided 2026-11-30: Avzivi (bevacizumab-tnjn, 'no specific code' in CPB 0685) is left out of hcpcs. The summary lists it under 'J3490, J3590, J9999, C9399' with preferred alternative 'Alymsys, Mvasi' (page 2). These are unclassified codes, so they were not added."
+  - "Decided 2026-11-30: the 'Dosage and Administration' regimens (e.g. FOLFOX4, carboplatin and paclitaxel) are dosing statements, not line-of-therapy requirements."
