@@ -25,7 +25,7 @@ Phases: `00-idea` → `01-prd` → `02-design` → `03-build` → `04-testing`. 
 - Don't write application code before `docs/02-design.md` is approved.
 - In the build phase, work from the task list in `docs/03-tasks.md`, one task at a time.
 - **Test-driven development (TDD).** Each task in `docs/03-tasks.md` lists its test cases, including edge cases, before any code is written. Then for each task:
-  1. **Red:** write the tests first and run them, confirming they fail for the expected reason. Record that run in the journal entry.
+  1. **Red:** the `test-author` subagent writes the tests first from the task's acceptance criteria (decided 2026-11-29) and runs them, confirming they fail for the expected reason. Record that run in the journal entry. Then stage the new tests (`git add`), so `git diff` on the test paths shows any later change to them. While building, main-session Claude may adapt a test to the real interface (a name or fixture shape) but never weakens what it asserts.
   2. **Green:** write the smallest code that makes them pass.
   3. **Refactor:** clean up with the tests still green.
 
@@ -36,6 +36,8 @@ Phases: `00-idea` → `01-prd` → `02-design` → `03-build` → `04-testing`. 
 ## Build journal: proof of what Maitri did vs what Claude did
 Three layers of evidence:
 1. **`docs/journal/activity.jsonl`**: written automatically by hooks (Maitri's prompts and Claude's file edits). Never edit or delete it.
+   - **Not committed** (decided 2026-11-30): it's gitignored and lives only on disk as one continuous file. Committed per branch, every stacked branch appended to it, which blocked branch switches and caused merge conflicts.
+   - Before checking out a branch in the main folder, make sure that branch has this change merged in. Otherwise git would replace the log on disk with that branch's older copy.
 2. **`docs/BUILD_JOURNAL.md`**: written by Claude. Append an entry after every completed task, phase gate, or significant decision. Never rewrite past entries.
 3. **Git history**: one commit per task, with a `Co-Authored-By: Claude` trailer.
 
@@ -111,8 +113,18 @@ Run unit tests and lint before every commit. Don't commit failing tests.
 
 ## Subagents (in `.claude/agents/`)
 Use them for independence and focused context, not for parallel building. Main-session Claude builds the code.
-- `reviewer`: reviews the diff at the end of each task for correctness, security, PHI leaks and adherence to this file. It did not write the code.
+- `test-author` (added 2026-11-29): at the start of each task, writes the failing tests from the task's acceptance criteria in `docs/03-tasks.md`, runs them red and reports an AC-to-test map. It writes tests only, never application code.
+- `reviewer`: reviews the diff at the end of each task for correctness, security, PHI leaks and adherence to this file. It did not write the code. It also checks that no test written by `test-author` was weakened.
+- `tech-lead` (added 2026-11-29): the quality gate for unattended work. It is read-only and returns **APPROVE** or **CHANGES REQUIRED**.
+  - **Task gate:** after the `reviewer`'s findings are fixed and before commit or PR, it checks the task's diff and the draft PR description for architectural accuracy, technical quality, readability and debuggability, and a short, truthful description.
+  - **Session audit:** at the end of every unattended session, it checks everything built in the session for drift across tasks.
+  - Required findings are fixed before committing. After 3 honest attempts, they are logged as urgent in `docs/REVIEW_QUEUE.md`.
 - `policy-analyst`: reads the payer policy documents in `data/policies/` (gitignored source files) and extracts structured criteria with citations into `data/criteria/` (committed, and reviewed by Maitri before use).
+- `criteria-checker` (added 2026-11-29): independently checks the extracted criteria against their policies and writes Maitri's review packet, `docs/criteria-review.md`.
+  - **Source checks:** answered with verbatim evidence.
+  - **Scope decisions:** explained, with a recommendation.
+  - **Clinical-judgement items:** marked for human review.
+  - It never edits criteria files and never signs off. Maitri decides and sets `reviewed_by` / `reviewed_on`.
 - `evaluator`: runs the golden set and the tests, then writes results to `docs/04-test-report.md`.
 
 Log each subagent's findings in the build journal, along with what was fixed.
@@ -121,12 +133,14 @@ Log each subagent's findings in the build journal, along with what was fixed.
 - Work on stacked feature branches `feat/NN-<name>`. Each branch starts from the previous feature's branch, and the first starts from `main`. One feature per PR.
 - Claude may: commit to `feat/*` branches, push `feat/*` branches, and open or edit PRs with `gh pr create` / `gh pr edit`.
 - Every PR description starts with **"🤖 Opened by Claude Code on Maitri's behalf."** and lists:
-  - the task(s)
-  - tests written first (with the red run)
-  - `reviewer` findings and fixes
+  - what the PR does and why, in 2–4 bullets
+  - the task(s) and the acceptance criteria covered
+  - tests written first (red → green)
+  - `reviewer` and `tech-lead` findings and fixes, one line each
   - test and CI results
   - screenshots for UI changes
-  - a **"Needs Maitri's attention"** section
+  - a **"Needs Maitri's attention"** section, listing only what truly needs her
+- **PR descriptions are short and human-readable** (decided 2026-11-29): plain language, about 250 words before screenshots, and every claim true to the diff and the test output. Details belong in the journal, not the PR. The `tech-lead` checks this.
 - Claude never:
   - pushes to `main`, force-pushes, or rewrites pushed history
   - merges, approves, closes or comments on PRs
@@ -174,7 +188,8 @@ These apply whenever Claude works while Maitri is away. They never override the 
 - Never fake progress. Never mark a test skipped or expected-to-fail to get green. Report failures with their output.
 
 **Leave a trail**
-- After every task: a journal entry, `docs/REVIEW_QUEUE.md` updated, a commit, a push of the feature branch, and the PR opened or updated.
+- After every task: `reviewer` findings fixed, then the `tech-lead` task gate passed, then a journal entry, `docs/REVIEW_QUEUE.md` updated, a commit, a push of the feature branch, and the PR opened or updated.
+- At the end of every unattended session: run the `tech-lead` session audit, fix or log its required findings, and include its verdict in the final report.
 
 ## Don't
 - Don't skip a phase gate or start the next phase without "approved".

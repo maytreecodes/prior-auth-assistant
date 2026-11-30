@@ -104,6 +104,7 @@ def upgrade() -> None:
         sa.Column("chart_citations", JSONB(), nullable=False, server_default="[]"),
         sa.Column("reasons", sa.Text(), nullable=False, server_default=""),
         sa.Column("verification_note", sa.Text(), nullable=False, server_default=""),
+        sa.Column("caution", sa.Text(), nullable=True),  # the reviewer's note on the criterion
         sa.Column("nccn_confirmed_by", sa.String(), nullable=True),
         sa.Column("nccn_confirmed_at", sa.DateTime(timezone=True), nullable=True),
     )

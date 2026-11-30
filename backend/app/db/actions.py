@@ -3,7 +3,9 @@
 Every action runs in one transaction with the case row locked (`FOR UPDATE`), goes through the
 state machine, and writes a `human_actions` row naming the acting user. Handoff builds the case
 packet from verified facts only (FR-8) and is blocked until every FDA-label stand-in has its NCCN
-box ticked and never allowed for a case that used unreviewed criteria (D14).
+box ticked and never allowed for a case that used unreviewed criteria (D14). Approval is only from
+READY_FOR_REVIEW; a PENDED case goes back through `resubmit_pended`, with the information the
+insurer asked for (Task 10 AC2, AC8).
 """
 
 import json
@@ -156,6 +158,43 @@ def _diagnoses(chart: ChartRepository, patient_id: str, cited: set[str]) -> list
     return out
 
 
+def _hand_off(
+    conn: Connection,
+    case: dict[str, Any],
+    actor: str,
+    reason: str,
+    submitter: PaSubmission,
+    chart: ChartRepository,
+    additional_information: str | None = None,
+) -> str:
+    """Move the case to SUBMITTED under the hand-off guards (design §8, D14), build the packet
+    from verified facts only, and submit it. Raises ActionError (409) if any guard fails."""
+    case_id = case["id"]
+    guard = HandoffGuard(
+        unconfirmed_stand_ins=_unconfirmed_stand_ins(conn, case_id),
+        used_unreviewed_criteria=bool(case["used_unreviewed_criteria"]),
+    )
+    _move(conn, case, CaseStatus.SUBMITTED, actor, reason, guard)
+    drugs = _drugs_with_results(conn, case_id)
+    problems = handoff_problems(drugs)
+    if problems:
+        raise ActionError(409, "not every result is met and verified: " + "; ".join(problems))
+    doses = {d["hcpcs"]: d.get("dose") for d in _event(conn, case_id)["drugs"]}
+    diagnoses = _diagnoses(chart, case["patient_id"], cited_conditions(drugs))
+    packet = build_packet(case, drugs, doses, diagnoses)
+    if additional_information is not None:
+        packet["additional_information"] = additional_information
+    reference = submitter.submit(packet)
+    conn.execute(
+        text(
+            "INSERT INTO submissions (case_id, reference, packet, submitted_by)"
+            " VALUES (:c, :ref, CAST(:p AS jsonb), :a)"
+        ),
+        {"c": case_id, "ref": reference, "p": json.dumps(packet, default=str), "a": actor},
+    )
+    return reference
+
+
 def approve_handoff(
     engine: Engine, case_id: str, actor: str, submitter: PaSubmission, chart: ChartRepository
 ) -> str:
@@ -165,27 +204,47 @@ def approve_handoff(
     idempotency key and an outbox pattern so a failed commit can't leave a duplicate."""
     with engine.begin() as conn:
         case = _lock_case(conn, case_id)
-        guard = HandoffGuard(
-            unconfirmed_stand_ins=_unconfirmed_stand_ins(conn, case_id),
-            used_unreviewed_criteria=bool(case["used_unreviewed_criteria"]),
-        )
-        _move(conn, case, CaseStatus.SUBMITTED, actor, "handoff approved by coordinator", guard)
-        drugs = _drugs_with_results(conn, case_id)
-        problems = handoff_problems(drugs)
-        if problems:
-            raise ActionError(409, "not every result is met and verified: " + "; ".join(problems))
-        doses = {d["hcpcs"]: d.get("dose") for d in _event(conn, case_id)["drugs"]}
-        diagnoses = _diagnoses(chart, case["patient_id"], cited_conditions(drugs))
-        packet = build_packet(case, drugs, doses, diagnoses)
-        reference = submitter.submit(packet)
-        conn.execute(
-            text(
-                "INSERT INTO submissions (case_id, reference, packet, submitted_by)"
-                " VALUES (:c, :ref, CAST(:p AS jsonb), :a)"
-            ),
-            {"c": case_id, "ref": reference, "p": json.dumps(packet, default=str), "a": actor},
+        if case["status"] == CaseStatus.PENDED.value:
+            raise ActionError(
+                409, "a PENDED case goes back with more information: use resubmit, not approve"
+            )
+        if case["status"] != CaseStatus.READY_FOR_REVIEW.value:
+            raise ActionError(
+                409, f"only a READY_FOR_REVIEW case can be handed off (it is {case['status']})"
+            )
+        reference = _hand_off(
+            conn, case, actor, "handoff approved by coordinator", submitter, chart
         )
         _act(conn, case_id, actor, "approve_handoff", {"reference": reference})
+    return reference
+
+
+def resubmit_pended(
+    engine: Engine,
+    case_id: str,
+    additional_information: str,
+    actor: str,
+    submitter: PaSubmission,
+    chart: ChartRepository,
+) -> str:
+    """A pended request goes back to the insurer with the information it asked for (AC8),
+    under the same hand-off guards. Only a PENDED case can be resubmitted."""
+    with engine.begin() as conn:
+        case = _lock_case(conn, case_id)
+        if case["status"] != CaseStatus.PENDED.value:
+            raise ActionError(
+                409, f"only a PENDED case can be resubmitted (it is {case['status']})"
+            )
+        reference = _hand_off(
+            conn,
+            case,
+            actor,
+            "resubmitted with more information by coordinator",
+            submitter,
+            chart,
+            additional_information,
+        )
+        _act(conn, case_id, actor, "resubmit", {"reference": reference})
     return reference
 
 

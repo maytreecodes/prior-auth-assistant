@@ -25,6 +25,12 @@ drugs:
     role: target
     products:
       - {name: Keytruda, hcpcs: J9271}
+  # Keytruda Qlex (subcutaneous) is its own drug so its criteria cite the Qlex sections and label
+  # (Maitri's criteria review, 2026-11-30).
+  - id: pembrolizumab-qlex
+    drug_class: PD-1 inhibitor
+    role: target
+    products:
       - {name: Keytruda Qlex, hcpcs: J9277}
   - id: bevacizumab
     drug_class: VEGF inhibitor
@@ -74,7 +80,7 @@ drugs:
       - {name: irinotecan, hcpcs: J9206}
 
 # Every file here must have a row (URL, version, SHA-256) in data/sources.md.
-# doc_type: criteria_policy | pa_list | cms_page | fda_label
+# doc_type: criteria_policy | pa_list | cms_page | fda_label | preferred_drug_list
 documents:
   - id: uhc-oncology-medication
     file: uhc-oncology-medication.pdf
@@ -98,6 +104,12 @@ documents:
     doc_type: criteria_policy
     format: html
     exclude_sections: [Background, References]
+  # Aetna's medical preferred drugs (FR-19). Criteria files quote it with `document:`.
+  - id: aetna-clinical-program-summary
+    file: aetna-2026-commercial-clinical-program-summary.pdf
+    payer: aetna
+    doc_type: preferred_drug_list
+    format: pdf
   - id: aetna-precert-list
     file: aetna-2026-precert-list.pdf
     payer: aetna
@@ -119,6 +131,11 @@ documents:
     doc_type: fda_label
     format: spl_xml
     include_sections: ["1"]
+  - id: fda-label-pembrolizumab-qlex
+    file: fda-label-pembrolizumab-keytruda-qlex.xml
+    doc_type: fda_label
+    format: spl_xml
+    include_sections: ["1"]
   - id: fda-label-bevacizumab
     file: fda-label-bevacizumab-avastin.xml
     doc_type: fda_label
@@ -128,6 +145,8 @@ documents:
 # Which criteria policy covers which plan × drug (traditional Medicare has none: no PA).
 coverage:
   - {plan: aetna-commercial, drug: pembrolizumab, document: aetna-cpb-0890}
+  - {plan: aetna-commercial, drug: pembrolizumab-qlex, document: aetna-cpb-0890}
   - {plan: aetna-commercial, drug: bevacizumab, document: aetna-cpb-0685}
   - {plan: uhc-commercial, drug: pembrolizumab, document: uhc-oncology-medication}
+  - {plan: uhc-commercial, drug: pembrolizumab-qlex, document: uhc-oncology-medication}
   - {plan: uhc-commercial, drug: bevacizumab, document: uhc-oncology-medication}

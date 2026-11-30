@@ -9,24 +9,22 @@ _None right now._
 ## 🟡 When you're back
 
 1. **Review and merge the PR stack bottom-up** (`feat/00-guardrails` first), using "Create a merge commit". Squash merging breaks the stack.
-2. **Criteria sign-off (PR 4, `feat/04-criteria`). This is the biggest review item.**
-   - **The files:** four criteria files in `data/criteria/`, one per policy × drug:
-     - `aetna-cpb-0890--pembrolizumab.yaml`
-     - `aetna-cpb-0685--bevacizumab.yaml`
-     - `uhc-oncology-medication--bevacizumab.yaml`
-     - `uhc-oncology-medication--pembrolizumab.yaml`
-   - **Already checked automatically:** every quote is verified **word for word** against the policy text, and the sync refuses any file that fails, even with the demo switch on.
-   - **What only you can check:** that each criterion is the **right** one, in scope, and attached to the right indication.
-   - **The open questions** are listed at the bottom of each file, about 4–6 per file. These need your decision:
-     - The Aetna labels (e.g. II.U.1.c) are derived from the HTML list nesting. Confirm them on the live page.
-     - Keytruda Qlex (J9277) has slightly different wording in its own section. Does it need its own file?
-     - UHC's preferred-product table lost its columns when the text was extracted, so "Mvasi is preferred" is read from column order. Confirm it against the PDF, page 2.
-     - The Avastin FDA label names carboplatin + paclitaxel for lung cancer, not pemetrexed.
-   - **When you're satisfied:** set `reviewed_by: maitri` and `reviewed_on: <date>` in each file. Until then, real cases stop at *Needs human review*, unless you turn on the demo switch (`DEMO_ALLOW_UNREVIEWED_CRITERIA=true` in your `.env`), which shows a red banner and blocks handoff.
-   - **To re-check after editing:** run `cd backend; uv run python ../scripts/check_criteria.py`.
-   - **One edit I made after the analyst:** in three files, "or" lists in `evidence_needed` now use `|`, e.g. `"biomarker:MSI|biomarker:MMR|biomarker:POLE"` means any one of these. No policy text was changed.
-   - **Known limit:** quotes are checked against the whole document, not the cited section. The driver-mutation sentence appears four times in CPB 0890, so a wrong section label wouldn't be caught. Please check the `section` labels as you review.
-   - **File naming:** the files are named `<document>--<drug>.yaml`, because one UHC policy covers both drugs. `.claude/agents/policy-analyst.md` still says `<payer>-<policy-id>.yaml`. Proposal: update that line. I haven't edited it, since agent files need your approval.
+2. **Follow-ups for later PRs from the round-2 changes (no action needed from you yet).** I'll apply these when we review each PR:
+   - **Task 7 (PR #12): done 2026-11-30.** Rules for `human_review_if` (a reported exception → Unknown) and `caution` (carried on the result), and citations naming 1–3 consecutive chunks (your option (i)).
+   - **Task 8 (PR #13): done 2026-11-30.** Chunks come through the policy port and are chosen by code; the cited document's register row gives version, URL and retrieval date; criteria with their own `document` are cited from it; prompt v3 asks about the `human_review_if` exception; `caution` is saved; Aetna's product rules are applied. Differences from the plan: the page is set by code (the model is never asked for it), and a criterion whose text isn't in any chunk is Unknown, not just a Met.
+   - **Registry sync:** also check that an `fda_label_ref` points at a real FDA label (today only `document:` is checked).
+   - **Policy port for the workflow (Task 8 `tech-lead` advisory, 2026-11-30):** the workflow gets the full `PolicyRetriever`, but production wiring has no embedder, so `search()` would fail at runtime. If search is added to the workflow (item 2b), first give the workflow a narrower read-only port (`document_chunks`, `document_info`), or wire an embedder.
+   - **Citations (Task 8 `reviewer`, 2026-11-30, not fixed):** a citation's version comes from the source register, and nothing checks it matches the version the criteria file was reviewed against (`policy_version`), so after a policy update a stale criteria file would show the new version. And criterion text and `human_review_if` go into the prompt in plain quotes, so a `"` inside them breaks the quoting (reviewed policy text, low risk).
+   - **Policy ingest (Task 3 code; found by the Task 7 `reviewer`, 2026-11-30):** the chunker splits sentences at line breaks first, so a PDF line-break hyphen ("treat-" / "ment") ends up as "treat- ment" inside a chunk, and the quote normaliser can no longer rejoin it. A criterion quoting "treatment" would then find no chunk and become Unknown (fails safe). The fix is to rejoin hyphenated line breaks before splitting, then re-ingest.
+   - **Task 11 (PR #16):** regimen drug IDs come from the HCPCS lookup, so a Qlex order is `pembrolizumab-qlex`. A Keytruda → Qlex switch must stay a "product code changed" drift (G6), not a "drug added", at both payers. (Task 6 checked on 2026-11-30: its G6 overlay stores only the original J9271 order, so it needs no change.)
+2b. **Where should semantic search be used? (your decision, no rush; raised 2026-11-30)** Under option (i), the workflow finds a criterion's policy chunks by exact text match, so the hybrid search from Task 3 isn't on the main path. My recommendation: keep exact matching for citations (it can't cite the wrong text), and use search only to show staff the surrounding policy text and for "not in the policy" checks like G7.
+2c. **PR #14 (`feat/09-api`), proposal: the payer in a custom simulated order.** Design §13.1 says a custom order picks "patient, regimen and the payer". But the payer comes from the patient's insurance (the `Coverage` in the chart), not from the order; a real EHR order never names an insurer. Faking one would mean bending the real event path. Proposal: the custom-order dialog **filters patients by payer** (Task 12 UI), and the API takes no payer. If you want a real payer override instead, it needs a simulation-only coverage field on the event.
+2d. **PR #14 (`feat/09-api`), proposal: where the custom-order dialog gets its drug list.** Today the custom order takes raw HCPCS codes, and no endpoint lists the supported drugs or regimens, so Task 12's dialog would have to hard-code them (drifting from `config/payers.yaml`). Proposal: a small read-only `GET /simulation/regimens` built from config (supported drugs with their codes, plus the demo regimens). It's a new endpoint beyond the design §12 list, so it waits for your yes. Without it, Task 12 builds the picker from `/simulation/scenarios` (each prepared patient's own regimen) only.
+2e. **PR #15 (`feat/10-actions`), two things to confirm:**
+   - **Approve vs resubmit (Task 10 AC2, AC8):** "Approve hand-off" now works only on a *Ready for review* case. A *Pended* case goes back through the new `POST /cases/{id}/resubmit`, which requires the information the insurer asked for. Before this, approve also accepted a pended case and sent the same packet again without it. One existing test changed from "allowed" to "refused" (409).
+   - **Still open from round 1:** "resolve to Ready" can't push unverified results to the insurer (the case must be re-checked or fixed first). Would you rather allow a recorded human override?
+   - **Follow-up (tech-lead advisory):** refused actions (409s on hand-off, resubmit, decision, resolve) leave no log line; add `handoff_refused`-style warnings with `case_id` and a reason code.
+   - **Proposal:** add `POST /cases/{id}/resubmit` and the existing `POST /cases/{id}/resolve` to the design §12 API table (`docs/02-design.md`). They're in the task list but not the design table. Claude hasn't edited the approved design.
 3. **Optional:** install the frontend-design plugin (`/plugin`) for a UI polish pass.
 4. **PR 01 (`feat/01-skeleton`), small things to confirm:**
    - Four helper packages were added beyond the pinned list in the design (`uvicorn`, `pyyaml`, `httpx`, `types-pyyaml`). They're needed to run the planned commands and read the YAML config.
@@ -38,15 +36,15 @@ _None right now._
    - **HCPCS codes in `config/payers.yaml`** come from the policies' own code lists. Worth a glance, especially the bevacizumab biosimilars and the branded pemetrexed (Pemfexy J9304, used for golden case G15).
    - **Retrieval can't decide "not in the policy" on its own.** On the real documents, unrelated medical questions still score about 0.7 against Aetna's precert list (real matches score 0.74–0.79). So golden case G7 will rest on the reviewed criteria list plus searching only the covering policy. Production would want a stronger embedding model or a reranker. No action is needed now; this is just so the G7 result isn't a surprise.
    - **New sources registered** in `data/sources.md`: the Aetna CPB 0890 HTML (same version as your PDF) and the FDA labels for Keytruda and Avastin (from DailyMed).
-7. **PR 05 (`feat/05-pa-requirements`), three readings of the payer lists to confirm:**
-   - **UHC "Injectable chemotherapy drugs that have a Q code":** I read this as *any* Q code, which covers the bevacizumab biosimilars. That gives the right answer for our drugs but would over-include non-chemo Q codes, so it's marked Medium confidence.
-   - **UHC "miscellaneous HCPCS code" rule:** mapped to J3490/J3590, the codes for drugs that don't have their own code yet. Also Medium.
-   - **Aetna "not on the list" is Medium, not High:** the list itself says newly approved drugs may need precertification review.
-8. **PR 08 (`feat/08-workflow`):**
+7. **PR 08 (`feat/08-workflow`):**
    - **Design change to approve (Proposal):** I didn't use a LangGraph checkpointer. The case tables are the record, and a crashed job simply re-runs. The design doc (§2 D3, §11 table list, §15 versions) still mentions it. If you agree, I'll update the design doc. I haven't edited it, because the design is approved.
-   - **Speed:** about 75–88 s per case on the free NIM model, over the PRD's ~60 s target. The model's response time is the bottleneck. Options for later: a faster model, or checking each drug in parallel.
-   - **Live results so far:** demo-1 Ready, demo-2 Needs docs and G11 Not met, all correct after two fixes the live run exposed (bracketed IDs, and a worked example in prompt v2).
+   - **Speed:** about 61–196 s per case on the free models (NIM, with OpenRouter as fallback), over the PRD's ~60 s target. The model's response time is the bottleneck. Options for later: a faster model, or checking each drug in parallel.
+   - **Live results so far:** demo-1 Ready, demo-2 Needs docs, G11 Not met and (2026-11-30, round 2) G14 Ready, all correct after two fixes the first live run exposed (bracketed IDs, and a worked example in prompt v2).
 
 ## ✅ Resolved
 
-_None yet._
+- **2026-11-30 — PR #13 (`feat/08-workflow`), two citation rules:** Maitri decided that a citation's section label comes from her reviewed criteria file, not from chunk headings (PDF headings were page footers). And when a criterion's own section exists but lacks the text, the whole document is searched; Claude had recommended Unknown, and she chose fewer Unknowns.
+
+- **2026-11-30 — PR #12 (`feat/07-domain`), five proposals:** Maitri accepted all ("accept all"). (1) The policy quote must be in the cited chunks and in the reviewed criterion text. (2) Equally short chunk runs: the first in the document wins. (3) The model reports a `human_review_if` exception with a yes/no flag (the prompt question comes in Task 8). (4) Fail-safe signals rank above *Not met*. (5) An exclusion is cleared when nothing in the chart shows it (Medium confidence).
+- **2026-11-30 — PR #10 (`feat/05-pa-requirements`), three readings of the payer lists:** Maitri accepted all three as built. UHC "drugs that have a Q code" is read as any Q code (Medium); UHC's miscellaneous-code rule is mapped to J3490/J3590 (Medium); Aetna "not on the list" is Medium, not High. PR #10 merged.
+- **2026-11-30 — PR #9 (`feat/04-criteria`):** Maitri signed off all six criteria files and merged the PR.

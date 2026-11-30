@@ -91,7 +91,8 @@ def test_quote_found(quote: str, found: bool) -> None:
 def test_unverified_quotes_lists_criteria_ids(criteria: CriteriaSet) -> None:
     # The fixture's II.U.1-drivers quote says "or ALK, RET or ROS1 gene fusions", but the
     # document says "and no ALK, RET or ROS1 gene fusions": a paraphrase, so it must be flagged.
-    assert unverified_quotes(criteria, DOCUMENT_TEXT) == ["II.U.1-drivers"]
+    failed = unverified_quotes(criteria, lambda _document_id: DOCUMENT_TEXT)
+    assert [q.criterion_id for q in failed] == ["II.U.1-drivers"]
 
 
 def test_fragments_far_apart_do_not_form_a_quote() -> None:

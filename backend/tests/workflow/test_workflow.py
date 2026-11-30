@@ -2,13 +2,14 @@
 
 import json
 import os
+from pathlib import Path
 
 import pytest
 
 from app.adapters.llm.fake import FakeLlm
 from app.workflow.events import EhrOrderEvent
 from app.workflow.graph import run_case
-from tests.workflow.conftest import Harness, Verdict, order, verdicts
+from tests.workflow.conftest import Harness, Verdict, order, unsigned_criteria_dir, verdicts
 
 DRAFT = json.dumps({"subject": "Request", "body": "Please send the pending result."})
 NOTE = json.dumps({"subject": "Criteria not met", "body": "Reasons and alternatives."})
@@ -52,7 +53,7 @@ def test_demo_1_aetna_nsclc_is_ready_for_review() -> None:
         "II.U.1.c": "met",
         "I.B": "not_met",
     }
-    assert result.used_unreviewed_criteria is True  # committed criteria aren't signed off yet
+    assert result.used_unreviewed_criteria is False  # Maitri signed the criteria off (PR #9)
     assert [s.node for s in h.recorder.steps][:4] == [
         "load_chart",
         "eligibility",
@@ -63,7 +64,7 @@ def test_demo_1_aetna_nsclc_is_ready_for_review() -> None:
     assert (llm_step.provider, llm_step.prompt_id, llm_step.prompt_version) == (
         "fake",
         "criterion_eval",
-        2,
+        3,  # Task 8 AC10: prompt v3 adds policy exceptions
     )
     assert [t.to_status for t in h.recorder.transitions] == ["CHECKING"]  # end saved with results
     assert [t.to_status for t in result.transitions] == ["CHECKING", "READY_FOR_REVIEW"]
@@ -217,11 +218,34 @@ def test_parse_failure_twice_goes_to_human_review_and_is_audited() -> None:
     assert step.raw_output
 
 
-def test_criteria_not_reviewed_and_demo_switch_off_goes_to_human_review() -> None:
-    result, h = _run("demo-1", {"criterion_eval": [verdicts(DEMO1_MET)]}, demo=False)
+def test_criteria_not_reviewed_and_demo_switch_off_goes_to_human_review(tmp_path: Path) -> None:
+    h = Harness(
+        FakeLlm({"criterion_eval": [verdicts(DEMO1_MET)]}),  # type: ignore[arg-type]
+        demo=False,
+        criteria_dir=unsigned_criteria_dir(tmp_path / "criteria"),
+    )
+    result = run_case(h.deps(), "case-demo-1", EhrOrderEvent.model_validate(order("demo-1")))
     assert result.status == "NEEDS_HUMAN_REVIEW"
     assert any("not yet reviewed" in r for r in result.reasons)
     assert h.llm.calls == []
+
+
+def test_unreviewed_criteria_with_the_demo_switch_on_are_used_and_tagged(tmp_path: Path) -> None:
+    h = Harness(
+        FakeLlm({"criterion_eval": [verdicts(DEMO1_MET)]}),  # type: ignore[arg-type]
+        demo=True,
+        criteria_dir=unsigned_criteria_dir(tmp_path / "criteria"),
+    )
+    result = run_case(h.deps(), "case-demo-1", EhrOrderEvent.model_validate(order("demo-1")))
+    assert result.used_unreviewed_criteria is True
+    assert _drug(result, "pembrolizumab").unreviewed_criteria is True
+    assert h.llm.calls  # evaluated, but tagged as demo-only
+
+
+def test_signed_off_criteria_are_used_with_the_demo_switch_off() -> None:
+    result, _ = _run("demo-1", {"criterion_eval": [verdicts(DEMO1_MET)]}, demo=False)
+    assert result.status == "READY_FOR_REVIEW"
+    assert result.used_unreviewed_criteria is False
 
 
 def test_a_criterion_the_model_skipped_is_unknown() -> None:
