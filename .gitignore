@@ -13,6 +13,7 @@ logs/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
+docs/journal/activity.jsonl
 
 # frontend build output
 frontend/dist/
