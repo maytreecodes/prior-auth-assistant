@@ -46,6 +46,10 @@ _None right now._
    - **Design change to approve (Proposal):** I didn't use a LangGraph checkpointer. The case tables are the record, and a crashed job simply re-runs. The design doc (§2 D3, §11 table list, §15 versions) still mentions it. If you agree, I'll update the design doc. I haven't edited it, because the design is approved.
    - **Speed:** about 75–88 s per case on the free NIM model, over the PRD's ~60 s target. The model's response time is the bottleneck. Options for later: a faster model, or checking each drug in parallel.
    - **Live results so far:** demo-1 Ready, demo-2 Needs docs and G11 Not met, all correct after two fixes the live run exposed (bracketed IDs, and a worked example in prompt v2).
+9. **PR 11 (`feat/11-drift`), three drift behaviours to confirm (Proposals):**
+   - **Stopping a drug isn't drift.** Only an added code that needs PA is, or a product code change such as J9271 → J9277.
+   - **A change the approval still covers stops the new case in *Needs human review*,** marked "covered by existing approval …", so no second PA request can be handed off. The alternative would be to close it as a no-op.
+   - **A plan change since the approval counts as drift,** because an approval belongs to a plan.
 
 ## ✅ Resolved
 

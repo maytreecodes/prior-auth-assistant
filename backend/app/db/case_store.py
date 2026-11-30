@@ -22,7 +22,7 @@ class Accepted:
     created: bool
 
 
-def _insert_transition(conn: Connection, case_id: str, t: Transition) -> None:
+def insert_transition(conn: Connection, case_id: str, t: Transition) -> None:
     conn.execute(
         text(
             "INSERT INTO case_transitions (case_id, from_status, to_status, actor, reason, at)"
@@ -83,7 +83,7 @@ def accept_event(engine: Engine, event: EhrOrderEvent) -> Accepted:
             text("INSERT INTO jobs (case_id, status) VALUES (:case_id, 'queued')"),
             {"case_id": case_id},
         )
-        _insert_transition(
+        insert_transition(
             conn,
             case_id,
             transition(None, CaseStatus.NEW, actor="agent", reason="EHR event accepted"),
@@ -127,7 +127,7 @@ class DbRecorder:
 
     def transition(self, case_id: str, record: Transition) -> None:
         with self._engine.begin() as conn:
-            _insert_transition(conn, case_id, record)
+            insert_transition(conn, case_id, record)
 
     def clear_drafts(self, case_id: str) -> None:
         with self._engine.begin() as conn:
@@ -180,7 +180,7 @@ def save_run(engine: Engine, result: CaseRunResult) -> None:
         _insert_drugs(conn, result)
         # The final status is written in the same transaction as its evidence (never apart).
         for t in result.transitions[-1:]:
-            _insert_transition(conn, result.case_id, t)
+            insert_transition(conn, result.case_id, t)
 
 
 def _insert_drugs(conn: Connection, result: CaseRunResult) -> None:
@@ -352,3 +352,25 @@ def coverage_matrix(engine: Engine) -> list[dict[str, Any]]:
             )
         ).mappings()
         return [dict(r) for r in rows]
+
+
+def close_case(engine: Engine, case_id: str, current: CaseStatus, reason: str) -> None:
+    """End a case without evaluating it: → CHECKING (if needed) → NEEDS_HUMAN_REVIEW."""
+    with engine.begin() as conn:
+        if current != CaseStatus.CHECKING:
+            insert_transition(
+                conn,
+                case_id,
+                transition(current, CaseStatus.CHECKING, actor="agent", reason="worker"),
+            )
+        insert_transition(
+            conn,
+            case_id,
+            transition(
+                CaseStatus.CHECKING, CaseStatus.NEEDS_HUMAN_REVIEW, actor="agent", reason=reason
+            ),
+        )
+        conn.execute(
+            text("UPDATE cases SET reasons = CAST(:r AS jsonb) WHERE id = :id"),
+            {"r": json.dumps([reason]), "id": case_id},
+        )

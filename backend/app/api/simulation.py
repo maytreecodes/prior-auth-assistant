@@ -9,10 +9,12 @@ from typing import Annotated, Any, Self
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import text
 
 from app.adapters.chart.mock import DEFAULT_BUILD_DIR, MockChart
 from app.api.deps import EngineDep, UserDep
 from app.db.case_store import accept_event
+from app.db.seeds import load_seed_file
 from app.logging_setup import get_logger
 from app.ports.chart import PatientNotFound
 from app.workflow.events import EhrOrderEvent, OrderedItem
@@ -138,4 +140,63 @@ def simulate_order(
         actor=user.id,
         scenario_id=request.scenario_id,
     )
+    return SimulatedOrder(case_id=accepted.case_id, duplicate=not accepted.created, event=event)
+
+
+class RegimenChange(BaseModel):
+    """A change to an APPROVED case's regimen: a preset (data/seeds/approvals.yaml) or a list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    case_id: str = Field(min_length=1, max_length=100)
+    preset: str | None = None
+    hcpcs: list[Annotated[str, Field(min_length=1, max_length=10)]] | None = Field(
+        default=None, min_length=1, max_length=20
+    )
+
+    @model_validator(mode="after")
+    def _one_mode(self) -> Self:
+        if (self.preset is None) == (self.hcpcs is None):
+            raise ValueError("give either preset or hcpcs")
+        return self
+
+
+@router.post("/regimen-change", status_code=202)
+def simulate_regimen_change(
+    body: RegimenChange, engine: EngineDep, user: UserDep
+) -> SimulatedOrder:
+    with engine.connect() as conn:
+        case = conn.execute(
+            text("SELECT id, patient_id, status FROM cases WHERE id = :id"), {"id": body.case_id}
+        ).first()
+        if case is None:
+            raise HTTPException(status_code=404, detail="case not found")
+        if case.status != "APPROVED":
+            raise HTTPException(status_code=409, detail="only an APPROVED case can change regimen")
+        approved = [
+            r.hcpcs
+            for r in conn.execute(
+                text("SELECT hcpcs FROM case_drugs WHERE case_id = :c ORDER BY id"), {"c": case.id}
+            )
+        ]
+    if body.preset is not None:
+        preset = load_seed_file()["regimen_changes"].get(body.preset)
+        scenario = _index().get(body.preset, {})
+        if preset is None or scenario.get("patient_id") != case.patient_id:
+            raise HTTPException(status_code=422, detail="unknown preset for this case's patient")
+        codes = [c for c in approved if c not in preset["remove"]] + list(preset["add"])
+    elif body.hcpcs is not None:
+        codes = body.hcpcs
+    else:
+        raise HTTPException(status_code=422, detail="give either preset or hcpcs")
+    event = EhrOrderEvent(
+        event_id=f"sim-rc-{uuid.uuid4().hex[:12]}",
+        kind="regimen_change",
+        patient_id=case.patient_id,
+        ordered_on=_today(),
+        drugs=tuple(OrderedItem(hcpcs=c) for c in codes),
+        replaces_case_id=case.id,
+    )
+    accepted = accept_event(engine, event)
+    log.info("simulated_regimen_change", case_id=accepted.case_id, replaces=case.id, actor=user.id)
     return SimulatedOrder(case_id=accepted.case_id, duplicate=not accepted.created, event=event)
