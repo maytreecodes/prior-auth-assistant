@@ -38,6 +38,7 @@ _None right now._
 
    Also to fix later (Task 13 `tech-lead` advisory): the eval's "invented" and "rejected citations" counts match the start of free-text verification notes written in the app; move those notes to named reason codes shared by the app and the eval.
    Also to fix later: a timed-out model call is labelled "parse failure" on the criteria (`app/workflow/evaluate.py`), which misled this diagnosis; it should say the provider was unavailable. The other failures (G08 drivers, G10 PA for the chemo drugs) are the open expectation questions in 2f.
+2h. **PR #26 (`feat/14-e2e`), proposals to confirm:** Task 14 AC6 (recorded mode: the smoke test replays model answers from `data/recorded-llm/e2e.json`, keyed to the exact prompt; on only when `PRIOR_AUTH_RECORDED_LLM` is set) and AC7 (a separate `priorauth_e2e` database rebuilt by `npm run e2e`). Both were added by Claude to spell out design §15. Follow-up (not done): log a startup line when recorded mode is on, so a forgotten setting is visible.
 3. **Optional:** install the frontend-design plugin (`/plugin`) for a UI polish pass.
 4. **PR 01 (`feat/01-skeleton`), small things to confirm:**
    - Four helper packages were added beyond the pinned list in the design (`uvicorn`, `pyyaml`, `httpx`, `types-pyyaml`). They're needed to run the planned commands and read the YAML config.
