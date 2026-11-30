@@ -1,4 +1,4 @@
-// Outbox, Audit trail and Logs tabs (design §13): what will be sent, and why the agent did what it did.
+// Outbox, Audit trail, Logs and Order & chart tabs (design §13, Task 22): what will be sent, and why the agent did what it did.
 import { Mail } from "lucide-react";
 import { useAudit, useLogs, useOutbox, useSendDraft } from "@/api/queries";
 import type { AgentStep, OutboxItem } from "@/api/types";
@@ -6,6 +6,7 @@ import { EmptyState, ErrorAlert, Muted, ToneBadge } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { recipientName, when } from "@/lib/format";
+import { OrderChartTab } from "./OrderChartTab";
 
 function Json({ value }: { value: unknown }) {
   return (
@@ -166,6 +167,7 @@ export function CaseTabs({ caseId }: { caseId: string }) {
         <TabsTrigger value="outbox">Outbox</TabsTrigger>
         <TabsTrigger value="audit">Audit trail</TabsTrigger>
         <TabsTrigger value="logs">Logs</TabsTrigger>
+        <TabsTrigger value="order">Order &amp; chart</TabsTrigger>
       </TabsList>
       <TabsContent value="outbox" className="pt-2">
         <Outbox caseId={caseId} />
@@ -175,6 +177,9 @@ export function CaseTabs({ caseId }: { caseId: string }) {
       </TabsContent>
       <TabsContent value="logs" className="pt-2">
         <Logs caseId={caseId} />
+      </TabsContent>
+      <TabsContent value="order" className="pt-2">
+        <OrderChartTab caseId={caseId} />
       </TabsContent>
     </Tabs>
   );

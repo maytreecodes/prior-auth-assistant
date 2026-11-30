@@ -96,6 +96,34 @@ def accept_event_in(conn: Connection, event: EhrOrderEvent) -> Accepted:
     return Accepted(case_id, created=True)
 
 
+def patient_of(engine: Engine, case_id: str) -> str:
+    """The case's patient id (`cases.patient_id`), for asking the chart port (Task 22)."""
+    with engine.connect() as conn:
+        patient_id: str = conn.execute(
+            text("SELECT patient_id FROM cases WHERE id = :id"), {"id": case_id}
+        ).scalar_one()
+    return patient_id
+
+
+def load_order(engine: Engine, case_id: str) -> dict[str, Any]:
+    """The case's stored EHR order event, each drug with its registry product name (Task 22).
+    A code missing from the registry gets `product_name: None`."""
+    event = load_event(engine, case_id)
+    codes = [d.hcpcs for d in event.drugs]
+    with engine.connect() as conn:
+        names: dict[str, str] = dict(
+            conn.execute(
+                text("SELECT hcpcs, product_name FROM drug_codes WHERE hcpcs = ANY(:codes)"),
+                {"codes": codes},
+            ).all()
+        )
+    order = event.model_dump(mode="json")
+    order["drugs"] = [
+        {"hcpcs": d.hcpcs, "dose": d.dose, "product_name": names.get(d.hcpcs)} for d in event.drugs
+    ]
+    return order
+
+
 def load_event(engine: Engine, case_id: str) -> EhrOrderEvent:
     with engine.connect() as conn:
         payload = conn.execute(

@@ -866,3 +866,25 @@ The reviewer confirmed no test-author test changed after staging.
 - `tech-lead`: CHANGES REQUIRED, 2 items, both fixed: (1) the PR description lacked the "Problems I hit" and "Where to focus your review" sections; (2) the UI fixtures still had 5 pre-review names (re-recorded). Advisories taken: a `CriteriaLabelsDep` in `api/deps.py`; AC4's build-time changes recorded in `docs/03-tasks.md`; one line each in 02-design and 05-production-readiness; no "Show proof" toggle when there's no evidence at all. Left for Maitri: whether a preferred drug's "If not preferred: …" rule should read "Doesn't apply" instead of "Meets the rule".
 **Verification:** backend 1103 passed; ruff and mypy clean; frontend 104 passed; lint and typecheck clean; `npm run e2e` 8/8.
 **Production note:** the plain names are display text kept outside the reviewed criteria. In production they'd be reviewed with the criteria, and possibly per payer. No PHI or logging changes.
+
+### 2026-11-30 23:40 UTC — 04-testing — Task 22: Order & chart tab
+**Maitri asked/decided:** "merged, start task 22" (after merging PR #38). The scope ("I need to be able to see the exact EHR order that is simulated, patient chart") and the "readable + raw toggle" option were hers. Task 22 was written up in PR #38.
+**Claude did:**
+- **Red:** `test-author` wrote `backend/tests/integration/test_order_chart_api.py` (9 tests) and `frontend/src/features/case/OrderChartTab.test.tsx` (21 tests). All 30 failed for the missing routes and tab: 404 from the API, no "Order & chart" tab in the UI. The existing 1,103 backend and 104 frontend tests passed. Staged before any code was written.
+- **Green, backend:**
+  - `GET /cases/{id}/order`: `case_store.load_order` returns the stored event, adding each drug's product name from `drug_codes`.
+  - `GET /cases/{id}/chart`: reads through the chart port (`ChartDep` in `api/deps.py`), returns 404 "patient chart not found" from `PatientNotFound`, and logs `chart_viewed` with the case ID only.
+- **Green, frontend:** `OrderChartTab.tsx`, plus `useOrder`/`useChart` and the types. The tab is wired into `CaseTabs.tsx`.
+- **Docs:** 02-design API table; 05-production-readiness, on access control for chart reads; README.
+- Build choices on test-author's open questions: age is counted to today; product names come from the DB registry; one `chart_viewed` log line. These are listed in REVIEW_QUEUE 2r.
+- Main-session Claude first ran prettier at default settings, which reformatted 4 untouched files. Those files were restored, and only the intended edits reapplied.
+**Claude proposed, Maitri changed/rejected:** none yet.
+**Subagent findings:**
+- `reviewer`: no blockers. Fixed:
+  - (1) the date-only display never worked: the regex lost its backslashes when Claude inserted it through a script. A test with a timestamped onset and note date was added.
+  - (2) the raw order JSON shows registry product names that weren't in the received event. Its title now says so; the API shape the tests define is unchanged.
+  - nits: aria-controls and role=status, the replaced case shown for a regimen change, a comment on the deliberate spaces.
+- The 2 tests added after review were written by main-session Claude. Each fails on the pre-fix code and passes now.
+- `tech-lead`: APPROVE. Advisories taken: a `chart_not_found` warning log (case ID only); `patient_of` moved next to `load_order` and documented; the `str()` helper renamed `textAt`; "None in the chart" for zero other records; "seeded demo case" in the PR text.
+**Verification:** backend 1112 passed; ruff and mypy clean; frontend 127 passed; lint and typecheck clean; `npm run e2e` 8/8. Checked live against the dev API: both endpoints return 200 for a real case, and the tab renders it (screenshots in `docs/screenshots/task-22/`).
+**Production note:** the chart comes through the chart port (production: FHIR). In production, chart reads need RBAC and an access audit; the prototype leaves reads open, as everywhere else.

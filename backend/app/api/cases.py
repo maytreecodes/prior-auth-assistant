@@ -4,12 +4,23 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
-from app.api.deps import CriteriaLabelsDep, EngineDep
+from app.api.deps import ChartDep, CriteriaLabelsDep, EngineDep
 from app.config import CriteriaLabels
-from app.db.case_store import case_exists, list_cases, load_audit, load_case, load_outbox
+from app.db.case_store import (
+    case_exists,
+    list_cases,
+    load_audit,
+    load_case,
+    load_order,
+    load_outbox,
+    patient_of,
+)
 from app.domain.state_machine import CaseStatus
+from app.logging_setup import get_logger
+from app.ports.chart import FhirBundle, PatientNotFound
 
 router = APIRouter()
+log = get_logger()
 
 # PRD FR-12: insurers apply their rules "in applicable plan designs"; the benefit document wins.
 PLAN_NOTE = "Based on standard plan rules; confirm against the member's benefit document."
@@ -51,3 +62,24 @@ def audit(case_id: str, engine: EngineDep) -> dict[str, list[dict[str, Any]]]:
 def outbox(case_id: str, engine: EngineDep) -> list[dict[str, Any]]:
     _require(engine, case_id)
     return load_outbox(engine, case_id)
+
+
+@router.get("/cases/{case_id}/order")
+def order(case_id: str, engine: EngineDep) -> dict[str, Any]:
+    """Task 22: the EHR order event this case was opened from."""
+    _require(engine, case_id)
+    return load_order(engine, case_id)
+
+
+@router.get("/cases/{case_id}/chart")
+def chart(case_id: str, engine: EngineDep, charts: ChartDep) -> FhirBundle:
+    """Task 22: the patient's chart, read through the chart port as the agent read it.
+    The log line carries the case id only: never chart content or the patient id."""
+    _require(engine, case_id)
+    try:
+        bundle = charts.get(patient_of(engine, case_id))
+    except PatientNotFound:
+        log.warning("chart_not_found", case_id=case_id)
+        raise HTTPException(status_code=404, detail="patient chart not found") from None
+    log.info("chart_viewed", case_id=case_id)
+    return bundle
