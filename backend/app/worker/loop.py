@@ -8,10 +8,11 @@ from dataclasses import dataclass
 from sqlalchemy import Engine, text
 
 from app.config import load_settings
-from app.db.case_store import DbRecorder, load_event, save_run
+from app.db.case_store import DbRecorder, close_case, load_event, save_run
 from app.domain.state_machine import CaseStatus, transition
 from app.logging_setup import get_logger
 from app.workflow.deps import WorkflowDeps
+from app.workflow.drift_check import check_drift
 from app.workflow.graph import run_case
 
 log = get_logger()
@@ -92,8 +93,16 @@ def process_next_job(engine: Engine, deps_factory: Callable[[], WorkflowDeps]) -
     try:
         deps = deps_factory()
         current = _status(engine, job.case_id)  # CHECKING if a previous attempt crashed mid-run
-        result = run_case(deps, job.case_id, load_event(engine, job.case_id), current)
-        save_run(engine, result)
+        event = load_event(engine, job.case_id)
+        check = (
+            check_drift(engine, deps, job.case_id, event)  # idempotent: drifts an approval once
+            if event.kind == "regimen_change"
+            else None
+        )
+        if check is not None and check.stop_reason:
+            close_case(engine, job.case_id, current, check.stop_reason)
+        else:
+            save_run(engine, run_case(deps, job.case_id, event, current))
     except KeyboardInterrupt:  # stopping the worker mid-job: put the job back, then stop
         with engine.begin() as conn:
             conn.execute(
@@ -110,5 +119,5 @@ def process_next_job(engine: Engine, deps_factory: Callable[[], WorkflowDeps]) -
             text("UPDATE jobs SET status = 'done', locked_at = NULL WHERE id = :id"),
             {"id": job.job_id},
         )
-    log.info("job_done", case_id=job.case_id, status=result.status)
+    log.info("job_done", case_id=job.case_id)
     return True

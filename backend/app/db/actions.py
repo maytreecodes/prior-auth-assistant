@@ -14,7 +14,7 @@ from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
-from app.db.case_store import _insert_transition
+from app.db.case_store import insert_transition
 from app.domain.packet import build_packet, cited_conditions, handoff_problems
 from app.domain.state_machine import (
     CaseStatus,
@@ -72,7 +72,7 @@ def _move(
         t = transition(CaseStatus(case["status"]), target, actor=actor, reason=reason, guard=guard)
     except InvalidTransition as exc:
         raise ActionError(409, str(exc)) from None
-    _insert_transition(conn, case["id"], t)
+    insert_transition(conn, case["id"], t)
 
 
 def _unconfirmed_stand_ins(conn: Connection, case_id: str) -> int:

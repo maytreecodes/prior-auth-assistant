@@ -57,6 +57,8 @@ def upgrade() -> None:
         sa.Column("approved_on", sa.Date(), nullable=False),
         sa.Column("source", sa.String(), nullable=False),  # simulated | seed
         sa.Column("active", sa.Boolean(), nullable=False, server_default=sa.true()),
+        # The new case whose regimen change retired this approval (so a retried job knows).
+        sa.Column("drifted_by_case_id", sa.String(), nullable=True),
     )
 
 

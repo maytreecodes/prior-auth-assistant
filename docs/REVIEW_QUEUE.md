@@ -40,6 +40,13 @@ _None right now._
    - **Design change to approve (Proposal):** I didn't use a LangGraph checkpointer. The case tables are the record, and a crashed job simply re-runs. The design doc (§2 D3, §11 table list, §15 versions) still mentions it. If you agree, I'll update the design doc. I haven't edited it, because the design is approved.
    - **Speed:** about 61–196 s per case on the free models (NIM, with OpenRouter as fallback), over the PRD's ~60 s target. The model's response time is the bottleneck. Options for later: a faster model, or checking each drug in parallel.
    - **Live results so far:** demo-1 Ready, demo-2 Needs docs, G11 Not met and (2026-11-30, round 2) G14 Ready, all correct after two fixes the first live run exposed (bracketed IDs, and a worked example in prompt v2).
+9. **PR 11 (`feat/11-drift`), three drift behaviours to confirm (Proposals):**
+   - **Stopping a drug isn't drift.** Only an added code that needs PA is, or a product code change such as J9271 → J9277.
+   - **A change the approval still covers stops the new case in *Needs human review*,** marked "covered by existing approval …", so no second PA request can be handed off. The alternative would be to close it as a no-op.
+   - **A plan change since the approval counts as drift,** because an approval belongs to a plan.
+   - **Follow-ups from the Task 11 `tech-lead` (advisory, not done):** the retry audit step could quote the original cited drift reason; drift branches have no log lines; nothing checks that `molecule` names a real drug (a typo would silently change the citation); `compare_regimens`' `molecule_of` could be required; the drift alert stores HCPCS codes in `outbox.drug_id`.
+   - **Proposal (design doc):** `docs/02-design.md` says approvals are "Seeded for G5"; the seeds are demo case 5 and G6.
+   - **(Added 2026-11-30, round 2) A new product code for the same medicine is a "product code change", not a "new drug".** Examples: Keytruda J9271 → Keytruda Qlex J9277, or Avastin J9035 → Mvasi Q5107. It's still drift (the approval covers specific codes), but the alert cites the payer's PA-list row for the new code (UHC: "Injectable chemotherapy drugs (J9000-J9999)"). UHC's "Adding a new injectable chemotherapy drug… will require new authorization" is cited only when a different medicine is added. A new optional `molecule` field in `config/payers.yaml` links Keytruda Qlex to pembrolizumab. This is a policy reading: confirm it.
 
 ## ✅ Resolved
 

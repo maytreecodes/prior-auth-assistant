@@ -123,9 +123,12 @@ class PaRequirementList(_Strict):
     bundle: Bundle
     rules: tuple[PaRule, ...] = ()
     default: PaDefault
+    # The payer's own words on when a regimen change needs a new authorization (drift, FR-14).
+    drift_rule: _Cited | None = None
 
     def all_quotes(self) -> list[str]:
-        return [r.quote for r in self.rules] + [self.default.quote]
+        quotes = [r.quote for r in self.rules] + [self.default.quote]
+        return quotes + ([self.drift_rule.quote] if self.drift_rule else [])
 
 
 @dataclass(frozen=True)
