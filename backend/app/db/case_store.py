@@ -307,10 +307,19 @@ def load_audit(engine: Engine, case_id: str) -> dict[str, list[dict[str, Any]]]:
             ),
             {"id": case_id},
         ).mappings()
+        transition_rows = [dict(t) for t in transitions]
+        step_rows = [dict(s) for s in steps]
+        actions = conn.execute(
+            text(
+                "SELECT actor, action, details, at FROM human_actions WHERE case_id = :id"
+                " ORDER BY id"
+            ),
+            {"id": case_id},
+        ).mappings()
         return {
-            "transitions": [dict(t) for t in transitions],
-            "steps": [dict(s) for s in steps],
-            "human_actions": [],  # Task 10
+            "transitions": transition_rows,
+            "steps": step_rows,
+            "human_actions": [dict(a) for a in actions],
         }
 
 

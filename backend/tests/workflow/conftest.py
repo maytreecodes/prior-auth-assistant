@@ -5,6 +5,7 @@ import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from app.adapters.chart.mock import MockChart, MockEligibility
 from app.adapters.criteria.file_store import FileCriteriaStore
@@ -73,6 +74,9 @@ class Harness:
     llm: FakeLlm
     recorder: InMemoryRecorder = field(default_factory=InMemoryRecorder)
     demo: bool = True
+    # Test-only: a temp copy of the committed criteria marked reviewed, so handoff paths can be
+    # tested. The committed files stay unreviewed until Maitri signs them off.
+    reviewed_dir: Path | None = None
 
     def deps(self) -> WorkflowDeps:
         settings = load_settings(env={})
@@ -84,7 +88,8 @@ class Harness:
             eligibility=MockEligibility(chart),
             pa_lists=FilePaRequirements(),
             criteria=FileCriteriaStore(
-                REPO_ROOT / "data" / "criteria", demo_allow_unreviewed=self.demo
+                self.reviewed_dir or REPO_ROOT / "data" / "criteria",
+                demo_allow_unreviewed=self.demo,
             ),
             llm_backend=self.llm,
             recorder=self.recorder,
@@ -114,3 +119,14 @@ def order(case_id: str) -> dict[str, object]:
         "ordered_on": INDEX[case_id]["ordered_on"],
         "drugs": drugs,
     }
+
+
+def reviewed_criteria_copy(target: Path) -> Path:
+    """Copy data/criteria into `target`, marked reviewed by a test user (never the real files)."""
+    target.mkdir(parents=True, exist_ok=True)
+    for src in (REPO_ROOT / "data" / "criteria").glob("*.yaml"):
+        text = src.read_text(encoding="utf-8")
+        text = text.replace("reviewed_by: null", "reviewed_by: test-fixture")
+        text = text.replace("reviewed_on: null", "reviewed_on: 2026-11-29")
+        (target / src.name).write_text(text, encoding="utf-8")
+    return target

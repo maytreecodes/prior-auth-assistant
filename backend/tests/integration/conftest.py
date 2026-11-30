@@ -5,8 +5,10 @@ They use a separate `priorauth_test` database so the demo data is never touched.
 
 import os
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 
@@ -36,6 +38,9 @@ def migrated_db_url() -> Iterator[str]:
 
 
 REGISTRY_TABLES = (
+    "approvals",
+    "submissions",
+    "human_actions",
     "outbox",
     "agent_steps",
     "criterion_results",
@@ -65,3 +70,20 @@ def clean_engine(migrated_db_url: str) -> Iterator[Engine]:
         conn.execute(text(f"TRUNCATE {', '.join(REGISTRY_TABLES)} CASCADE"))
     yield engine
     engine.dispose()
+
+
+@pytest.fixture
+def engine(clean_engine: Engine) -> Engine:
+    """The test DB with every case and registry table emptied (see REGISTRY_TABLES)."""
+    return clean_engine
+
+
+@pytest.fixture
+def client(engine: Engine, migrated_db_url: str, tmp_path: Path) -> TestClient:
+    from app.config import Settings, load_settings
+    from app.main import create_app
+
+    settings = load_settings(env={"DATABASE_URL": migrated_db_url})
+    return TestClient(
+        create_app(Settings(**{**settings.__dict__, "log_file": tmp_path / "app.jsonl"}))
+    )

@@ -1,7 +1,6 @@
 """Events → cases → jobs → worker → persisted results, against the test Postgres."""
 
 import threading
-from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import Engine, text
@@ -16,6 +15,9 @@ from tests.workflow.conftest import Harness, Verdict, order, verdicts
 pytestmark = pytest.mark.integration
 
 CASE_TABLES = (
+    "approvals",
+    "submissions",
+    "human_actions",
     "outbox",
     "agent_steps",
     "criterion_results",
@@ -39,13 +41,6 @@ DEMO1 = {
     ),
     "I.B": Verdict("not_met"),
 }
-
-
-@pytest.fixture
-def engine(clean_engine: Engine) -> Iterator[Engine]:
-    with clean_engine.begin() as conn:
-        conn.execute(text(f"TRUNCATE {', '.join(CASE_TABLES)} CASCADE"))
-    yield clean_engine
 
 
 def _deps(engine: Engine, script: dict[str, list[object]]) -> WorkflowDeps:

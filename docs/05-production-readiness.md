@@ -11,7 +11,7 @@ This is a living document. It was seeded from [01-prd.md §11](01-prd.md#11-prod
 | Medicare Advantage | Out of scope | Per-insurer MA policies and PA lists |
 | EHR events and charts | `MockEhr` / `MockChart`: Synthea FHIR R4 patients plus overlays | iKnowMed / FHIR R4 (mCODE) integration |
 | Eligibility | `MockEligibility` with a plan-in-program flag | X12 270/271 or a clearinghouse |
-| PA submission and status | `MockCoverMyMeds`, simulated insurer decision | CoverMyMeds handoff and status feed |
+| PA submission and status | `MockCoverMyMeds`, simulated insurer decision; the mock is called inside the DB transaction | CoverMyMeds handoff and status feed, with an **idempotency key** (case + transition) and an outbox pattern so a failed commit can't leave a duplicate or orphaned submission |
 | Notifications | `MockNotifier` → in-app outbox | Secure messaging, fax or EHR inbox |
 | LLM | Free tiers (NVIDIA NIM, OpenRouter) and local Ollama, via an OpenAI-compatible adapter | A provider that signs a **BAA**, or self-hosted models (e.g. self-hosted NIM). **Free tiers must never receive PHI.** |
 | Embeddings | Local open-source model on the CPU | Same (self-hosted), or a hosted API under a BAA |

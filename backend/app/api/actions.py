@@ -1,0 +1,88 @@
+"""Coordinator actions (design §12): NCCN confirmation, handoff, simulated decision, sending a
+draft, documents received, resolving a human-review case. Every action needs an acting user."""
+
+from collections.abc import Callable
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.api.deps import EngineDep, UserDep
+from app.db import actions
+from app.domain.state_machine import CaseStatus
+
+router = APIRouter()
+
+
+class NccnConfirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    result_id: int
+
+
+class Decision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["APPROVED", "DENIED", "PENDED"]
+
+
+class Resolution(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    to: Literal["CHECKING", "READY_FOR_REVIEW", "NOT_MET"]
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class ActionResult(BaseModel):
+    status: str
+    reference: str | None = None
+
+
+def _run[**P, R](fn: Callable[P, R], *args: P.args, **kwargs: P.kwargs) -> R:
+    """Turn a domain ActionError into the HTTP status it names (404 / 409 / 422)."""
+    try:
+        return fn(*args, **kwargs)
+    except actions.ActionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
+
+
+@router.post("/cases/{case_id}/nccn-confirmations")
+def confirm_nccn(
+    case_id: str, body: NccnConfirmation, engine: EngineDep, user: UserDep
+) -> ActionResult:
+    _run(actions.confirm_nccn, engine, case_id, body.result_id, user.id)
+    return ActionResult(status="confirmed")
+
+
+@router.post("/cases/{case_id}/approve-handoff")
+def approve_handoff(
+    case_id: str, engine: EngineDep, user: UserDep, request: Request
+) -> ActionResult:
+    state = request.app.state
+    reference = _run(
+        actions.approve_handoff, engine, case_id, user.id, state.submitter, state.chart
+    )
+    return ActionResult(status="SUBMITTED", reference=reference)
+
+
+@router.post("/cases/{case_id}/simulate-decision")
+def simulate_decision(
+    case_id: str, body: Decision, engine: EngineDep, user: UserDep
+) -> ActionResult:
+    _run(actions.simulate_decision, engine, case_id, CaseStatus(body.decision), user.id)
+    return ActionResult(status=body.decision)
+
+
+@router.post("/outbox/{outbox_id}/send")
+def send(outbox_id: int, engine: EngineDep, user: UserDep, request: Request) -> ActionResult:
+    _run(actions.send_draft, engine, outbox_id, user.id, request.app.state.notifier)
+    return ActionResult(status="sent")
+
+
+@router.post("/cases/{case_id}/docs-received")
+def docs_received(case_id: str, engine: EngineDep, user: UserDep) -> ActionResult:
+    _run(actions.docs_received, engine, case_id, user.id)
+    return ActionResult(status="CHECKING")
+
+
+@router.post("/cases/{case_id}/resolve")
+def resolve(case_id: str, body: Resolution, engine: EngineDep, user: UserDep) -> ActionResult:
+    _run(actions.resolve_review, engine, case_id, CaseStatus(body.to), body.reason, user.id)
+    return ActionResult(status=body.to)
