@@ -14,6 +14,10 @@ What needs Maitri's review or decision. Claude updates this after every build ta
 ## 🟡 When you're back
 
 1. Done 2026-11-30: the stack and #24 are merged (see Resolved).
+2s. **Task 23 case header shows only blockers (PR for `feat/25-case-header-reasons`, added 2026-11-30): two points to confirm, one open question.**
+   - **"Blocker" means a drug that needs human review.** Notes on a drug that's *not met* or *needs documents* now stay on that drug's card only. One example is "dropped a result for 'X': not a criterion in the reviewed list". So a "not met" case shows nothing at the top; its reasons are on the drug cards. Should *not met* / *needs documents* notes reach the header too?
+   - **Older cases keep the old repeated lines** until they're rerun. Only new runs change.
+   - **Open (not changed by this task):** a parse failure (the AI's answer couldn't be read twice) sends a drug to human review with no note, so that case's header is empty. Should a parse failure add a note such as "the model's answer couldn't be read"?
 2r. **Task 22 Order & chart tab (PR for `feat/24-order-and-chart`, added 2026-11-30): three small build choices, yours to keep or change.**
    - The patient's age is counted to today, not to the order date.
    - The order's raw JSON includes product names added from the drug registry, and says so in its title. The rest is the stored event as received.

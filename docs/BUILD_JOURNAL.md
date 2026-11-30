@@ -888,3 +888,18 @@ The reviewer confirmed no test-author test changed after staging.
 - `tech-lead`: APPROVE. Advisories taken: a `chart_not_found` warning log (case ID only); `patient_of` moved next to `load_order` and documented; the `str()` helper renamed `textAt`; "None in the chart" for zero other records; "seeded demo case" in the PR text.
 **Verification:** backend 1112 passed; ruff and mypy clean; frontend 127 passed; lint and typecheck clean; `npm run e2e` 8/8. Checked live against the dev API: both endpoints return 200 for a real case, and the tab renders it (screenshots in `docs/screenshots/task-22/`).
 **Production note:** the chart comes through the chart port (production: FHIR). In production, chart reads need RBAC and an access audit; the prototype leaves reads open, as everywhere else.
+
+### 2026-11-30 23:20 UTC — 04-testing — Task 23: case header shows only what blocks the case
+**Maitri asked/decided:** she asked what "part of the regimen request; decided with the target drug", shown 3 times at the top of a case, was. Claude explained that every drug's note was copied into the case's reasons without its drug name, and proposed two options. She chose "only case-level reasons in the header" ("yes, go with the first option"). Claude then found that some drug notes are the only explanation for a human-review case, and that an existing test checks for one. She chose "blockers only" from the two options offered.
+**Claude did:**
+- Wrote Task 23 into `docs/03-tasks.md` (ACs and test cases).
+- **Red:** `test-author` wrote `backend/tests/workflow/test_case_reasons.py` (17 tests). 9 failed for the expected reason: drug notes were still copied, unlabelled, into `reasons`. 8 passed as regression guards (AC1 halt reasons, AC4 audit text, no-PA case). Staged before any code was written.
+- **Green:** `backend/app/workflow/graph.py`. A new `_blocker_notes` keeps only the notes of drugs whose outcome is `NEEDS_HUMAN_REVIEW`, labelled `"<product>: <note>"`. The end transition's reason still joins every note (`audit_reasons`), so the audit trail is unchanged.
+- `frontend/src/test/fixtures/case-after-drift.json`: `reasons` is now `[]`, matching the new API output for that regimen case.
+**Claude proposed, Maitri changed/rejected:** Claude first proposed removing all drug notes from the header. Maitri approved that, then chose "blockers only" once Claude raised the problem.
+**Subagent findings:**
+- `test-author`: the "meets criteria but has a conflict note" edge case can't happen in the real workflow, because a conflict always routes to human review. It is tested by replacing `evaluate_target_drug` in the test. It also raised two questions for Maitri: a parse failure leaves no note, and a "not met" case now has an empty header. Both are in REVIEW_QUEUE 2s.
+- `reviewer`: no blockers. (1) This journal entry was missing; now added. (2) "Blocker" covers human review only, so notes on not-met or needs-docs drugs leave the header; that is for Maitri, in REVIEW_QUEUE 2s. (3) The replaced-function test depends on `evaluate_target_drug`'s argument order; accepted. (4) Older stored cases keep their old reasons; noted in the PR.
+- `tech-lead`: CHANGES REQUIRED, 1 item, fixed: the PR description lacked the "Problems I hit" and "Where to focus your review" sections; replaced with its corrected text. Advisory taken: a one-line comment in `run_case` on why the header and audit reasons differ. Advisory accepted as is: the replaced-function test depends on argument order.
+**Verification:** backend 1129 passed (1112 before + 17 new); ruff, ruff format and mypy clean; frontend 127 passed; lint and typecheck clean.
+**Production note:** no change to what's mocked. Cases stored before this change keep their old reasons until rerun.
