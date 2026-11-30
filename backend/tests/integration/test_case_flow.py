@@ -1,7 +1,6 @@
 """Events → cases → jobs → worker → persisted results, against the test Postgres."""
 
 import threading
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -16,16 +15,6 @@ from tests.workflow.conftest import Harness, Verdict, order, verdicts
 
 pytestmark = pytest.mark.integration
 
-CASE_TABLES = (
-    "outbox",
-    "agent_steps",
-    "criterion_results",
-    "case_drugs",
-    "case_transitions",
-    "jobs",
-    "cases",
-    "ehr_events",
-)
 DEMO1 = {
     "II.U.1-stage": Verdict("met", [("dx-nsclc", "stage[0].summary.text")]),
     "II.U.1-drivers": Verdict(
@@ -40,13 +29,6 @@ DEMO1 = {
     ),
     "I.B": Verdict("not_met"),
 }
-
-
-@pytest.fixture
-def engine(clean_engine: Engine) -> Iterator[Engine]:
-    with clean_engine.begin() as conn:
-        conn.execute(text(f"TRUNCATE {', '.join(CASE_TABLES)} CASCADE"))
-    yield clean_engine
 
 
 def _deps(engine: Engine, script: dict[str, list[object]]) -> WorkflowDeps:

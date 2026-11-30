@@ -1,6 +1,6 @@
 """The REST API (design §12) against the test Postgres."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +14,7 @@ from app.db.case_store import DbRecorder
 from app.main import create_app
 from app.worker.loop import process_next_job
 from app.workflow.deps import WorkflowDeps
-from tests.integration.test_case_flow import CASE_TABLES, DEMO1
+from tests.integration.test_case_flow import DEMO1
 from tests.workflow.conftest import (
     Harness,
     Verdict,
@@ -27,20 +27,6 @@ from tests.workflow.conftest import (
 
 pytestmark = pytest.mark.integration
 ME = {"X-Acting-User": "maitri"}
-
-
-@pytest.fixture
-def engine(clean_engine: Engine) -> Iterator[Engine]:
-    with clean_engine.begin() as conn:
-        conn.execute(text(f"TRUNCATE {', '.join(CASE_TABLES)} CASCADE"))
-    yield clean_engine
-
-
-@pytest.fixture
-def client(engine: Engine, migrated_db_url: str, tmp_path: Any) -> TestClient:
-    settings = load_settings(env={"DATABASE_URL": migrated_db_url})
-    settings = Settings(**{**settings.__dict__, "log_file": tmp_path / "app.jsonl"})
-    return TestClient(create_app(settings))
 
 
 def _run_worker(engine: Engine, script: dict[str, list[object]]) -> None:
