@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from app.adapters.chart.mock import MockChart
 from app.adapters.mocks import MockCoverMyMeds, MockNotifier
 from app.api import actions, cases, events, registry, simulation, system
-from app.config import Settings, load_settings
+from app.config import Settings, load_criteria_labels, load_settings
 from app.db.session import make_engine
 from app.logging_setup import configure_logging, get_logger
 
@@ -27,6 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Prior-auth assistant (prototype)", lifespan=lifespan)
     app.state.settings = settings
+    app.state.criteria_labels = load_criteria_labels(settings.criteria_labels_file)
     app.state.engine = make_engine(settings.database_url)
     # Ports for the coordinator actions: swap these for real adapters in production.
     app.state.submitter = MockCoverMyMeds()

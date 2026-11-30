@@ -22,6 +22,7 @@ from pydantic import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SETTINGS_PATH = REPO_ROOT / "config" / "settings.yaml"
 DEFAULT_DOTENV_PATH = REPO_ROOT / ".env"
+DEFAULT_CRITERIA_LABELS_PATH = REPO_ROOT / "config" / "criteria-labels.yaml"
 DEFAULT_DATABASE_URL = "postgresql+psycopg://priorauth:priorauth@127.0.0.1:5432/priorauth"
 
 _TRUE = {"true", "1"}
@@ -161,6 +162,7 @@ class Settings(BaseModel):
     auto_submit: StrictBool = False
     expose_logs_api: StrictBool = True
     log_file: Path = REPO_ROOT / "logs" / "app.jsonl"
+    criteria_labels_file: Path = DEFAULT_CRITERIA_LABELS_PATH
     confidence: Thresholds
     llm: LlmSettings = Field(default_factory=LlmSettings)
     embeddings: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
@@ -206,6 +208,33 @@ def _read_yaml(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ConfigError(f"settings file is empty or not a mapping: {path}")
     return data
+
+
+CriteriaLabels = dict[str, dict[str, str]]
+
+
+def load_criteria_labels(path: Path) -> CriteriaLabels:
+    """Plain rule names for the case screen (Task 21): policy_id -> criterion_id -> label.
+    Display text only; a bad file is a startup error, never a per-request one."""
+    if not path.is_file():
+        raise ConfigError(f"criteria-labels file not found: {path}")
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError:
+        raise ConfigError(f"criteria-labels file is not valid YAML: {path}") from None
+    if not isinstance(data, dict):
+        raise ConfigError(f"criteria-labels file is empty or not a mapping: {path}")
+    labels: CriteriaLabels = {}
+    for policy_id, by_id in data.items():
+        if not isinstance(by_id, dict):
+            raise ConfigError(f"criteria-labels: {policy_id!r} is not a mapping ({path})")
+        for criterion_id, label in by_id.items():
+            if not isinstance(label, str) or not label.strip():
+                raise ConfigError(
+                    f"criteria-labels: {policy_id} {criterion_id} needs a non-blank label ({path})"
+                )
+        labels[str(policy_id)] = {str(k): v.strip() for k, v in by_id.items()}
+    return labels
 
 
 def load_settings(

@@ -1,0 +1,34 @@
+# Plain-English names for each criterion, shown as the card title on the case screen (Task 21).
+# Display text only: the reviewed criteria in data/criteria/ are the source of truth, and the
+# policy's exact wording is always one click away under "Show proof".
+# Shape: <policy_id>: { <criterion_id>: "<short plain name>" }. Every criterion needs one entry.
+
+aetna-cpb-0685:
+  I.E: "Approved cancer type: colorectal (bowel) cancer"
+  I.I: "Approved cancer type: advanced non-squamous lung cancer"
+  EIU-I.squamous-lung: "Not covered for squamous-cell lung cancer"
+  EIU-II: "Not covered together with cetuximab or panitumumab"
+  EIU-IV: "Not covered as pemetrexed maintenance for lung cancer"
+  CPS-avastin: "Avastin: try the preferred Alymsys or Mvasi first"
+  CPS-jobevne: "Jobevne: try the preferred Alymsys or Mvasi first"
+  CPS-vegzelma: "Vegzelma: try the preferred Alymsys or Mvasi first"
+  CPS-zirabev: "Zirabev: try the preferred Alymsys or Mvasi first"
+  II.A.1: "Renewal (lung cancer): no serious side effects or cancer growth"
+  II.C: "Renewal: no serious side effects or cancer growth"
+
+aetna-cpb-0890:
+  II.U.1-stage: "Lung cancer is advanced, has come back, or has spread"
+  II.B.1-stage: "Lung cancer is advanced, has come back, or has spread"
+  II.U.1-drivers: "No targetable EGFR, ALK, RET or ROS1 change, or testing wasn't possible"
+  II.B.1-drivers: "No targetable EGFR, ALK, RET or ROS1 change, or testing wasn't possible"
+  II.U.1.c: "Given with pemetrexed plus carboplatin or cisplatin"
+  II.B.1.c: "Given with pemetrexed plus carboplatin or cisplatin"
+  II.H: "Colorectal cancer with an MSI-H, dMMR or POLE/POLD1 marker, drug used alone"
+  I.B: "Not covered if cancer grew on a previous PD-1/PD-L1 immunotherapy"
+  III.B: "Renewal: up to 24 months, no cancer growth or serious side effects"
+
+uhc-oncology-medication:
+  DSC-crc: "Covered use: colorectal cancer"
+  DSC-nsclc: "Covered use: non-small cell lung cancer"
+  PPC-intolerance: "If not preferred: side effects or a medical reason rule out the preferred one"
+  PPC-attestation: "If not preferred: doctor confirms the same problem won't happen on this one"

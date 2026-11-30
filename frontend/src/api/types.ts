@@ -68,6 +68,8 @@ export type CriterionResult = {
   nccn_confirmed_at: string | null;
   /** The reviewer's note on this criterion, shown with the result (not a policy quote). */
   caution: string | null;
+  /** Short plain-English rule name from config/criteria-labels.yaml; null when there's none. */
+  plain_label: string | null;
 };
 
 export type CaseDrug = {

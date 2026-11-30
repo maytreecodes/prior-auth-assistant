@@ -837,3 +837,32 @@ The reviewer confirmed no test-author test changed after staging.
 **Claude proposed, Maitri changed/rejected:** she accepted rules A–C as proposed, with no changes.
 **Verification:** documentation only; the docs link tests pass.
 **Production note:** none.
+
+### 2026-11-30 22:30 UTC — 04-testing — Task 21: plain-language case screen
+**Maitri asked/decided:** "This screen is extremely healthcare technical and too much for a prototype, we need to simplify this so it's easy to understand, also I want to add a few features, I need to be able to see the exact EHR order that is simulated, patient chart." From Claude's options she chose "plain first, proof folded" and "readable + raw toggle", then said "ok go ahead" and "do Task 21 first".
+**Claude did:**
+- Wrote Task 21 (plain screen) and Task 22 (order and chart tab) in `docs/03-tasks.md`. Task 22 isn't built yet.
+- **Red:** `test-author` wrote `backend/tests/test_criteria_labels.py`, `backend/tests/integration/test_plain_labels_api.py` and `frontend/src/features/case/DrugSection.test.tsx`. The backend modules failed at import (`load_criteria_labels` didn't exist) and 21 frontend tests failed for the missing UI. The 1,074 existing backend and 79 existing frontend tests passed. The new tests were staged before any code was written.
+- **Green:**
+  - `config/criteria-labels.yaml`: 27 plain names, display only. `data/criteria/` is unchanged.
+  - `app.config.load_criteria_labels` and the `Settings.criteria_labels_file` setting. The file loads at startup, and a bad file is a `ConfigError`.
+  - `GET /cases/{id}` adds `plain_label` to each result.
+  - `DrugSection.tsx`: plain verdict, plain name, "Why:", and a "Show proof" disclosure. The approval-list question is in plain words, as is the NCCN box.
+  - `format.ts` `criterionVerdict`.
+- **Older tests updated to the new wording, with no assertion removed:**
+  - `CasePage.test.tsx`: two tests now open "Show proof" first.
+  - `e2e/smoke.spec.ts`: the AC2 test now opens "Show proof" first.
+- `playwright.config.ts`: added `--bypass-lock`, because Vite 8 refused a second dev server beside Maitri's on 5173. UI fixtures re-recorded.
+**Claude proposed, Maitri changed/rejected:** during the build, Claude added exclusion verdict words ("Rules this out" / "Doesn't apply") to AC2. Before this, an applying exclusion showed a green "Met". Claude also reworded two UHC preferred-product names after seeing the screen. Both are flagged in REVIEW_QUEUE 2q.
+**Subagent findings:**
+- `reviewer`: no blockers. All fixed:
+  - (1) the reason a citation failed was folded away; it now shows next to the badge
+  - (2) the exclusion words had no tests; 3 tests added
+  - (3) 12 plain names left out parts of their rule (contraindication, "testing not possible", "up to 24 months", toxicity, POLE/POLD1, the step-therapy meaning); reworded
+  - (4) a "can't count as met" warning showed on exclusions that don't apply; it now shows only when the status isn't not_met, with a test
+  - nits: aria-controls only when open, a focus ring, index keys, the product badge restored
+- Not changed: "Hide proof" leaves out the summary, because repeating "p. N" duplicated the page number once open.
+- The 4 tests added after review were written by main-session Claude, not `test-author`. Each fails with the fix reverted and passes with it.
+- `tech-lead`: CHANGES REQUIRED, 2 items, both fixed: (1) the PR description lacked the "Problems I hit" and "Where to focus your review" sections; (2) the UI fixtures still had 5 pre-review names (re-recorded). Advisories taken: a `CriteriaLabelsDep` in `api/deps.py`; AC4's build-time changes recorded in `docs/03-tasks.md`; one line each in 02-design and 05-production-readiness; no "Show proof" toggle when there's no evidence at all. Left for Maitri: whether a preferred drug's "If not preferred: …" rule should read "Doesn't apply" instead of "Meets the rule".
+**Verification:** backend 1103 passed; ruff and mypy clean; frontend 104 passed; lint and typecheck clean; `npm run e2e` 8/8.
+**Production note:** the plain names are display text kept outside the reviewed criteria. In production they'd be reviewed with the criteria, and possibly per payer. No PHI or logging changes.

@@ -980,6 +980,80 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 
 ---
 
+## Task 21 — Plain-language case screen (`feat/23-plain-case-screen`)
+
+*Added 2026-11-30 at Maitri's request ("This screen is extremely healthcare technical and too much for a prototype, we need to simplify this so it's easy to understand"). She chose "plain first, proof folded" from Claude's options. The details below are Claude's proposal.*
+
+**User story:** As a **PA coordinator or demo viewer**, I want each drug's result in plain words, with the proof one click away, so that **I can understand the case at a glance and still check the evidence**.
+
+**Business context:** today each criterion card shows the policy's legal wording, document IDs, FHIR paths and billing codes all at once. The proof must stay available, because every "met" needs a citation, but it doesn't need to be on screen all the time.
+
+**Scope**
+- **In:** the drug section of the case page (PA-needed block, criterion cards, NCCN box); a display file of plain rule names; one new API field.
+- **Out:** the AI, the criteria files and their review status, case logic, the queue, the Outbox/Audit/Logs tabs.
+
+**Acceptance criteria**
+1. **Plain rule names.** `config/criteria-labels.yaml` maps `<policy_id>` + `<criterion_id>` to a short plain-English name. `GET /cases/{id}` returns it on each result as `plain_label`, or `null` when there's no entry. A test checks that every criterion in `data/criteria/` has a label and that no label is orphaned. The criteria files themselves don't change.
+2. **Card, at a glance.** Each criterion card shows a plain verdict, the plain name (or the policy's own wording when `plain_label` is null, never an invented one), and the agent's `reasons` as "Why: …" when present. The reviewer's note stays visible. Verdict words: Meets the rule · Meets: check NCCN · Doesn't meet · Information missing · A person needs to check. *Added during the build (Claude's proposal):* an exclusion's "met" means it applies and blocks coverage, so exclusion cards say **Rules this out** (red) for met and **Doesn't apply** (green) for not met.
+3. **Proof folded.** The policy citation (document, section, page, version, as-of), the policy's exact wording and the chart evidence sit under a **Show proof** toggle, collapsed by default. Its label says what's inside (e.g. "Show proof: policy p. 2, 1 chart item").
+4. **Fail-safe warnings stay visible.** "Citation not verified" and "No policy citation, so this can't count as met" are never folded away. *Added during the build:* the reason a citation failed shows next to its badge. The "No policy citation" warning isn't shown on a *not met* result, because an exclusion or preferred-version rule that doesn't apply may pass with no citation, and "can't count as met" would contradict it. A result with neither a policy citation nor chart evidence has no Show proof toggle.
+5. **PA-needed block.** It reads "Does this plan need approval for this drug? Yes / No / Unknown", and its PA-list citation moves under its own Show proof.
+6. **NCCN box.** Plain wording: the insurer follows a paid cancer-drug guide (NCCN) that we can't access, so we checked the FDA-approved uses instead, and a person confirms in NCCN before approval. The checkbox works as today.
+
+**Test cases** (API test; component tests with the mocked API):
+- each AC above
+- edge cases:
+  - a result with no `plain_label` shows the policy wording
+  - `reasons` null: no "Why" line
+  - no chart citations: the toggle says "policy only"
+  - no policy citation: the warning shows outside the toggle and there's no policy proof inside it
+  - an unverified citation shows its badge while collapsed
+  - an unknown policy or criterion id in the API gives `plain_label: null`, not an error
+  - the labels file is missing or malformed: the API fails at startup with a clear message (config error), not per request
+
+**Done when:** the tests pass, lint and typecheck are clean, the Playwright smoke test passes with any label changes, and a screenshot of a case is in the PR.
+
+**Depends on:** Task 12.
+
+---
+
+## Task 22 — See the simulated EHR order and the patient chart (`feat/24-order-and-chart`)
+
+*Added 2026-11-30 at Maitri's request ("I need to be able to see the exact EHR order that is simulated, patient chart"). She chose "readable, with a raw toggle" from Claude's options. The details below are Claude's proposal.*
+
+**User story:** As a **PA coordinator or demo viewer**, I want to see the order the agent received and the chart it read, so that **I can check its answer against its inputs**.
+
+**Business context:** the order event is already stored with each case (`ehr_events`), and the synthetic chart is a FHIR bundle behind the chart port (`MockChart`). Neither is visible in the UI today.
+
+**Scope**
+- **In:** two read-only endpoints; an **Order & chart** tab on the case page.
+- **Out:** editing the order or the chart; the AI and case logic; charts for patients without a case.
+
+**Acceptance criteria**
+1. **Order API.** `GET /cases/{id}/order` returns the case's stored EHR order event (event id, kind, patient, order date, drugs with billing code and dose), with each drug's product name from the registry (null if unknown). 404 for an unknown case.
+2. **Chart API.** `GET /cases/{id}/chart` returns the patient's chart bundle **through the chart port**, not by reading files directly. 404 for an unknown case, and 404 with "patient chart not found" when the port has no chart. Logs carry the case ID only, never chart content.
+3. **Tab.** The case page gets an **Order & chart** tab next to Outbox, Audit trail and Logs, labelled "Simulated EHR order" and "Synthetic patient chart: not real data".
+4. **Readable order.** Order date, whether it's a new order or a regimen change, and one line per drug: product name, billing code, dose.
+5. **Readable chart.** Sections for Patient (age, sex), Insurance (insurer, plan, member ID), Diagnoses (name, stage, onset), Medication orders (drug, code, dose, status) and Notes (decoded note text). Other resource types are counted under "Other records".
+6. **Raw view.** A **View raw FHIR** toggle shows the exact order and chart JSON the agent received.
+
+**Test cases** (API tests; component tests with the mocked API):
+- each AC above
+- edge cases:
+  - an empty section shows "None in the chart"
+  - a resource missing a field shows "—" and doesn't crash
+  - a note whose data can't be decoded shows "(couldn't read this note)"
+  - a drug code missing from the registry shows the code without a name
+  - a regimen-change case shows its own event
+  - an API error shows an error box; loading shows "Loading…"
+  - unknown case ID: 404 from both endpoints
+
+**Done when:** the tests pass, lint and typecheck are clean, and a screenshot of the tab is in the PR.
+
+**Depends on:** Task 9 (case API), Task 12 (case screen).
+
+---
+
 ## To do: proposed, not started (added 2026-11-30 at Maitri's request)
 
 Maitri asked to put these on the to-do list ("Can you add this and speed cascade to todo list"). Neither is approved to build yet. Each becomes a full task (ACs, tests first, reviewer, tech-lead, its own PR) when she says go.

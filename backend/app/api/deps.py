@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy import Engine
 
-from app.config import DemoUser, Settings
+from app.config import CriteriaLabels, DemoUser, Settings
 
 
 def get_settings(request: Request) -> Settings:
@@ -16,6 +16,11 @@ def get_settings(request: Request) -> Settings:
 def get_engine(request: Request) -> Engine:
     engine: Engine = request.app.state.engine
     return engine
+
+
+def get_criteria_labels(request: Request) -> CriteriaLabels:
+    labels: CriteriaLabels = request.app.state.criteria_labels
+    return labels
 
 
 def acting_user(
@@ -35,3 +40,4 @@ def acting_user(
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 EngineDep = Annotated[Engine, Depends(get_engine)]
 UserDep = Annotated[DemoUser, Depends(acting_user)]
+CriteriaLabelsDep = Annotated[CriteriaLabels, Depends(get_criteria_labels)]

@@ -44,7 +44,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: "npx vite --port 5190 --strictPort",
+      command: "npx vite --port 5190 --strictPort --bypass-lock", // runs beside a dev server on 5173
       env: { VITE_API_TARGET: "http://127.0.0.1:8100" },
       url: "http://127.0.0.1:5190",
       reuseExistingServer: false,
