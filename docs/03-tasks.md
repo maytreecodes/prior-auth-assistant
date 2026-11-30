@@ -1072,7 +1072,17 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 3. **Other drug notes left out.** Notes of drugs with any other outcome, or no outcome (a regimen drug decided with its target), don't appear in the case's `reasons`. They stay in that drug's `notes`.
 4. **Audit unchanged.** The end transition's reason still contains every drug note, as before.
 
-**Test cases** (workflow tests with `FakeLlm`):
+*AC5 and AC6 added 2026-11-30 at Maitri's request on PR #40: "remove the old lines from old cases as well" and, for the parse-failure question, "yes add the note". She kept "blocker = needs human review" as is.*
+
+5. **Old cases cleaned.** A data migration (`0006`; `0005` was taken) rewrites each stored case's `reasons` the way a new run would build them. Any entry equal to one of its drugs' stored `notes` is removed. In its place, at the position of the first removed entry, go the labelled notes (`"<product>: <note>"`) of its `NEEDS_HUMAN_REVIEW` drugs, in drug order. Other entries, such as halt and drift reasons, keep their order. Running it on already-clean data changes nothing. Downgrade is a no-op: the old text stays in the audit transitions. The audit trail itself isn't touched.
+6. **A note when the model gives no usable answer.** When a target drug's criteria call gets no usable answer, the drug gets a note:
+   - **Parse failure** (unreadable even after the retry): "the model's answer couldn't be read, even after a retry; its criteria are marked unknown".
+   - **Provider error or unavailable:** "the model couldn't be reached; its criteria are marked unknown".
+   - **Refused prompt:** it already has its own note, so it gets no second one.
+   - **With the cascade on:** a re-check that fails is already noted on its criterion, so only a failed first pass that leaves criteria unanswered gets the note.
+   With AC2, the note appears labelled in the case header.
+
+**Test cases** (workflow tests with `FakeLlm`; migration tests against the test database):
 - each AC above
 - edge cases:
   - a regimen request (bundled target that needs PA, backbone drugs) gives no "decided with the target drug" line in `reasons`, and each backbone drug still has the note
@@ -1080,6 +1090,10 @@ Each item below becomes its own task, with its own test list and PR, if it is st
   - a drug that meets its criteria but has a conflicting-biomarker note: the note isn't in `reasons`
   - no PA required at all: `reasons` is empty
   - two drugs needing review: one labelled line per note, in drug order
+  - migration: a regimen case loses the 3 repeated lines; a human-review case gets labelled lines; a drift reason appended after the notes stays, after them; a halted case (no drug rows) is unchanged; a second run changes nothing
+  - parse failure (two bad replies): the note is on the drug and, labelled, in `reasons`
+  - provider error: the "couldn't be reached" note
+  - refused prompt (delimiter in chart text): only its existing note, not a second one
 
 **Done when:** the tests pass and lint and typecheck are clean.
 

@@ -14,10 +14,7 @@ What needs Maitri's review or decision. Claude updates this after every build ta
 ## 🟡 When you're back
 
 1. Done 2026-11-30: the stack and #24 are merged (see Resolved).
-2s. **Task 23 case header shows only blockers (PR for `feat/25-case-header-reasons`, added 2026-11-30): two points to confirm, one open question.**
-   - **"Blocker" means a drug that needs human review.** Notes on a drug that's *not met* or *needs documents* now stay on that drug's card only. One example is "dropped a result for 'X': not a criterion in the reviewed list". So a "not met" case shows nothing at the top; its reasons are on the drug cards. Should *not met* / *needs documents* notes reach the header too?
-   - **Older cases keep the old repeated lines** until they're rerun. Only new runs change.
-   - **Open (not changed by this task):** a parse failure (the AI's answer couldn't be read twice) sends a drug to human review with no note, so that case's header is empty. Should a parse failure add a note such as "the model's answer couldn't be read"?
+2t. **Task 23 AC6 with the speed cascade on (PR #40, added 2026-11-30): Claude's reading, yours to keep or change.** The "no usable answer" note appears only when the fast pass fails and the careful re-checks leave some criteria unanswered. Its wording follows how the fast pass failed. After a partial repair, "its criteria are marked unknown" slightly overstates, because some criteria have careful answers.
 2r. **Task 22 Order & chart tab (PR for `feat/24-order-and-chart`, added 2026-11-30): three small build choices, yours to keep or change.**
    - The patient's age is counted to today, not to the order date.
    - The order's raw JSON includes product names added from the drug registry, and says so in its title. The rest is the stored event as received.
@@ -115,6 +112,7 @@ What needs Maitri's review or decision. Claude updates this after every build ta
 
 ## ✅ Resolved
 
+- **2026-11-30: 2s Task 23 case header (PR #40).** Maitri answered all three: (1) "blocker" stays as human review only ("ok as is"); (2) old cases are cleaned too ("remove the old lines from old cases as well"), built as migration 0006 (AC5), so run `uv run alembic upgrade head` after merging; (3) a parse failure now adds a note ("yes add the note"), built as AC6.
 - **2026-11-30: PR stack merged.** Maitri merged #13–#15, #16, #18, #25–#28 and #24. GitHub kept stacked PRs pointed at `feat/10-actions`, so two bridge PRs (#30, #31) carried #16, #18 and #25–#28 into `main`. Claude resolved #24's journal and queue conflicts.
 - **2026-11-30: 2g timeout.** Maitri raised `llm.timeout_seconds` from 90 to 150 s. Result in the phase 04 run: path 11 → 12/15 and criteria 9 → 11/15; G11 and G12 now pass, while G01 and G13 still time out (see 2m).
 

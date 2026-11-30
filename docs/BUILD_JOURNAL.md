@@ -903,3 +903,24 @@ The reviewer confirmed no test-author test changed after staging.
 - `tech-lead`: CHANGES REQUIRED, 1 item, fixed: the PR description lacked the "Problems I hit" and "Where to focus your review" sections; replaced with its corrected text. Advisory taken: a one-line comment in `run_case` on why the header and audit reasons differ. Advisory accepted as is: the replaced-function test depends on argument order.
 **Verification:** backend 1129 passed (1112 before + 17 new); ruff, ruff format and mypy clean; frontend 127 passed; lint and typecheck clean.
 **Production note:** no change to what's mocked. Cases stored before this change keep their old reasons until rerun.
+
+### 2026-11-30 23:45 UTC — 04-testing — Task 23 follow-up: clean old cases, note a parse failure (AC5, AC6)
+**Maitri asked/decided:** on the three PR #40 questions: "1 ok as is, 2 remove the old lines from old cases as well, 3 yes add the note".
+**Claude did:**
+- Added AC5 and AC6 to Task 23 in `docs/03-tasks.md`, with their test cases.
+- **Red:** `test-author` appended 12 AC6 workflow tests to `backend/tests/workflow/test_case_reasons.py` and wrote `backend/tests/integration/test_migration_case_reasons.py` (13 tests). 20 failed for the expected reasons: no note yet (7), and "Can't locate revision identified by '0006'" (13). The other 5 AC6 tests passed as guards, e.g. no note on success or after a refused prompt. Full suite: 20 failed, 1134 passed. Staged before any code was written.
+- `test-author` found that revision 0005 was already taken (`0005_actions.py`), so the migration is **0006**. The task text was corrected.
+- **AC6:** `backend/app/workflow/evaluate.py`. `_no_answer_note` adds "the model's answer couldn't be read, even after a retry; its criteria are marked unknown" (parse failure) or "the model couldn't be reached; …" (provider error or unavailable). It is added only when no usable answer was kept and the drug has no refused-prompt note.
+- **AC5:** `backend/migrations/versions/0006_case_reasons.py`, one SQL `UPDATE` on `cases.reasons`. The first version was a Python loop, which broke the existing offline `alembic upgrade --sql` test (`tests/test_db.py`), because it needs a live database. It was rewritten as a single statement; the test is unchanged.
+- I didn't run the migration on Maitri's local database from this branch, so it stays in step with `main` until she merges.
+**Claude proposed, Maitri changed/rejected:** not yet decided by Maitri: with the cascade on, the note appears only when the fast pass fails and the careful re-checks leave criteria unanswered, and its wording follows how the fast pass failed (REVIEW_QUEUE 2t).
+**Subagent findings:**
+- `test-author`: (1) the revision clash, fixed; (2) for the cascade, the note follows how the fast pass failed (Claude's reading, which the tests fix); (3) a stored note missing from the old reasons can't occur, so it isn't tested.
+- `reviewer`: no blockers.
+  - (1) The journal entry was missing; now added.
+  - (2) A stale test comment about "0005"; reworded, with no assertion changed.
+  - (3) Any failure kind other than a parse failure said "couldn't be reached". Provider kinds now match explicitly, and anything else gets "the model gave no usable answer (<kind>)". One test was added by main-session Claude; it would fail on the earlier code.
+  - Not changed: (4) after a partial careful repair, "its criteria are marked unknown" overstates slightly; that wording is the AC6 text. (5) No `jsonb_typeof` guard in the migration; a non-array value would abort the upgrade inside its transaction, which fails safe.
+- `tech-lead`: CHANGES REQUIRED, 2 items, both fixed in the PR description: (1) "Where to focus" now says why for each file (0006 rewrites stored text and its downgrade does nothing); (2) the cascade rule is labelled as Claude's reading, not Maitri's decision, and added to REVIEW_QUEUE 2t. Advisory taken: a comment explaining the migration's sort keys. Advisory not taken: typing `_no_answer_note`'s argument as `FailureKind` instead of keeping the reviewer's fallback.
+**Verification:** backend 1155 passed (including the 13 migration tests against the test database); ruff, ruff format and mypy clean. Frontend unchanged (127 passed earlier this task).
+**Production note:** a data migration on stored case text. In production it would run once at deploy, inside its transaction. Downgrade is a no-op, because the original text is kept in each case's audit transitions.
