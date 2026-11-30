@@ -42,6 +42,10 @@ _None right now._
    - **UHC "Injectable chemotherapy drugs that have a Q code":** I read this as *any* Q code, which covers the bevacizumab biosimilars. That gives the right answer for our drugs but would over-include non-chemo Q codes, so it's marked Medium confidence.
    - **UHC "miscellaneous HCPCS code" rule:** mapped to J3490/J3590, the codes for drugs that don't have their own code yet. Also Medium.
    - **Aetna "not on the list" is Medium, not High:** the list itself says newly approved drugs may need precertification review.
+8. **PR 08 (`feat/08-workflow`):**
+   - **Design change to approve (Proposal):** I didn't use a LangGraph checkpointer. The case tables are the record, and a crashed job simply re-runs. The design doc (§2 D3, §11 table list, §15 versions) still mentions it. If you agree, I'll update the design doc. I haven't edited it, because the design is approved.
+   - **Speed:** about 75–88 s per case on the free NIM model, over the PRD's ~60 s target. The model's response time is the bottleneck. Options for later: a faster model, or checking each drug in parallel.
+   - **Live results so far:** demo-1 Ready, demo-2 Needs docs and G11 Not met, all correct after two fixes the live run exposed (bracketed IDs, and a worked example in prompt v2).
 
 ## ✅ Resolved
 

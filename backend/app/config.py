@@ -106,6 +106,15 @@ class RetrievalSettings(BaseModel):
         return self
 
 
+class WorkerSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    poll_seconds: float = Field(default=1.0, gt=0)
+    max_attempts: int = Field(default=3, ge=1)
+    # A running job older than this is assumed to belong to a dead worker and is reclaimed.
+    stale_after_seconds: float = Field(default=600.0, gt=0)
+
+
 class Settings(BaseModel):
     # Unknown keys are errors, so a misspelt flag can't silently fall back to its default.
     model_config = ConfigDict(extra="forbid")
@@ -124,6 +133,7 @@ class Settings(BaseModel):
     llm: LlmSettings = Field(default_factory=LlmSettings)
     embeddings: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
     retrieval: RetrievalSettings = Field(default_factory=RetrievalSettings)
+    worker: WorkerSettings = Field(default_factory=WorkerSettings)
 
     def api_key(self, env_name: str) -> SecretStr | None:
         field = API_KEY_FIELDS.get(env_name)

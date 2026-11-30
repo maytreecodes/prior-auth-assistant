@@ -168,19 +168,20 @@ def verify_criterion_result(
     criterion_text: str,
     evidence_groups: Sequence[Sequence[str]] = (),
     *,
-    exclusion: bool = False,
+    not_met_by_absence: bool = False,
 ) -> VerifiedResult:
     """Verify one result. Rules:
     - Met / Not met need a verified policy citation and at least one verified chart citation;
       a Met also needs one per biomarker group the criterion lists.
-    - For an exclusion, "not_met" (the exclusion doesn't apply) may rest on absence: nothing in
-      the chart shows it. An exclusion that applies ("met") needs chart evidence.
+    - With `not_met_by_absence` (exclusions, preferred-product rules), "not_met" may rest on
+      absence: nothing in the chart shows the exclusion or the intolerance. "met" still needs
+      chart evidence.
     - Missing evidence may cite a note (e.g. "result pending"); every citation given must verify,
       and so must a policy citation if one is given.
     """
     if result.status == "unknown":
         return _unknown(result, "model reported unknown")
-    absence_allowed = exclusion and result.status == "not_met"
+    absence_allowed = not_met_by_absence and result.status == "not_met"
     if result.policy is not None:
         policy_check = verify_policy_citation(result.policy, criterion_text)
         if not policy_check.ok:
@@ -194,7 +195,7 @@ def verify_criterion_result(
     absence = absence_allowed and not checks
     if result.status in ("met", "met_fda_stand_in", "not_met") and not checks and not absence:
         return _unknown(result, "no chart citation")
-    if result.status in ("met", "met_fda_stand_in") and not exclusion:
+    if result.status in ("met", "met_fda_stand_in") and not not_met_by_absence:
         uncovered = _uncovered_groups(checks, evidence_groups)
         if uncovered:
             return _unknown(result, f"no verified evidence for {', '.join(uncovered)}")
