@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.config import ConfigError, load_settings
+from app.config import MIN_OVERLAP_CHARS, ConfigError, load_settings
 
 SETTINGS_YAML = """
 demo_allow_unreviewed_criteria: false
@@ -193,3 +193,30 @@ def test_overlap_must_be_smaller_than_chunk(tmp_path: Path) -> None:
     )
     with pytest.raises(ConfigError, match="chunk_overlap"):
         load_settings(tmp_path / "settings.yaml", env={})
+
+
+def _retrieval_settings(tmp_path: Path, overlap: int) -> Path:
+    path = tmp_path / "settings.yaml"
+    path.write_text(
+        "confidence: {high: 0.9, medium: 0.5}\n"
+        f"retrieval: {{chunk_chars: 1200, chunk_overlap: {overlap}}}\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.mark.parametrize("overlap", range(1, MIN_OVERLAP_CHARS))
+def test_overlap_below_the_citation_minimum_is_rejected(tmp_path: Path, overlap: int) -> None:
+    # A shorter overlap couldn't be told apart from coincidence when cited chunks are joined.
+    with pytest.raises(ConfigError, match="chunk_overlap"):
+        load_settings(_retrieval_settings(tmp_path, overlap), env={})
+
+
+@pytest.mark.parametrize("overlap", [0, MIN_OVERLAP_CHARS, 200])
+def test_no_overlap_or_at_least_the_minimum_is_accepted(tmp_path: Path, overlap: int) -> None:
+    s = load_settings(_retrieval_settings(tmp_path, overlap), env={})
+    assert s.retrieval.chunk_overlap == overlap
+
+
+def test_the_overlap_minimum_is_twenty_characters() -> None:
+    assert MIN_OVERLAP_CHARS == 20
