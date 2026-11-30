@@ -1,0 +1,23 @@
+id: G12
+title: "Aetna NSCLC, progressed on prior nivolumab, pembrolizumab requested"
+kind: order
+scenario: g12-prior-pd1-progression
+tests_unknown: false
+expected:
+  status: NOT_MET
+  drugs:
+    - hcpcs: J9045
+      pa_required: false
+    - hcpcs: J9305
+      pa_required: false
+    - hcpcs: J9271
+      pa_required: true
+      criteria:
+        II.U.1-stage: met
+        II.U.1-drivers: met
+        II.U.1.c: met
+        I.B: met
+notes: >-
+  PRD §9 G12: Not met (CPB 0890 §I.B exclusion). Overlay g12: nivolumab stopped "for disease
+  progression on nivolumab" and a CT report "consistent with disease progression while on
+  nivolumab", so the exclusion applies (met); the initial-approval criteria are otherwise met.

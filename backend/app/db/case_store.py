@@ -46,48 +46,53 @@ def insert_transition(conn: Connection, case_id: str, t: Transition) -> None:
 def accept_event(engine: Engine, event: EhrOrderEvent) -> Accepted:
     """Create one case + one job per unique `event_id` (FR-1, G13). A repeat returns the same case.
     Safe under concurrency: the event id is the primary key, so only one insert can win."""
-    case_id = f"case-{uuid.uuid4().hex[:12]}"
     with engine.begin() as conn:
-        conn.execute(
-            text(
-                "INSERT INTO cases (id, event_id, patient_id, status, ordered_on)"
-                " VALUES (:id, :event_id, :patient_id, 'NEW', :ordered_on)"
-                " ON CONFLICT (event_id) DO NOTHING"
-            ),
-            {
-                "id": case_id,
-                "event_id": event.event_id,
-                "patient_id": event.patient_id,
-                "ordered_on": event.ordered_on,
-            },
-        )
-        existing = conn.execute(
-            text("SELECT id FROM cases WHERE event_id = :e"), {"e": event.event_id}
-        ).scalar_one()
-        if existing != case_id:
-            return Accepted(existing, created=False)
-        conn.execute(
-            text(
-                "INSERT INTO ehr_events (event_id, kind, patient_id, payload, case_id)"
-                " VALUES (:event_id, :kind, :patient_id, CAST(:payload AS jsonb), :case_id)"
-            ),
-            {
-                "event_id": event.event_id,
-                "kind": event.kind,
-                "patient_id": event.patient_id,
-                "payload": event.model_dump_json(),
-                "case_id": case_id,
-            },
-        )
-        conn.execute(
-            text("INSERT INTO jobs (case_id, status) VALUES (:case_id, 'queued')"),
-            {"case_id": case_id},
-        )
-        insert_transition(
-            conn,
-            case_id,
-            transition(None, CaseStatus.NEW, actor="agent", reason="EHR event accepted"),
-        )
+        return accept_event_in(conn, event)
+
+
+def accept_event_in(conn: Connection, event: EhrOrderEvent) -> Accepted:
+    """`accept_event` inside the caller's transaction (the eval runner rolls it back for G13)."""
+    case_id = f"case-{uuid.uuid4().hex[:12]}"
+    conn.execute(
+        text(
+            "INSERT INTO cases (id, event_id, patient_id, status, ordered_on)"
+            " VALUES (:id, :event_id, :patient_id, 'NEW', :ordered_on)"
+            " ON CONFLICT (event_id) DO NOTHING"
+        ),
+        {
+            "id": case_id,
+            "event_id": event.event_id,
+            "patient_id": event.patient_id,
+            "ordered_on": event.ordered_on,
+        },
+    )
+    existing = conn.execute(
+        text("SELECT id FROM cases WHERE event_id = :e"), {"e": event.event_id}
+    ).scalar_one()
+    if existing != case_id:
+        return Accepted(existing, created=False)
+    conn.execute(
+        text(
+            "INSERT INTO ehr_events (event_id, kind, patient_id, payload, case_id)"
+            " VALUES (:event_id, :kind, :patient_id, CAST(:payload AS jsonb), :case_id)"
+        ),
+        {
+            "event_id": event.event_id,
+            "kind": event.kind,
+            "patient_id": event.patient_id,
+            "payload": event.model_dump_json(),
+            "case_id": case_id,
+        },
+    )
+    conn.execute(
+        text("INSERT INTO jobs (case_id, status) VALUES (:case_id, 'queued')"),
+        {"case_id": case_id},
+    )
+    insert_transition(
+        conn,
+        case_id,
+        transition(None, CaseStatus.NEW, actor="agent", reason="EHR event accepted"),
+    )
     return Accepted(case_id, created=True)
 
 

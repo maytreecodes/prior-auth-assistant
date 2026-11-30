@@ -1,0 +1,27 @@
+id: G03
+title: "Demo 3: UHC metastatic CRC, FOLFOX + brand Avastin (non-preferred)"
+kind: order
+scenario: demo-3
+tests_unknown: false
+expected:
+  status: NOT_MET
+  drugs:
+    - hcpcs: J9263  # oxaliplatin
+      pa_required: true
+    - hcpcs: J0640  # leucovorin
+      pa_required: true
+    - hcpcs: J9190  # fluorouracil
+      pa_required: true
+    - hcpcs: J9035  # Avastin
+      pa_required: true
+      criteria:
+        DSC-crc: met_fda_stand_in
+        PPC-intolerance: not_met
+        PPC-attestation: not_met
+notes: >-
+  PRD §6 demo 3: UHC Preferred Product Criteria not met (Avastin non-preferred, Mvasi preferred);
+  the whole regimen needs PA as one request; diagnosis criterion "Met (FDA-label stand-in)"
+  (FR-4a). PA: data/pa-requirements/uhc-commercial.yaml (J9000-J9999 range covers J9263, J9190,
+  J9035; J0640 listed by code). Criteria: data/criteria/uhc-oncology-medication--bevacizumab.yaml
+  (DSC-crc defers to NCCN, judged on FDA label 1.1; PPC-intolerance and PPC-attestation apply to
+  J9035). Overlay demo-3: no documented intolerance to Mvasi and no prescriber attestation.

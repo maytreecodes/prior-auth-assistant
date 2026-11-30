@@ -7,6 +7,7 @@ from sqlalchemy import Engine, text
 from app.adapters.chart.mock import MockChart, MockEligibility
 from app.adapters.criteria.file_store import FileCriteriaStore
 from app.adapters.llm.factory import build_chain
+from app.adapters.llm.recorded import MockRecordedLlm
 from app.adapters.pa_requirements import FilePaRequirements
 from app.adapters.rag.pg_retriever import PgPolicyRetriever
 from app.config import REPO_ROOT, Settings
@@ -44,7 +45,9 @@ def build_deps(settings: Settings, engine: Engine) -> WorkflowDeps:
             demo_allow_unreviewed=settings.demo_allow_unreviewed_criteria,
             approved_hashes=hashes,
         ),
-        llm_backend=build_chain(settings),
+        llm_backend=MockRecordedLlm.from_file(settings.llm.recorded_responses)
+        if settings.llm.recorded_responses
+        else build_chain(settings),
         recorder=DbRecorder(engine),
         # Reads chunks only; the workflow never searches, so no embedding model is loaded.
         retriever=PgPolicyRetriever(engine, None, min_similarity=settings.retrieval.min_similarity),

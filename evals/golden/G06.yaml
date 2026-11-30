@@ -1,0 +1,31 @@
+id: G06
+title: "Aetna approved Keytruda IV (J9271) switched to Keytruda Qlex (J9277)"
+kind: drift
+scenario: g6-keytruda-to-qlex
+tests_unknown: false
+expected:
+  status: READY_FOR_REVIEW  # the NEW case for the changed regimen
+  drugs:
+    - hcpcs: J9045
+      pa_required: false
+    - hcpcs: J9305
+      pa_required: false
+    - hcpcs: J9277  # Keytruda Qlex, its own drug pembrolizumab-qlex
+      pa_required: true
+      criteria:
+        II.B.1-stage: met
+        II.B.1-drivers: met
+        II.B.1.c: met
+        I.B: not_met
+  drift:
+    drift: true
+    new_codes: [J9045, J9305, J9277]
+    citation_contains: "J9277"
+notes: >-
+  PRD §9 G6: drift; criteria still met, but the approval doesn't cover the new code. Seed:
+  data/seeds/approvals.yaml (approved J9045, J9305, J9271; preset removes J9271, adds J9277).
+  Aetna lists J9277 with J9271 in the PD1/PDL1 row of data/pa-requirements/aetna-commercial.yaml,
+  whose quote names J9277; Aetna has no drift_rule, so the citation is that row. Criteria:
+  data/criteria/aetna-cpb-0890--pembrolizumab-qlex.yaml, the Qlex NSCLC route II.B.1 (same
+  evidence as II.U.1) and exclusion I.B; overlay g6: Stage IV nonsquamous, drivers negative, no
+  PD-1 progression.

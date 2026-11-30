@@ -48,8 +48,8 @@ function Summary({ c }: { c: CaseDetail }) {
       </dl>
       {c.reasons.length > 0 && (
         <ul className="space-y-1 text-sm">
-          {c.reasons.map((r) => (
-            <li key={r} className="rounded-md bg-muted/60 px-3 py-1.5">
+          {c.reasons.map((r, i) => (
+            <li key={`${i}-${r}`} className="rounded-md bg-muted/60 px-3 py-1.5">
               {r}
             </li>
           ))}

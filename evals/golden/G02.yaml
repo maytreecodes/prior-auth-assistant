@@ -1,0 +1,18 @@
+id: G02
+title: "Demo 2: Aetna metastatic CRC, single-agent pembrolizumab, MSI/MMR result pending at an outside lab"
+kind: order
+scenario: demo-2
+tests_unknown: false
+expected:
+  status: NEEDS_DOCS
+  drugs:
+    - hcpcs: J9271  # Keytruda
+      pa_required: true
+      criteria:
+        II.H: missing_evidence
+        I.B: not_met
+notes: >-
+  PRD §6 demo 2: CPB 0890 §II.H needs MSI-H, dMMR or POLE/POLD1; the result is at the outside lab,
+  so a document request goes to the outside lab. Indication crc-msi-h-dmmr-single-agent (single
+  agent, CRC). Overlay demo-2: "MSI/MMR testing sent to outside lab ... result pending" and no
+  biomarker result, so II.H is missing_evidence. No prior PD-1 therapy: I.B not_met.
