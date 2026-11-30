@@ -14,6 +14,7 @@ What needs Maitri's review or decision. Claude updates this after every build ta
 ## 🟡 When you're back
 
 1. Done 2026-11-30: the stack and #24 are merged (see Resolved).
+2n. **Task 17 progress panel (PR for `feat/18-checking-progress`): one wording question.** The "taking longer than usual" note appears after 15 s, as you asked, but the average case takes 89 s, so it will show on almost every case. Keep it, or reword it to "This can take 1–3 minutes on the free model…"? (Raised by the `reviewer`.)
 2m. **Phase 04 test run (2026-11-30): your decisions** ([docs/04-test-report.md](04-test-report.md)).
    - **Demo case 1 / G01 / G13 still time out at 150 s on NIM alone.** The eval calls NIM only; the running app falls back to OpenRouter (today's live demo-1 did, and was correct). Recommendation: for the interview, pre-run the demo cases; after it, decide between letting evals use the fallback chain, a faster model, or checking each drug in parallel.
    - **The speed target (about 60 s per case) is missed:** mean 89 s, max 150 s, on the free model. Accept it for the prototype, or treat it as a production item.

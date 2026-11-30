@@ -856,3 +856,40 @@ Each item below becomes its own task, with its own test list and PR, if it is st
    - **AC:** the criteria are extracted and reviewed like Task 4, and a scenario runs end to end.
 
 **Done when** (for each item started): it meets the shared Definition of Done, plus its AC.
+
+---
+
+## Task 17 — Show progress while a case is checking (`feat/18-checking-progress`)
+
+*Added 2026-11-30 at Maitri's request ("can we add something on the UI side that makes this visible to the user if it takes longer than 10-15 seconds?"; approved: "yes, go ahead"). The details below are Claude's proposal, approved with it.*
+
+**User story:** As a **PA coordinator**, I want to see what the assistant is doing, and for how long, while a case is checking, so that **a slow case doesn't look frozen** and I know when something is actually stuck.
+
+**Business context:** a case takes about 1–3 minutes on the free model (phase 04 test report: mean 89 s, max 150 s). Today the case page shows one fixed sentence, and the queue shows only "Checking". The worker already saves each step as it finishes, and the UI already re-reads a working case every 2 s, so this is a UI-only change.
+
+**Scope**
+- **In:** the case page's working panel; the queue's status badge for working cases; two thresholds in `frontend/src/config.ts`.
+- **Out:** backend or API changes; per-drug progress inside the AI step; making cases faster (a separate proposal, REVIEW_QUEUE 2m).
+
+**Acceptance criteria**
+1. **Elapsed time.** *Given* a case in *New* or *Checking*, *then* its case page shows how long it has been in that status, as m:ss, counted from the case's `updated_at` and ticking every second.
+2. **Step list.** *Given* a case in *Checking*, *then* the case page lists the steps in order: Read the chart (`load_chart`), Check insurance (`eligibility`), Split the order into drugs (`split_regimen`), Check which drugs need PA (`pa_requirements`), Check the policy rules with the AI model (`evaluate_criteria`), Draft requests or notes (any `draft_*` step). Every step up to the furthest one recorded since `updated_at` is marked done, and the step after it is marked current. `evaluate_criteria` stays current (not done) until a later step is recorded, because one is recorded per drug. The audit trail is re-read while the case is working.
+3. **Slow notice.** *Given* a working case older than `SLOW_AFTER_MS` (15 s), *then* a note says it's taking longer than usual, that the free model can take 1–3 minutes, and that the page updates by itself. Not shown before 15 s.
+4. **Stuck warning.** *Given* a working case older than `STUCK_AFTER_MS` (3 min), *then* a warning says it may be stuck and to check that the worker is running.
+5. **Queue.** *Given* a working case in the queue, *then* its status badge also shows the elapsed time (e.g. "Checking · 0:42"). Finished cases show no timer.
+6. **Done.** *Given* the case leaves *New*/*Checking*, *then* the progress panel disappears and the case details show, as today.
+
+**Test cases** (component tests with the mocked API and fake timers):
+- each AC above
+- edge cases:
+  - *New* case: no steps yet, the first step is current, and the text says it's waiting for the worker
+  - steps recorded before `updated_at` (an earlier run, before a re-check) are ignored
+  - unknown step names are ignored
+  - a missing or unparseable `updated_at` shows no timer and doesn't crash
+  - a clock ahead of the server (negative elapsed) shows 0:00
+  - the audit request fails: the timer and notices still show, without the step list
+  - the thresholds are exclusive (exactly 15 s shows no slow notice)
+
+**Done when:** the tests pass, lint and typecheck are clean, and a live slow case shows the panel in the running app.
+
+**Depends on:** Task 12.

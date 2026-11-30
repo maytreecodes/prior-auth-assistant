@@ -43,8 +43,13 @@ export const useCase = (caseId: string) =>
     refetchInterval: (q) => (q.state.data && WORKING.has(q.state.data.status) ? POLL_MS : false),
   });
 
-export const useAudit = (caseId: string) =>
-  useQuery({ queryKey: ["case", caseId, "audit"], queryFn: () => api.get<Audit>(`/cases/${encodeURIComponent(caseId)}/audit`) });
+/** `poll`: re-read while the case is working, so the progress panel sees each step as it's saved. */
+export const useAudit = (caseId: string, { poll = false }: { poll?: boolean } = {}) =>
+  useQuery({
+    queryKey: ["case", caseId, "audit"],
+    queryFn: () => api.get<Audit>(`/cases/${encodeURIComponent(caseId)}/audit`),
+    refetchInterval: poll ? POLL_MS : false,
+  });
 export const useOutbox = (caseId: string) =>
   useQuery({
     queryKey: ["case", caseId, "outbox"],

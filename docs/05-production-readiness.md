@@ -37,6 +37,7 @@ This is a living document. It was seeded from [01-prd.md §11](01-prd.md#11-prod
 - [ ] Policy-change monitoring
 - [ ] Hosting: managed Postgres, containerised API and worker, secrets vault
 - [ ] Monitoring: tracing, alerting, scheduled golden-set evals
+- [ ] Case progress without heavy polling: the progress panel (Task 17) re-reads the full audit trail every 2 s while a case is checking. Production needs a small `/cases/{id}/progress` endpoint or server-sent events.
 
 ## Criteria coverage gaps (accepted for the prototype, Maitri's criteria review 2026-11-30)
 
@@ -63,6 +64,7 @@ These are known limits of the committed criteria files. Each one sends the case 
 ## Known risks
 
 See [01-prd.md §14](01-prd.md#14-risks-and-challenges-a-revenue-cycle-expert-would-raise) and [02-design.md §18](02-design.md#18-risks). Added during the build:
+- **Progress after a worker crash:** a case retried while already *Checking* keeps its start time, so the progress panel can show the crashed attempt's steps as done and the timer counts from the first attempt (Task 17 `reviewer`). The stuck warning still appears. Fix with a run ID on each step.
 - **Quotes are checked against the cited chunks and the reviewed criterion text**, not a whole-document search. A policy that repeats the same wording in two sections (Aetna's Keytruda IV and Qlex sections) can still be cited from the wrong section when the criterion's own section doesn't hold the text (Maitri's decision: fewer Unknowns).
 - **The evaluator's "invented" and "rejected citation" counts** read free-text notes written by the app; a wording change in the app can shift a metric without anyone noticing (REVIEW_QUEUE follow-up).
 - **Edited migrations:** two unmerged migrations (0004, 0005) were edited in place during the build, so a local database that already ran them needs a one-time reset. Production migrations must be append-only.

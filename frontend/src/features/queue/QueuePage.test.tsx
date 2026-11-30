@@ -1,5 +1,5 @@
-import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { copy, reply } from "@/test/api-mock";
 import queue from "@/test/fixtures/queue.json";
 import { renderApp } from "@/test/render";
@@ -63,5 +63,69 @@ describe("work queue", () => {
     const row = await screen.findByRole("row", { name: rowName(queue[0]!.id) });
     expect(within(row).getByText("Checking")).toBeInTheDocument();
     expect(await within(row).findByText("Ready for review", {}, { timeout: 2000 })).toBeInTheDocument();
+  });
+});
+
+// Task 17 AC5: a working case's badge shows how long it has been in that status.
+// "Now" is pinned by faking only Date, so React Query and Testing Library keep real timers.
+describe("work queue: elapsed time on working cases (Task 17)", () => {
+  const NOW = Date.parse("2026-11-30T15:51:00.000Z");
+  const ago = (ms: number) => new Date(NOW - ms).toISOString();
+  const statusCell = (row: HTMLElement) => within(row).getAllByRole("cell")[1]!;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("test_ac5_checking_badge_shows_elapsed_time_and_finished_cases_show_none", async () => {
+    const items = copy(queue).map((c, i) => (i === 0 ? { ...c, status: "CHECKING", updated_at: ago(42_000) } : c));
+    renderApp("#/", { "GET /cases": items });
+    const row = await screen.findByRole("row", { name: rowName(queue[0]!.id) });
+    await waitFor(() => expect(statusCell(row)).toHaveTextContent(/Checking.*\b0:42\b/));
+    for (const finished of queue.slice(1)) {
+      const other = screen.getByRole("row", { name: rowName(finished.id) });
+      expect(statusCell(other)).not.toHaveTextContent(/\d+:\d\d/);
+    }
+  });
+
+  it("test_ac5_new_badge_shows_elapsed_time", async () => {
+    const items = copy(queue).map((c, i) => (i === 0 ? { ...c, status: "NEW", updated_at: ago(125_000) } : c));
+    renderApp("#/", { "GET /cases": items });
+    const row = await screen.findByRole("row", { name: rowName(queue[0]!.id) });
+    await waitFor(() => expect(statusCell(row)).toHaveTextContent(/New.*\b2:05\b/));
+  });
+
+  it("test_ac5_badge_timer_ticks", async () => {
+    const items = copy(queue).map((c, i) => (i === 0 ? { ...c, status: "CHECKING", updated_at: ago(42_000) } : c));
+    renderApp("#/", { "GET /cases": items });
+    const row = await screen.findByRole("row", { name: rowName(queue[0]!.id) });
+    await waitFor(() => expect(statusCell(row)).toHaveTextContent(/\b0:42\b/));
+    vi.setSystemTime(NOW + 1_000);
+    await waitFor(() => expect(statusCell(row)).toHaveTextContent(/\b0:43\b/), { timeout: 2_500 });
+  });
+
+  it("test_edge_queue_missing_or_bad_updated_at_shows_no_timer", async () => {
+    const items = copy(queue).map((c, i) =>
+      i === 0 ? { ...c, status: "CHECKING", updated_at: "not-a-date" } : i === 1 ? { ...c, status: "NEW", updated_at: null } : c,
+    );
+    renderApp("#/", { "GET /cases": items });
+    const bad = await screen.findByRole("row", { name: rowName(queue[0]!.id) });
+    const missing = screen.getByRole("row", { name: rowName(queue[1]!.id) });
+    expect(statusCell(bad)).toHaveTextContent(/Checking/);
+    expect(statusCell(bad)).not.toHaveTextContent(/\d+:\d\d|NaN/);
+    expect(statusCell(missing)).toHaveTextContent(/New/);
+    expect(statusCell(missing)).not.toHaveTextContent(/\d+:\d\d|NaN/);
+  });
+
+  it("test_edge_queue_clock_behind_server_shows_0_00", async () => {
+    const items = copy(queue).map((c, i) => (i === 0 ? { ...c, status: "CHECKING", updated_at: ago(-30_000) } : c));
+    renderApp("#/", { "GET /cases": items });
+    const row = await screen.findByRole("row", { name: rowName(queue[0]!.id) });
+    await waitFor(() => expect(statusCell(row)).toHaveTextContent(/\b0:00\b/));
+    expect(statusCell(row)).not.toHaveTextContent(/-\s*\d/);
   });
 });
