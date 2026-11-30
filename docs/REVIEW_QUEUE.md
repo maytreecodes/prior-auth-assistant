@@ -50,6 +50,12 @@ _None right now._
    - **Stopping a drug isn't drift.** Only an added code that needs PA is, or a product code change such as J9271 → J9277.
    - **A change the approval still covers stops the new case in *Needs human review*,** marked "covered by existing approval …", so no second PA request can be handed off. The alternative would be to close it as a no-op.
    - **A plan change since the approval counts as drift,** because an approval belongs to a plan.
+10. **PR 12 (`feat/12-ui`), UI choices to confirm (Proposals):**
+    - **Custom order has no payer choice.** Design §13.1 says "patient, regimen and the payer", but the backend takes the payer from the patient's coverage (as a real EHR order would). Recommendation: keep it and correct §13.1. The alternative is a payer override that doesn't exist in production.
+    - **Scenario cards show the title but not a separate "expected path".** The index has no expected-path field yet; Task 13's golden set will. Recommendation: add it then.
+    - **A pended case has no resubmit button.** The state machine allows PENDED → SUBMITTED, but no API action exists. The UI says resubmission happens in CoverMyMeds. Adding a resubmit action would be a scope change.
+    - **Known gap:** payer display names and the custom-order regimen list are hard-coded in the UI (copied from `config/payers.yaml` and the catalog). An API field would fix this. Logged in production readiness at Task 15.
+    - **To see a full run in the UI,** review the criteria files (or turn on your demo switch locally). Until then every live case stops safely in *Needs human review* (see `docs/screenshots/task-12/`).
 
 ## ✅ Resolved
 

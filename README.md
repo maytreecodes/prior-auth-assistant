@@ -139,20 +139,27 @@ I'll then verify each piece (versions, Docker, Ollama, and that both API keys wo
 
 ## Running the app
 
-Built so far: the backend skeleton (Task 1), the LLM adapter (Task 2), and the coverage registry plus policy search (Task 3). The workflow, UI and evals arrive in later tasks.
+Built so far: Tasks 1–12, covering the backend, the workflow and worker, the API, drift detection and the UI. The golden-set evals, the Playwright smoke test and the final docs arrive in Tasks 13–15.
 
 ```powershell
-docker compose up -d db                      # Postgres + pgvector, localhost only
+docker compose up -d db                      # Postgres + pgvector, 127.0.0.1 only
 cd backend
 uv sync                                      # install pinned dependencies
 uv run alembic upgrade head                  # create/upgrade the schema
 uv run python ../scripts/sync_registry.py     # load payers/drugs/documents; checks each policy file's hash
 uv run python ../scripts/ingest_policies.py   # chunk + embed policies locally (~80 s); add --search "J9271" to try it
-uv run uvicorn app.main:app --reload         # API on http://localhost:8000 (try /health, /logs)
+uv run python ../scripts/seed_demo.py         # seeded approvals for the drift demo (case 5, G6)
+uv run uvicorn app.main:app --host 127.0.0.1 --reload   # API on http://127.0.0.1:8000 (try /health)
+uv run python -m app.worker                  # in a second terminal: runs the case workflow
+cd ../frontend
+npm install
+npm run dev                                  # UI on http://127.0.0.1:5173 (calls the API via /api)
 ```
+
+In the UI, use **Simulate EHR order** in the header to send a demo case. While the criteria files are unreviewed and the demo switch is off, cases stop safely in *Needs human review*.
 
 The policy files themselves live in `data/policies/` (gitignored). Download them from the URLs in [data/sources.md](data/sources.md). The sync refuses any file whose hash doesn't match.
 
-**Checks (run before every commit; CI runs the same):** `powershell -File scripts/check.ps1` on Windows, or `bash scripts/check.sh`. They run ruff, mypy and pytest. Integration tests use a separate `priorauth_test` database and need `docker compose up -d db`.
+**Checks (run before every commit; CI runs the same):** `powershell -File scripts/check.ps1` on Windows, or `bash scripts/check.sh`. They run ruff, mypy and pytest for the backend, then ESLint, `tsc`, Vitest and a production build for the frontend. Integration tests use a separate `priorauth_test` database and need `docker compose up -d db`.
 
 **Config:** behaviour lives in [config/settings.yaml](config/settings.yaml); secrets and the demo switch go in your local `.env` (see `.env.example`).

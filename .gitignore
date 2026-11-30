@@ -13,3 +13,7 @@ logs/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
+
+# frontend build output
+frontend/dist/
+*.tsbuildinfo

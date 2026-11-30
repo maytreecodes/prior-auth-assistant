@@ -145,6 +145,11 @@ def test_simulation_scenarios_list_the_five_demo_cases_first(client: TestClient)
     assert {"payer", "plan", "drugs", "title", "patient_id"} <= set(scenarios[0])
 
 
+def test_scenarios_say_which_have_a_prepared_regimen_change(client: TestClient) -> None:
+    flags = {s["id"]: s["regimen_change"] for s in client.get("/simulation/scenarios").json()}
+    assert {k for k, v in flags.items() if v} == {"demo-5", "g6-keytruda-to-qlex"}
+
+
 def test_simulating_an_order_posts_a_real_event_with_a_fresh_id(client: TestClient) -> None:
     a = client.post("/simulation/ehr-order", json={"scenario_id": "demo-3"}, headers=ME)
     b = client.post("/simulation/ehr-order", json={"scenario_id": "demo-3"}, headers=ME)
@@ -177,7 +182,8 @@ def test_bad_simulation_requests_are_422(client: TestClient, body: dict[str, Any
     assert client.post("/simulation/ehr-order", json=body, headers=ME).status_code == 422
 
 
-def test_coverage_matrix(client: TestClient, engine: Engine) -> None:
+def seed_coverage_row(engine: Engine) -> None:
+    """One payer × plan × drug → document row, with unreviewed criteria."""
     with engine.begin() as conn:
         conn.execute(text("INSERT INTO payers (id, name) VALUES ('aetna', 'Aetna')"))
         conn.execute(
@@ -211,6 +217,10 @@ def test_coverage_matrix(client: TestClient, engine: Engine) -> None:
             ),
             {"sha": "0" * 64},
         )
+
+
+def test_coverage_matrix(client: TestClient, engine: Engine) -> None:
+    seed_coverage_row(engine)
     (row,) = client.get("/registry/coverage").json()
     assert row["plan_id"] == "aetna-commercial"
     assert row["drug_id"] == "pembrolizumab"

@@ -1,0 +1,206 @@
+{
+  "transitions": [
+    {
+      "from_status": null,
+      "to_status": "NEW",
+      "actor": "agent",
+      "reason": "EHR event accepted",
+      "at": "2026-11-29T12:00:00+00:00"
+    },
+    {
+      "from_status": "NEW",
+      "to_status": "CHECKING",
+      "actor": "agent",
+      "reason": "workflow started",
+      "at": "2026-11-29T12:00:00+00:00"
+    },
+    {
+      "from_status": "CHECKING",
+      "to_status": "READY_FOR_REVIEW",
+      "actor": "agent",
+      "reason": "READY_FOR_REVIEW",
+      "at": "2026-11-29T12:00:00+00:00"
+    }
+  ],
+  "steps": [
+    {
+      "node": "load_chart",
+      "inputs": {
+        "patient_id": "023d1fdc-faa0-dd49-bb75-95de866a3c67"
+      },
+      "output": {},
+      "provider": null,
+      "model": null,
+      "prompt_id": null,
+      "prompt_version": null,
+      "raw_output": null,
+      "validation": null,
+      "confidence": null,
+      "score": null,
+      "latency_ms": null,
+      "retrieved_chunk_ids": [],
+      "at": "2026-11-29T12:00:00+00:00"
+    },
+    {
+      "node": "eligibility",
+      "inputs": {
+        "plan": "aetna-commercial",
+        "payer": "aetna"
+      },
+      "output": {},
+      "provider": null,
+      "model": null,
+      "prompt_id": null,
+      "prompt_version": null,
+      "raw_output": null,
+      "validation": null,
+      "confidence": null,
+      "score": null,
+      "latency_ms": null,
+      "retrieved_chunk_ids": [],
+      "at": "2026-11-29T12:00:00+00:00"
+    },
+    {
+      "node": "split_regimen",
+      "inputs": {
+        "codes": [
+          "J9045",
+          "J9305",
+          "J9271"
+        ],
+        "unsupported": []
+      },
+      "output": {},
+      "provider": null,
+      "model": null,
+      "prompt_id": null,
+      "prompt_version": null,
+      "raw_output": null,
+      "validation": null,
+      "confidence": null,
+      "score": null,
+      "latency_ms": null,
+      "retrieved_chunk_ids": [],
+      "at": "2026-11-29T12:00:00+00:00"
+    },
+    {
+      "node": "pa_requirements",
+      "inputs": {
+        "plan": "aetna-commercial",
+        "decisions": {
+          "J9045": false,
+          "J9271": true,
+          "J9305": false
+        }
+      },
+      "output": {},
+      "provider": null,
+      "model": null,
+      "prompt_id": null,
+      "prompt_version": null,
+      "raw_output": null,
+      "validation": null,
+      "confidence": null,
+      "score": null,
+      "latency_ms": null,
+      "retrieved_chunk_ids": [],
+      "at": "2026-11-29T12:00:00+00:00"
+    },
+    {
+      "node": "evaluate_criteria",
+      "inputs": {
+        "drug": "pembrolizumab",
+        "hcpcs": "J9271",
+        "criteria": [
+          "II.U.1-stage",
+          "II.U.1-drivers",
+          "II.U.1.c",
+          "I.B"
+        ]
+      },
+      "output": {
+        "results": [
+          {
+            "status": "met",
+            "reasons": "scripted met",
+            "criterion_id": "II.U.1-stage",
+            "policy_quote": "For treatment of recurrent, advanced, or metastatic NSCLC",
+            "chart_evidence": [
+              {
+                "path": "stage[0].summary.text",
+                "quote": "Stage IV (metastatic)",
+                "resource": "Condition/023d1fdc-faa0-dd49-bb75-95de866a3c67-dx-nsclc"
+              }
+            ]
+          },
+          {
+            "status": "met",
+            "reasons": "scripted met",
+            "criterion_id": "II.U.1-drivers",
+            "policy_quote": "\u2026when there are no EGFR exon 19 deletions or exon 21 L858R m",
+            "chart_evidence": [
+              {
+                "path": "valueCodeableConcept.text",
+                "quote": "EGFR mutation not detected (exon 19 deletion and exon 21 L858R negative)",
+                "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-egfr"
+              },
+              {
+                "path": "valueCodeableConcept.text",
+                "quote": "ALK rearrangement not detected",
+                "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-alk"
+              },
+              {
+                "path": "valueCodeableConcept.text",
+                "quote": "ROS1 fusion not detected",
+                "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-ros1"
+              },
+              {
+                "path": "valueCodeableConcept.text",
+                "quote": "RET fusion not detected",
+                "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-ret"
+              }
+            ]
+          },
+          {
+            "status": "met",
+            "reasons": "scripted met",
+            "criterion_id": "II.U.1.c",
+            "policy_quote": "The requested medication will be used in combination with pe",
+            "chart_evidence": [
+              {
+                "path": "extension[0].valueCodeableConcept.text",
+                "quote": "Adenocarcinoma, nonsquamous",
+                "resource": "Condition/023d1fdc-faa0-dd49-bb75-95de866a3c67-dx-nsclc"
+              },
+              {
+                "path": "medicationCodeableConcept.text",
+                "quote": "pemetrexed",
+                "resource": "MedicationRequest/023d1fdc-faa0-dd49-bb75-95de866a3c67-mr-pemetrexed"
+              }
+            ]
+          },
+          {
+            "status": "not_met",
+            "reasons": "scripted not_met",
+            "criterion_id": "I.B",
+            "policy_quote": "Members who have experienced disease progression while on pr",
+            "chart_evidence": []
+          }
+        ],
+        "self_confidence": "high"
+      },
+      "provider": "fake",
+      "model": "fake-model",
+      "prompt_id": "criterion_eval",
+      "prompt_version": 2,
+      "raw_output": "{\"results\": [{\"criterion_id\": \"II.U.1-stage\", \"status\": \"met\", \"policy_quote\": \"For treatment of recurrent, advanced, or metastatic NSCLC\", \"chart_evidence\": [{\"resource\": \"Condition/023d1fdc-faa0-dd49-bb75-95de866a3c67-dx-nsclc\", \"path\": \"stage[0].summary.text\", \"quote\": \"Stage IV (metastatic)\"}], \"reasons\": \"scripted met\"}, {\"criterion_id\": \"II.U.1-drivers\", \"status\": \"met\", \"policy_quote\": \"\\u2026when there are no EGFR exon 19 deletions or exon 21 L858R m\", \"chart_evidence\": [{\"resource\": \"Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-egfr\", \"path\": \"valueCodeableConcept.text\", \"quote\": \"EGFR mutation not detected (exon 19 deletion and exon 21 L858R negative)\"}, {\"resource\": \"Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-alk\", \"path\": \"valueCodeableConcept.text\", \"quote\": \"ALK rearrangement not detected\"}, {\"resource\": \"Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-ros1\", \"path\": \"valueCodeableConcept.text\", \"quote\": \"ROS1 fusion not detected\"}, {\"resource\": \"Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-ret\", \"path\": \"valueCodeableConcept.text\", \"quote\": \"RET fusion not detected\"}], \"reasons\": \"scripted met\"}, {\"criterion_id\": \"II.U.1.c\", \"status\": \"met\", \"policy_quote\": \"The requested medication will be used in combination with pe\", \"chart_evidence\": [{\"resource\": \"Condition/023d1fdc-faa0-dd49-bb75-95de866a3c67-dx-nsclc\", \"path\": \"extension[0].valueCodeableConcept.text\", \"quote\": \"Adenocarcinoma, nonsquamous\"}, {\"resource\": \"MedicationRequest/023d1fdc-faa0-dd49-bb75-95de866a3c67-mr-pemetrexed\", \"path\": \"medicationCodeableConcept.text\", \"quote\": \"pemetrexed\"}], \"reasons\": \"scripted met\"}, {\"criterion_id\": \"I.B\", \"status\": \"not_met\", \"policy_quote\": \"Members who have experienced disease progression while on pr\", \"chart_evidence\": [], \"reasons\": \"scripted not_met\"}], \"self_confidence\": \"high\"}",
+      "validation": "ok",
+      "confidence": null,
+      "score": null,
+      "latency_ms": 0,
+      "retrieved_chunk_ids": [],
+      "at": "2026-11-29T12:00:00+00:00"
+    }
+  ],
+  "human_actions": []
+}

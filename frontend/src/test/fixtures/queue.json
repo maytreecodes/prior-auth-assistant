@@ -1,0 +1,82 @@
+[
+  {
+    "id": "case-e66b37b91c51",
+    "status": "READY_FOR_REVIEW",
+    "payer": "uhc",
+    "plan_id": "uhc-commercial",
+    "confidence_level": "medium",
+    "confidence_score": 0.95,
+    "used_unreviewed_criteria": false,
+    "created_at": "2026-11-29T12:00:00+00:00",
+    "updated_at": "2026-11-29T12:00:00+00:00",
+    "products": [
+      "leucovorin",
+      "fluorouracil",
+      "Mvasi",
+      "irinotecan"
+    ]
+  },
+  {
+    "id": "case-seed-demo-5",
+    "status": "DRIFT_DETECTED",
+    "payer": "uhc",
+    "plan_id": "uhc-commercial",
+    "confidence_level": null,
+    "confidence_score": null,
+    "used_unreviewed_criteria": false,
+    "created_at": "2026-11-29T12:00:00+00:00",
+    "updated_at": "2026-11-29T12:00:00+00:00",
+    "products": [
+      "oxaliplatin",
+      "leucovorin",
+      "fluorouracil",
+      "Mvasi"
+    ]
+  },
+  {
+    "id": "case-seed-g6-keytruda-to-qlex",
+    "status": "APPROVED",
+    "payer": "aetna",
+    "plan_id": "aetna-commercial",
+    "confidence_level": null,
+    "confidence_score": null,
+    "used_unreviewed_criteria": false,
+    "created_at": "2026-11-29T12:00:00+00:00",
+    "updated_at": "2026-11-29T12:00:00+00:00",
+    "products": [
+      "carboplatin",
+      "pemetrexed",
+      "Keytruda"
+    ]
+  },
+  {
+    "id": "case-56b92554e4b8",
+    "status": "NEEDS_DOCS",
+    "payer": "aetna",
+    "plan_id": "aetna-commercial",
+    "confidence_level": "low",
+    "confidence_score": 0.0,
+    "used_unreviewed_criteria": true,
+    "created_at": "2026-11-29T12:00:00+00:00",
+    "updated_at": "2026-11-29T12:00:00+00:00",
+    "products": [
+      "Keytruda"
+    ]
+  },
+  {
+    "id": "case-89792b7046a3",
+    "status": "READY_FOR_REVIEW",
+    "payer": "aetna",
+    "plan_id": "aetna-commercial",
+    "confidence_level": "medium",
+    "confidence_score": 0.6,
+    "used_unreviewed_criteria": false,
+    "created_at": "2026-11-29T12:00:00+00:00",
+    "updated_at": "2026-11-29T12:00:00+00:00",
+    "products": [
+      "carboplatin",
+      "pemetrexed",
+      "Keytruda"
+    ]
+  }
+]

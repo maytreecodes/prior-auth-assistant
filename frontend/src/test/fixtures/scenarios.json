@@ -1,0 +1,211 @@
+[
+  {
+    "id": "demo-1",
+    "title": "Aetna \u00b7 metastatic nonsquamous NSCLC \u00b7 carboplatin + pemetrexed + pembrolizumab",
+    "patient_id": "023d1fdc-faa0-dd49-bb75-95de866a3c67",
+    "payer": "aetna",
+    "plan": "aetna-commercial",
+    "drugs": [
+      "carboplatin",
+      "pemetrexed",
+      "pembrolizumab"
+    ],
+    "regimen_change": false,
+    "label_is_simulation": true
+  },
+  {
+    "id": "demo-2",
+    "title": "Aetna \u00b7 metastatic colorectal cancer \u00b7 pembrolizumab (MSI/MMR result pending at outside lab)",
+    "patient_id": "2163d940-1786-5e9d-0b7b-7ceaa8dec213",
+    "payer": "aetna",
+    "plan": "aetna-commercial",
+    "drugs": [
+      "pembrolizumab"
+    ],
+    "regimen_change": false,
+    "label_is_simulation": true
+  },
+  {
+    "id": "demo-3",
+    "title": "UHC \u00b7 metastatic colorectal cancer \u00b7 FOLFOX + Avastin (non-preferred)",
+    "patient_id": "21d38ce9-19dc-4cc9-b9c3-fdf567e268b8",
+    "payer": "uhc",
+    "plan": "uhc-commercial",
+    "drugs": [
+      "oxaliplatin",
+      "leucovorin",
+      "fluorouracil",
+      "bevacizumab"
+    ],
+    "regimen_change": false,
+    "label_is_simulation": true
+  },
+  {
+    "id": "demo-4",
+    "title": "Traditional Medicare \u00b7 metastatic colorectal cancer \u00b7 FOLFOX + Zirabev",
+    "patient_id": "007c369c-6a06-3bb9-d952-0adf0050e573",
+    "payer": "cms",
+    "plan": "medicare-traditional",
+    "drugs": [
+      "oxaliplatin",
+      "leucovorin",
+      "fluorouracil",
+      "bevacizumab"
+    ],
+    "regimen_change": false,
+    "label_is_simulation": true
+  },
+  {
+    "id": "demo-5",
+    "title": "UHC \u00b7 metastatic colorectal cancer \u00b7 FOLFOX + Mvasi (approved) \u2192 FOLFIRI + Mvasi",
+    "patient_id": "2a56f430-d46f-53d0-7ce4-1c14fc3eaa1a",
+    "payer": "uhc",
+    "plan": "uhc-commercial",
+    "drugs": [
+      "oxaliplatin",
+      "leucovorin",
+      "fluorouracil",
+      "bevacizumab"
+    ],
+    "regimen_change": true,
+    "label_is_simulation": true
+  },
+  {
+    "id": "g10-unsupported-drug",
+    "title": "Aetna \u00b7 nonsquamous NSCLC \u00b7 nivolumab (unsupported drug) + chemotherapy",
+    "patient_id": "32bd03b9-e977-8b9e-cb93-8e3f5e25ad20",
+    "payer": "aetna",
+    "plan": "aetna-commercial",
+    "drugs": [
+      "carboplatin",
+      "pemetrexed",
+      "nivolumab"
+    ],
+    "regimen_change": false,
+    "label_is_simulation": true
+  },
+  {
+    "id": "g11-egfr-positive",
+    "title": "Aetna \u00b7 nonsquamous NSCLC \u00b7 EGFR exon 19 deletion \u00b7 carboplatin + pemetrexed + pembrolizumab",
+    "patient_id": "42c98fed-6a09-98fe-b6fc-c3b2b5cc78cf",
+    "payer": "aetna",
+    "plan": "aetna-commercial",
+    "drugs": [
+      "carboplatin",
+      "pemetrexed",
+      "pembrolizumab"
+    ],
+    "regimen_change": false,
+    "label_is_simulation": true
+  },
+  {
+    "id": "g12-prior-pd1-progression",
+    "title": "Aetna \u00b7 nonsquamous NSCLC \u00b7 progressed on prior nivolumab \u00b7 pembrolizumab requested",
+    "patient_id": "43dbb5e5-26a4-168d-69b3-b0775bc0048e",
+    "payer": "aetna",
+    "plan": "aetna-commercial",
+    "drugs": [
+      "carboplatin",
+      "pemetrexed",
+      "pembrolizumab"
+    ],
+    "regimen_change": false,
+    "label_is_simulation": true
+  },
+  {
+    "id": "g14-uhc-mvasi",
+    "title": "UHC \u00b7 metastatic colorectal cancer \u00b7 FOLFOX + Mvasi (preferred)",
+    "patient_id": "2be9a987-ffc2-7252-5614-0659f1aff208",
+    "payer": "uhc",
+    "plan": "uhc-commercial",
+    "drugs": [
+      "oxaliplatin",
+      "leucovorin",
+      "fluorouracil",
+      "bevacizumab"
+    ],
+    "regimen_change": false,
+    "label_is_simulation": true
+  },
+  {
+    "id": "g15-branded-backbone",
+    "title": "Aetna \u00b7 nonsquamous NSCLC \u00b7 carboplatin + Pemfexy (branded pemetrexed) + pembrolizumab",
+    "patient_id": "4f85a662-02cf-46e4-7f84-3c6838f2b51b",
+    "payer": "aetna",
+    "plan": "aetna-commercial",
+    "drugs": [
+      "carboplatin",
+      "pemetrexed",
+      "pembrolizumab"
+    ],
+    "regimen_change": false,
+    "label_is_simulation": true
+  },
+  {
+    "id": "g6-keytruda-to-qlex",
+    "title": "Aetna \u00b7 nonsquamous NSCLC \u00b7 Keytruda approved, switching to Keytruda Qlex",
+    "patient_id": "52a05b4d-4bc0-f5af-1425-754b8916a9d0",
+    "payer": "aetna",
+    "plan": "aetna-commercial",
+    "drugs": [
+      "carboplatin",
+      "pemetrexed",
+      "pembrolizumab"
+    ],
+    "regimen_change": true,
+    "label_is_simulation": true
+  },
+  {
+    "id": "g7-policy-silent",
+    "title": "Aetna \u00b7 metastatic colorectal cancer \u00b7 second-line FOLFIRI + Mvasi (policy states no line of therapy)",
+    "patient_id": "40d21d8c-1b90-731e-ff08-b28e2da96950",
+    "payer": "aetna",
+    "plan": "aetna-commercial",
+    "drugs": [
+      "irinotecan",
+      "leucovorin",
+      "fluorouracil",
+      "bevacizumab"
+    ],
+    "regimen_change": false,
+    "label_is_simulation": true
+  },
+  {
+    "id": "g8-conflicting-egfr",
+    "title": "Aetna \u00b7 nonsquamous NSCLC \u00b7 conflicting EGFR results (tissue vs liquid biopsy)",
+    "patient_id": "56c72bfc-f95b-a94f-a144-1a7303e5d3b4",
+    "payer": "aetna",
+    "plan": "aetna-commercial",
+    "drugs": [
+      "carboplatin",
+      "pemetrexed",
+      "pembrolizumab"
+    ],
+    "regimen_change": false,
+    "label_is_simulation": true
+  },
+  {
+    "id": "g9-unsupported-payer",
+    "title": "Cigna (unsupported insurer) \u00b7 nonsquamous NSCLC \u00b7 carboplatin + pemetrexed + pembrolizumab",
+    "patient_id": "57e3b14d-44d4-abad-3fb4-77c5ef55cfd5",
+    "payer": "cigna",
+    "plan": "cigna-commercial",
+    "drugs": [
+      "carboplatin",
+      "pemetrexed",
+      "pembrolizumab"
+    ],
+    "regimen_change": false,
+    "label_is_simulation": true
+  },
+  {
+    "id": "spare-1",
+    "title": "Aetna \u00b7 no oncology history (for custom orders)",
+    "patient_id": "5ba486ef-8165-126d-a3bb-6077d8d9498a",
+    "payer": "aetna",
+    "plan": "aetna-commercial",
+    "drugs": [],
+    "regimen_change": false,
+    "label_is_simulation": true
+  }
+]

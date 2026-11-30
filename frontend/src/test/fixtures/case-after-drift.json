@@ -1,0 +1,236 @@
+{
+  "id": "case-e66b37b91c51",
+  "event_id": "sim-rc-2568d9dad697",
+  "patient_id": "2a56f430-d46f-53d0-7ce4-1c14fc3eaa1a",
+  "status": "READY_FOR_REVIEW",
+  "payer": "uhc",
+  "plan_id": "uhc-commercial",
+  "member_id": "SYN-UHC-0005",
+  "plan_in_program": true,
+  "ordered_on": "2026-11-30",
+  "confidence_level": "medium",
+  "confidence_score": 0.95,
+  "reasons": [
+    "part of the regimen request; decided with the target drug",
+    "part of the regimen request; decided with the target drug",
+    "part of the regimen request; decided with the target drug"
+  ],
+  "used_unreviewed_criteria": false,
+  "unconfirmed_stand_ins": 1,
+  "created_at": "2026-11-29T12:00:00+00:00",
+  "updated_at": "2026-11-29T12:00:00+00:00",
+  "drugs": [
+    {
+      "id": 12,
+      "case_id": "case-e66b37b91c51",
+      "drug_id": "leucovorin",
+      "hcpcs": "J0640",
+      "product": "leucovorin",
+      "role": "backbone",
+      "pa_required": true,
+      "pa_basis": "listed",
+      "pa_confidence": "high",
+      "pa_citation": {
+        "note": null,
+        "page": null,
+        "quote": "J0640 Leucovorin calcium (Wellcovorin)",
+        "section": "Injectable chemotherapy and related cancer therapies > Program requirements",
+        "document_id": "uhc-injectable-chemo-pa"
+      },
+      "bundle": "regimen",
+      "outcome": null,
+      "confidence_level": null,
+      "confidence_score": null,
+      "confidence_reasons": [],
+      "notes": [
+        "part of the regimen request; decided with the target drug"
+      ],
+      "policy_id": null,
+      "criteria_sha256": null,
+      "unreviewed_criteria": false,
+      "results": []
+    },
+    {
+      "id": 13,
+      "case_id": "case-e66b37b91c51",
+      "drug_id": "fluorouracil",
+      "hcpcs": "J9190",
+      "product": "fluorouracil",
+      "role": "backbone",
+      "pa_required": true,
+      "pa_basis": "range",
+      "pa_confidence": "high",
+      "pa_citation": {
+        "note": null,
+        "page": null,
+        "quote": "Injectable chemotherapy drugs (J9000-J9999)",
+        "section": "Injectable chemotherapy and related cancer therapies > Program requirements",
+        "document_id": "uhc-injectable-chemo-pa"
+      },
+      "bundle": "regimen",
+      "outcome": null,
+      "confidence_level": null,
+      "confidence_score": null,
+      "confidence_reasons": [],
+      "notes": [
+        "part of the regimen request; decided with the target drug"
+      ],
+      "policy_id": null,
+      "criteria_sha256": null,
+      "unreviewed_criteria": false,
+      "results": []
+    },
+    {
+      "id": 14,
+      "case_id": "case-e66b37b91c51",
+      "drug_id": "bevacizumab",
+      "hcpcs": "Q5107",
+      "product": "Mvasi",
+      "role": "target",
+      "pa_required": true,
+      "pa_basis": "prefix",
+      "pa_confidence": "medium",
+      "pa_citation": {
+        "note": null,
+        "page": null,
+        "quote": "Injectable chemotherapy drugs that have a Q code",
+        "section": "Injectable chemotherapy and related cancer therapies > Program requirements",
+        "document_id": "uhc-injectable-chemo-pa"
+      },
+      "bundle": "regimen",
+      "outcome": "READY_FOR_REVIEW",
+      "confidence_level": "medium",
+      "confidence_score": 0.95,
+      "confidence_reasons": [
+        "uses the FDA-label stand-in for NCCN (needs the coordinator's check)"
+      ],
+      "notes": [],
+      "policy_id": "uhc-oncology-medication",
+      "criteria_sha256": "f3f027ace3fe0cb3684a27070c42222fbbc0e66511f3f2ba3841e41cf994fc4f",
+      "unreviewed_criteria": false,
+      "results": [
+        {
+          "id": 7,
+          "case_drug_id": 14,
+          "criterion_id": "PPC-intolerance",
+          "kind": "product",
+          "criterion_text": "History of intolerance or contraindication to one of the UnitedHealthcare's preferred oncology products",
+          "status": "met",
+          "verified": true,
+          "structured_evidence": true,
+          "policy_citation": {
+            "page": 2,
+            "as_of": null,
+            "quote": "History of intolerance or contraindication to one of the UnitedHealthcare's preferred oncology products",
+            "section": "Coverage Rationale > Preferred Product Criteria",
+            "version": "2026D0030AR, effective 09/01/2026",
+            "chunk_id": null,
+            "document_id": "uhc-oncology-medication"
+          },
+          "chart_citations": [
+            {
+              "path": "medicationCodeableConcept.coding[0].code",
+              "quote": "Q5107",
+              "resource": "MedicationRequest/2a56f430-d46f-53d0-7ce4-1c14fc3eaa1a-mr-bevacizumab"
+            }
+          ],
+          "reasons": "Mvasi (Q5107) is the insurer's preferred product",
+          "verification_note": "decided by rule: ordered product is preferred",
+          "nccn_confirmed_by": null,
+          "nccn_confirmed_at": null
+        },
+        {
+          "id": 8,
+          "case_drug_id": 14,
+          "criterion_id": "PPC-attestation",
+          "kind": "product",
+          "criterion_text": "Physician attests that, in their clinical opinion, the same intolerance, contraindication, or adverse event would not be expected to occur with the respective non-preferred product",
+          "status": "met",
+          "verified": true,
+          "structured_evidence": true,
+          "policy_citation": {
+            "page": 2,
+            "as_of": null,
+            "quote": "Physician attests that, in their clinical opinion, the same intolerance, contraindication, or adverse event would not be expected to occur with the respective non-preferred product",
+            "section": "Coverage Rationale > Preferred Product Criteria",
+            "version": "2026D0030AR, effective 09/01/2026",
+            "chunk_id": null,
+            "document_id": "uhc-oncology-medication"
+          },
+          "chart_citations": [
+            {
+              "path": "medicationCodeableConcept.coding[0].code",
+              "quote": "Q5107",
+              "resource": "MedicationRequest/2a56f430-d46f-53d0-7ce4-1c14fc3eaa1a-mr-bevacizumab"
+            }
+          ],
+          "reasons": "Mvasi (Q5107) is the insurer's preferred product",
+          "verification_note": "decided by rule: ordered product is preferred",
+          "nccn_confirmed_by": null,
+          "nccn_confirmed_at": null
+        },
+        {
+          "id": 9,
+          "case_drug_id": 14,
+          "criterion_id": "DSC-crc",
+          "kind": "criterion",
+          "criterion_text": "Avastin, in combination with intravenous fluorouracil-based chemotherapy, is indicated for the first-or second-line treatment of patients with metastatic colorectal cancer (mCRC). Avastin, in combination with fluoropyrimidine-irinotecan- or fluoropyrimidine-oxaliplatin-based chemotherapy, is indicated for the second-line treatment of patients with mCRC who have progressed on a first-line bevacizumab product-containing regimen.",
+          "status": "met_fda_stand_in",
+          "verified": true,
+          "structured_evidence": true,
+          "policy_citation": {
+            "page": null,
+            "as_of": "2026-11-29",
+            "quote": "Avastin, in combination with intravenous fluorouracil-based ",
+            "section": "1.1 Metastatic Colorectal Cancer",
+            "version": null,
+            "chunk_id": null,
+            "document_id": "fda-label-bevacizumab"
+          },
+          "chart_citations": [
+            {
+              "path": "code.text",
+              "quote": "Malignant neoplasm of rectum",
+              "resource": "Condition/2a56f430-d46f-53d0-7ce4-1c14fc3eaa1a-dx-crc"
+            }
+          ],
+          "reasons": "scripted met",
+          "verification_note": "verified",
+          "nccn_confirmed_by": null,
+          "nccn_confirmed_at": null
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "case_id": "case-e66b37b91c51",
+      "drug_id": "irinotecan",
+      "hcpcs": "J9206",
+      "product": "irinotecan",
+      "role": "backbone",
+      "pa_required": true,
+      "pa_basis": "range",
+      "pa_confidence": "high",
+      "pa_citation": {
+        "note": null,
+        "page": null,
+        "quote": "Injectable chemotherapy drugs (J9000-J9999)",
+        "section": "Injectable chemotherapy and related cancer therapies > Program requirements",
+        "document_id": "uhc-injectable-chemo-pa"
+      },
+      "bundle": "regimen",
+      "outcome": null,
+      "confidence_level": null,
+      "confidence_score": null,
+      "confidence_reasons": [],
+      "notes": [
+        "part of the regimen request; decided with the target drug"
+      ],
+      "policy_id": null,
+      "criteria_sha256": null,
+      "unreviewed_criteria": false,
+      "results": []
+    }
+  ],
+  "plan_note": "Based on standard plan rules; confirm against the member's benefit document."
+}

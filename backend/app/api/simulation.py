@@ -64,7 +64,9 @@ class SimulatedOrder(BaseModel):
 
 @router.get("/scenarios")
 def scenarios() -> list[dict[str, Any]]:
-    """The 5 demo cases first (in order), then the golden-set and spare patients."""
+    """The 5 demo cases first (in order), then the golden-set and spare patients.
+    `regimen_change` says whether "Simulate regimen change" has a prepared preset for it."""
+    presets = set(load_seed_file().get("regimen_changes", {}))
     items = [
         {
             "id": case_id,
@@ -73,6 +75,7 @@ def scenarios() -> list[dict[str, Any]]:
             "payer": entry["payer"],
             "plan": entry["plan"],
             "drugs": entry["drugs"],
+            "regimen_change": case_id in presets,
             "label_is_simulation": True,
         }
         for case_id, entry in _index().items()

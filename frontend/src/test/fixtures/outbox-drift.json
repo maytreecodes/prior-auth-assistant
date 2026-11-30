@@ -1,0 +1,15 @@
+[
+  {
+    "id": 2,
+    "kind": "drift_alert",
+    "recipient": "coordinator",
+    "drug_id": "J9206",
+    "subject": "Regimen change not covered by the existing authorization",
+    "body": "drift: J9206 needs PA and is not covered by the existing approval (replaces J9263) \u2014 \"Adding a new injectable chemotherapy drug, colony stimulating factor, antiemetic or denosumab to a regimen will require new authorization.\". A new case was opened for the new regimen (sim-rc-2568d9dad697).",
+    "status": "draft",
+    "generated_by": "template",
+    "sent_by": null,
+    "sent_at": null,
+    "created_at": "2026-11-29T12:00:00+00:00"
+  }
+]
