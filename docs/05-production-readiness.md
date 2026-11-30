@@ -1,6 +1,6 @@
 # 05 — Production readiness
 
-This is a living document. It was seeded from [01-prd.md §11](01-prd.md#11-production-work-seeds-05-production-readinessmd) on 2026-11-29, updated in the design phase ([02-design.md](02-design.md)), and brought up to date with the build (Tasks 1–14) on 2026-11-30.
+This is a living document. It was seeded from [01-prd.md §11](01-prd.md#11-production-work-seeds-05-production-readinessmd) on 2026-11-29, updated in the design phase ([02-design.md](02-design.md)), and brought up to date with the build (Tasks 1–15) on 2026-11-30.
 
 ## What's mocked vs real
 
@@ -19,7 +19,7 @@ This is a living document. It was seeded from [01-prd.md §11](01-prd.md#11-prod
 | Database | Postgres + pgvector in Docker on a laptop | Managed Postgres with pgvector, backups, encryption at rest |
 | Background jobs | Postgres job table + one worker | Same pattern at modest volume; a managed queue if volume grows |
 | Identity | "Acting as" demo picker (`X-Acting-User`, trusted as asserted); **all GET endpoints are unauthenticated**, and the audit trail returns raw model output that quotes chart text (synthetic here) | SSO + role-based access (coordinator, care team, admin) on **reads as well as writes**; raw model output and step inputs visible only to privileged roles; access logging |
-| Observability | Structured JSON logs with case ID, audit tables | Central log store, OpenTelemetry tracing, alerting, eval dashboards |
+| Observability | Structured JSON logs with case ID at the main workflow and worker steps (coordinator actions, drift and a failed model call log little or nothing yet; REVIEW_QUEUE 2l), audit tables | Central log store, OpenTelemetry tracing, alerting, eval dashboards |
 | Secrets | Local `.env` (gitignored) | Secrets manager / vault, key rotation |
 | Unreviewed-criteria demo switch | `DEMO_ALLOW_UNREVIEWED_CRITERIA` (default false; banner; handoff blocked) | **Remove entirely.** Production must only ever use criteria that passed a review workflow. |
 | CI | GitHub Actions: lint, typecheck, unit and integration tests with `FakeLlm`; a check that the recorded smoke-test answers are current | Same, plus scheduled golden-set evals against the production model, and deployment gates |
@@ -58,7 +58,7 @@ These are known limits of the committed criteria files. Each one sends the case 
 - [ ] **Resubmitting a pended PA request (Task 10):** the prototype sends a new packet with the extra information. A real resubmission goes through CoverMyMeds' "respond to request for information" flow, with the attachments the insurer asked for.
 - [ ] **Drift compares billing codes (Task 11).** A new code for the same medicine (Keytruda → Keytruda Qlex, Avastin → Mvasi) is a "product code change" and still drift. Real authorizations also name units and dates; payers differ on whether a product change needs a new request or an amendment.
 - [ ] **Drafts in recorded mode** use the plain template (the smoke test doesn't record model-written drafts).
-- [ ] **Free-tier model speed:** the free NIM model takes about 60–90 s per case and sometimes times out on the longest prompt (Aetna Keytruda IV); the case then fails safe to human review. Production needs a faster model or a provider with an SLA, and a timeout set from measured latency.
+- [ ] **Free-tier model speed:** the free models took 61–196 s per case in the live runs, and sometimes time out on the longest prompt (Aetna Keytruda IV); the case then fails safe to human review. Production needs a faster model or a provider with an SLA, and a timeout set from measured latency.
 
 ## Known risks
 

@@ -6,7 +6,7 @@ CoverMyMeds/FastAuth already handles PA submission at US Oncology. This agent do
 
 ## Project status
 
-**Current phase:** `03-build`. Tasks 1–15 are built (2026-11-30), as a stack of PRs waiting for Maitri's review: Tasks 1–7 are merged into `main`; Tasks 8–15 are open PRs #13, #14, #15, #16, #18, #25, #26 and the Task 15 docs PR, to merge in that order. PR #24 (the `tech-lead` PR-style rule) is separate and goes straight into `main`. **Next:** Maitri reviews and merges the stack, then approves the build; then `04-testing`.
+**Current phase:** `03-build`. Tasks 1–15 are built (2026-11-30), as a stack of PRs waiting for Maitri's review: Tasks 1–7 are merged into `main`; Tasks 8–15 are open PRs #13, #14, #15, #16, #18, #25, #26 and #27, followed by #28 (the beginner's guide), to merge in that order. PR #24 (the `tech-lead` PR-style rule) is separate and goes straight into `main`. **Next:** Maitri reviews and merges the stack, then approves the build; then `04-testing`.
 
 **How the build is delivered:** as a **stack of feature PRs**, `feat/00-guardrails` → `main`, then `feat/01-skeleton` → `feat/00-…`, and so on.
 - Each PR is opened by Claude Code on Maitri's behalf, with tests written first, the `reviewer` subagent's findings, and CI results.
