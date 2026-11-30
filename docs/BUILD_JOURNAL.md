@@ -734,3 +734,23 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 **Claude proposed, Maitri changed/rejected:** proposal: one more run with `reasoning_effort: low` (REVIEW_QUEUE 2m).
 **Verification:** config and LLM adapter tests 138 passed with the setting; golden scores above. Live calls this session: 2 full golden runs and 2 single-case runs.
 **Production note:** speed and judgement trade off on this free model. Production should pick a model by golden-set accuracy first, then speed; a faster dedicated deployment or per-drug parallel checks cut time without losing reasoning.
+
+### 2026-11-30 17:45 UTC — 04-testing — Task 17: progress panel while a case is checking
+**Maitri asked/decided:** "can we add something on the UI side that makes this visible to the user if it takes longer than 10-15 seconds?" She approved Claude's proposal ("yes, go ahead"): a live step list, an elapsed timer, a slow notice after 15 s and a stuck warning after 3 min, UI only. She asked for it before the speed cascade proposal, which still waits for her decision.
+**Claude did:** added Task 17 to `docs/03-tasks.md` (6 ACs and edge cases, marked as her request with Claude's details). The `test-author` wrote `frontend/src/features/case/CaseProgress.test.tsx` (new) and appended AC5 tests to `features/queue/QueuePage.test.tsx`. Red run: 29 new tests failed for the expected reasons (no progress region; `SLOW_AFTER_MS`/`STUCK_AFTER_MS` missing; no timer in the queue badge), and 2 guard tests and all 48 existing tests passed. Then Claude built:
+- `frontend/src/lib/elapsed.ts`
+- `frontend/src/features/case/CaseProgress.tsx`
+- the thresholds in `frontend/src/config.ts`
+- a `poll` option on `useAudit`
+- the panel in `CasePage.tsx` and the badge timer in `QueuePage.tsx`
+
+The panel keeps the old sentence "Checking the chart and the policy" as its heading, so an existing test still holds. Live check: sent one demo-2 order to the running app. At 1:17 the panel showed steps 1–4 done, the AI step in progress and the slow notice, and the queue showed "Checking · 1:20". Screenshots are in `docs/screenshots/task-17/`. The UI dev server started that morning had gone stale after branch switches (it couldn't resolve `@/lib/format`), and restarting it fixed it.
+**Reviewer findings:** no must-fix. Fixed: wording that depends on status for a *New* case's stuck warning, the duration text for any threshold, `role="status"` so the stuck warning is announced, and a tightened `Elapsed` prop type. Logged instead of fixed:
+- a case retried after a worker crash keeps its start time (production-readiness known risk; needs a run ID)
+- the full audit is re-read every 2 s while checking (production work list)
+- the copy question (REVIEW_QUEUE 2n)
+
+The reviewer confirmed no test-author test changed after staging.
+**Claude proposed, Maitri changed/rejected:** proposal: REVIEW_QUEUE 2n (the slow-notice wording).
+**Verification:** `npm test` 79 passed (48 existing + 31 new); `npm run typecheck` and `npm run lint` clean. No backend change.
+**Production note:** progress comes from polling the audit trail. Production would push progress (server-sent events) or serve a small progress endpoint.

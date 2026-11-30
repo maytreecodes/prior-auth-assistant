@@ -4,8 +4,15 @@ import type { QueueItem } from "@/api/types";
 import { EmptyState, ErrorAlert, Muted, ToneBadge } from "@/components/common";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { WORKING } from "@/config";
+import { formatElapsed, useElapsed } from "@/lib/elapsed";
 import { STATUS_LABEL, STATUS_TONE, confidenceText, payerName, when } from "@/lib/format";
 import { href } from "@/lib/route";
+
+/** "· 0:42" since the case entered its status; nothing if the timestamp is unusable (Task 17). */
+function Elapsed({ since }: { since: string }) {
+  const elapsed = useElapsed(since);
+  return elapsed === null ? null : <span className="tabular-nums">· {formatElapsed(elapsed)}</span>;
+}
 
 function Row({ item }: { item: QueueItem }) {
   const confidence = confidenceText(item.confidence_level, item.confidence_score);
@@ -20,7 +27,8 @@ function Row({ item }: { item: QueueItem }) {
         <div className="flex flex-wrap items-center gap-1.5">
           <ToneBadge tone={STATUS_TONE[item.status]}>
             {WORKING.has(item.status) && <Loader2 className="size-3 animate-spin" aria-hidden />}
-            {STATUS_LABEL[item.status]}
+            <span>{STATUS_LABEL[item.status]}</span>
+            {WORKING.has(item.status) && <Elapsed since={item.updated_at} />}
           </ToneBadge>
           {item.used_unreviewed_criteria && (
             <ToneBadge tone="danger" className="bg-red-600 text-white border-red-600">

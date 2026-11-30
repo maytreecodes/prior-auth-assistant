@@ -6,7 +6,7 @@ CoverMyMeds/FastAuth already handles PA submission at US Oncology. This agent do
 
 ## Project status
 
-**Current phase:** `04-testing`. Maitri merged the whole build into `main` and approved it on 2026-11-30. The first full test run is in [docs/04-test-report.md](docs/04-test-report.md): all engineering checks pass (backend 955, frontend 48, end-to-end 8/8), and the golden set meets 3 of the 6 PRD §9 targets (no invented facts, every "met" cited, but path 12/15 and about 89 s per case). Every miss failed safe to human review. **Next:** Maitri reads the report and decides the open items in [docs/REVIEW_QUEUE.md](docs/REVIEW_QUEUE.md) (item 2m), then approves the testing phase.
+**Current phase:** `04-testing`. Maitri merged the whole build into `main` and approved it on 2026-11-30. The first full test run is in [docs/04-test-report.md](docs/04-test-report.md): all engineering checks pass (backend 955, frontend 48, end-to-end 8/8), and the golden set meets 3 of the 6 PRD §9 targets (no invented facts, every "met" cited, but path 12/15 and about 89 s per case). Every miss failed safe to human review. **Next:** Maitri reads the report and decides the open items in [docs/REVIEW_QUEUE.md](docs/REVIEW_QUEUE.md) (item 2m), then approves the testing phase. Added during testing at Maitri's request: **Task 17**, a live progress panel while a case is checking (UI only, its own PR).
 
 **How the build is delivered:** as a **stack of feature PRs**, `feat/00-guardrails` → `main`, then `feat/01-skeleton` → `feat/00-…`, and so on.
 - Each PR is opened by Claude Code on Maitri's behalf, with tests written first, the `reviewer` subagent's findings, and CI results.

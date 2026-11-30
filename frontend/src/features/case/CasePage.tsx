@@ -8,6 +8,7 @@ import { WORKING } from "@/config";
 import { STATUS_LABEL, STATUS_TONE, confidenceText, payerName } from "@/lib/format";
 import { href } from "@/lib/route";
 import { ActionsPanel } from "./ActionsPanel";
+import { CaseProgress } from "./CaseProgress";
 import { CaseTabs } from "./CaseTabs";
 import { DrugSection } from "./DrugSection";
 
@@ -100,9 +101,7 @@ export function CasePage({ caseId }: { caseId: string }) {
       {back}
       <Summary c={c} />
       {working ? (
-        <div className="flex items-center gap-2 rounded-lg border bg-card p-6 text-sm">
-          <Loader2 className="size-4 animate-spin" aria-hidden /> Checking the chart and the policy… this page updates by itself.
-        </div>
+        <CaseProgress c={c} />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="space-y-4">
