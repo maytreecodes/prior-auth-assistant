@@ -761,3 +761,10 @@ The reviewer confirmed no test-author test changed after staging.
 **Claude proposed, Maitri changed/rejected:** both tasks are Claude's proposals, awaiting her go.
 **Verification:** documentation only; the docs link tests pass. The `reviewer` and `tech-lead` weren't run (docs only).
 **Production note:** none.
+
+### 2026-11-30 18:25 UTC — 04-testing — Proposed Task 20 added to the to-do list
+**Maitri asked/decided:** after testing a simulated denial, she asked whether a peer-to-peer draft was planned, then "add it to the to-do list as Task 20".
+**Claude did:** confirmed from the docs that the peer-to-peer draft exists only for *Not met* before submission (FR-11), and that post-decision work is out of v1 (PRD §4; Task 10 Out). Added "Proposed Task 20" (a care-team note after a denial) to the end of `docs/03-tasks.md` and to REVIEW_QUEUE 2o.
+**Claude proposed, Maitri changed/rejected:** the task is Claude's proposal, awaiting her go.
+**Verification:** documentation only; the docs link tests pass.
+**Production note:** none.

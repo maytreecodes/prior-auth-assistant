@@ -905,6 +905,7 @@ Maitri asked to put these on the to-do list ("Can you add this and speed cascade
 - **Proposal:** an **Edit** button on draft messages in the Outbox, for the subject and body. Saving keeps the original AI text, and the audit trail records who edited it and when. Sent messages can't be edited, and a blank message is refused.
 - **Size:** about 1½–2 h; backend (a save-edit endpoint and an audit record) plus UI. No change to the AI or case logic.
 
+
 ### Proposed Task 19: speed cascade (fast model, careful re-check where it matters)
 - **Why:** with the model's thinking off, cases took 6 s instead of 89 s, but G12 came out wrongly *Ready for review* and G02 *Not met* (docs/04-test-report.md, 17:21 UTC experiment).
 - **Proposal:** run every criterion with the fast setting first. Then code re-checks, with thinking on, one criterion per call and in parallel, only the risky answers:
@@ -913,3 +914,8 @@ Maitri asked to put these on the to-do list ("Can you add this and speed cascade
   - **Rule C:** Unknown, parse failure or low confidence
 - **Behind a config switch, off by default.** Adopted only if a live golden run matches or beats the thinking-on scores.
 - **Size:** about 2–3 h plus one live golden run.
+
+### Proposed Task 20: draft a care-team note after an insurer denial
+- **Why:** after a simulated denial, the case only shows "Consider a peer-to-peer review or an appeal". Post-decision work was out of v1 (PRD §4: tracking after submission, appeals; Task 10 Out). Maitri noticed it while testing the CoverMyMeds hand-off.
+- **Proposal:** when the insurer's decision is *Denied*, draft an unsent care-team note in the Outbox: the denial, the criteria results it was submitted with, and the next steps (peer-to-peer review, appeal). It reuses the existing `care_team_note` drafting, with the same rules: only verified facts, sent only by a person.
+- **Size:** about 1–1½ h; backend (draft on the Denied transition) plus a UI check. No change to criteria logic.
