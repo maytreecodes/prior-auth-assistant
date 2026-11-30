@@ -83,7 +83,8 @@ def test_ac2_cascade_must_be_a_mapping(tmp_path: Path) -> None:
         load_settings(path, env={})
 
 
-def test_ac1_committed_settings_keep_the_cascade_off() -> None:
-    assert load_settings(env={}).llm.cascade.enabled is False
+def test_ac1_committed_settings_turn_the_cascade_on() -> None:
+    # Maitri's decision after the AC8 run (2026-11-30, REVIEW_QUEUE 2p); the code default stays off.
+    assert load_settings(env={}).llm.cascade.enabled is True
     raw = yaml.safe_load(DEFAULT_SETTINGS_PATH.read_text(encoding="utf-8"))
-    assert raw["llm"]["cascade"]["enabled"] is False  # written down, not just a default
+    assert raw["llm"]["cascade"]["enabled"] is True  # written down, not just a default

@@ -37,9 +37,10 @@ llm:
       requests_per_minute: 30
       reasoning_effort: none  # without this qwen3 "thinks" for 90 s+ on a laptop CPU
   # Speed cascade (Task 19): fast pass with thinking off, then only the answers code marks risky
-  # are re-checked one criterion per call with thinking on. Off until Maitri decides (AC8).
+  # are re-checked one criterion per call with thinking on. On since 2026-11-30 (Maitri, after
+  # the live golden run: 15/15 correct paths, mean 47 s; REVIEW_QUEUE 2p).
   cascade:
-    enabled: false
+    enabled: true
     fast_reasoning_effort: none
     max_parallel: 4
 

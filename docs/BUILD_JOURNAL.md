@@ -813,3 +813,20 @@ The reviewer confirmed no test-author test changed after staging.
     - Not applied: REVIEW_QUEUE 2o, because open PR #35 edits that line. 2p covers it.
   - **Round 2:** APPROVE once the PR description was trimmed to its text (done).
   - **Checks:** 1074 passed; ruff and mypy clean.
+
+### 2026-11-30 20:00 UTC — 04-testing — Task 19: cascade on by default; deck v3 updated
+**Maitri asked/decided:** "yes turn it on by default and update the deck v3". She said v3 had been created by a parallel agent, to update that one, and closed it in PowerPoint before the save.
+**Claude did:**
+- `config/settings.yaml`: `llm.cascade.enabled: true`, with the reason in a comment.
+- The two Task 19 tests that pinned the committed default to off now pin it to on:
+  - `test_ac1_committed_settings_turn_the_cascade_on`
+  - `test_ac1_committed_settings_build_the_fast_chain`
+  - Both encoded "off until Maitri decides" (AC8), and she decided. The code default (`CascadeSettings.enabled = False`) is unchanged and still tested.
+- Recorded the decision in `docs/03-tasks.md` (under AC8), 02-design §10, the 04 test report, 05 and REVIEW_QUEUE 2p. Rules A–C are still awaiting her confirmation.
+- Deck `Prior-Auth-Assistant-Interview-v3.pptx` (outside the repo):
+  - Slide 15 shows the golden-set result: 15/15 right, 47 s a case, against 12/15 and 89 s. Its speaker note's placeholder was replaced with the results.
+  - Slide 13's test count went from 1,042 to 1,161 (1,074 backend + 79 frontend + 8 e2e), on the slide and in its note.
+  - Edited with python-pptx; the file was unchanged since it was read, and validation passed.
+**Claude proposed, Maitri changed/rejected:** she accepted the recommendation in 2p.
+**Verification:** backend 1074 passed; ruff and mypy clean; the edited slides were rendered in PowerPoint and checked.
+**Production note:** a configuration change only. The running worker must be restarted to use it.

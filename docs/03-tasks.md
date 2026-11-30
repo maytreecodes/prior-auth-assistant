@@ -942,6 +942,8 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 7. **Eval.** `uv run python -m evals.run --provider nim --cascade` runs the golden set with the cascade on, without editing config. The results file name contains `cascade`, and the payload records `cascade: true` and the fast setting.
 8. **Adoption evidence.** One live golden run with the cascade is recorded in `docs/04-test-report.md`, next to the thinking-on and thinking-off runs: mean and max time, path, invented facts, cited "met" results, and G12/G02. The default stays off until Maitri decides.
 
+*Decided 2026-11-30 after the AC8 run (15/15 correct paths, mean 47 s): Maitri: "yes turn it on by default". `config/settings.yaml` now sets `llm.cascade.enabled: true`. AC1 still holds whenever the flag is false; the code default stays off.*
+
 **Test cases** (unit tests with `FakeLlm`-style backends, no network)
 - AC1: cascade off → one call on `llm_backend`, the fast backend is never called, and the audit inputs have no `pass`.
 - AC2:

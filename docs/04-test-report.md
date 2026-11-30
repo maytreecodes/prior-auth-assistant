@@ -228,4 +228,4 @@ Written by main-session Claude, from the run's own output. Maitri asked to build
 
 **One run only.** A free hosted model's answers and speed vary from run to run, as G05 showed earlier. Rerun the golden set before relying on these exact numbers.
 
-**Decision for Maitri (REVIEW_QUEUE 2p):** turn the cascade on by default (`llm.cascade.enabled: true`), or keep it off.
+**Decision (REVIEW_QUEUE 2p):** Maitri turned the cascade on by default ("yes turn it on by default", 2026-11-30); `config/settings.yaml` now has `llm.cascade.enabled: true`.

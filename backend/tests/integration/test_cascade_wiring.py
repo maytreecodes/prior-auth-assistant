@@ -30,9 +30,10 @@ def _recordings(tmp_path: Path) -> Path:
     return path
 
 
-def test_ac1_committed_settings_build_no_fast_chain(engine: Engine) -> None:
+def test_ac1_committed_settings_build_the_fast_chain(engine: Engine) -> None:
+    # The committed config turns the cascade on (Maitri, 2026-11-30, REVIEW_QUEUE 2p).
     deps = build_deps(load_settings(env=KEYS), engine)
-    assert deps.fast_llm_backend is None
+    assert isinstance(deps.fast_llm_backend, BuiltChain)
 
 
 @pytest.mark.parametrize("fast", ["none", "low"])
