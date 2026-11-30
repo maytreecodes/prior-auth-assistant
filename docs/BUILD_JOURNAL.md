@@ -924,3 +924,10 @@ The reviewer confirmed no test-author test changed after staging.
 - `tech-lead`: CHANGES REQUIRED, 2 items, both fixed in the PR description: (1) "Where to focus" now says why for each file (0006 rewrites stored text and its downgrade does nothing); (2) the cascade rule is labelled as Claude's reading, not Maitri's decision, and added to REVIEW_QUEUE 2t. Advisory taken: a comment explaining the migration's sort keys. Advisory not taken: typing `_no_answer_note`'s argument as `FailureKind` instead of keeping the reviewer's fallback.
 **Verification:** backend 1155 passed (including the 13 migration tests against the test database); ruff, ruff format and mypy clean. Frontend unchanged (127 passed earlier this task).
 **Production note:** a data migration on stored case text. In production it would run once at deploy, inside its transaction. Downgrade is a no-op, because the original text is kept in each case's audit transitions.
+
+### 2026-11-30 23:52 UTC — 04-testing — Task 23 merged; cascade note kept
+**Maitri asked/decided:** "merged, keep the cascade note as is". PR #40 is merged into `main`, and REVIEW_QUEUE 2t is resolved as Claude built it.
+**Claude did:** updated `main` and ran `uv run alembic upgrade head` on Maitri's local database (0005 → 0006). Afterwards, 0 of the 7 stored cases hold "decided with the target drug". Moved 2t to Resolved in `docs/REVIEW_QUEUE.md`.
+**Claude proposed, Maitri changed/rejected:** none.
+**Verification:** `alembic current` shows 0006 (head). A count query on `cases.reasons` found 0 cases with the repeated line.
+**Production note:** none.
