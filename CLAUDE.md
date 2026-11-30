@@ -118,6 +118,11 @@ Use them for independence and focused context, not for parallel building. Main-s
   - **Session audit:** at the end of every unattended session, it checks everything built in the session for drift across tasks.
   - Required findings are fixed before committing. After 3 honest attempts, they are logged as urgent in `docs/REVIEW_QUEUE.md`.
 - `policy-analyst`: reads the payer policy documents in `data/policies/` (gitignored source files) and extracts structured criteria with citations into `data/criteria/` (committed, and reviewed by Maitri before use).
+- `criteria-checker` (added 2026-11-29): independently checks the extracted criteria against their policies and writes Maitri's review packet, `docs/criteria-review.md`.
+  - **Source checks:** answered with verbatim evidence.
+  - **Scope decisions:** explained, with a recommendation.
+  - **Clinical-judgement items:** marked for human review.
+  - It never edits criteria files and never signs off. Maitri decides and sets `reviewed_by` / `reviewed_on`.
 - `evaluator`: runs the golden set and the tests, then writes results to `docs/04-test-report.md`.
 
 Log each subagent's findings in the build journal, along with what was fixed.
