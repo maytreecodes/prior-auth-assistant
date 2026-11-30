@@ -6,7 +6,7 @@ Precedence: real environment variables > the local `.env` file > `settings.yaml`
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 import yaml
 from pydantic import (
@@ -22,7 +22,7 @@ from pydantic import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SETTINGS_PATH = REPO_ROOT / "config" / "settings.yaml"
 DEFAULT_DOTENV_PATH = REPO_ROOT / ".env"
-DEFAULT_DATABASE_URL = "postgresql+psycopg://priorauth:priorauth@localhost:5432/priorauth"
+DEFAULT_DATABASE_URL = "postgresql+psycopg://priorauth:priorauth@127.0.0.1:5432/priorauth"
 
 _TRUE = {"true", "1"}
 _FALSE = {"false", "0", ""}
@@ -47,6 +47,43 @@ class Thresholds(BaseModel):
         return self
 
 
+# Env var -> Settings field for every provider API key. The single list of allowed key names.
+API_KEY_FIELDS = {"NVIDIA_API_KEY": "nvidia_api_key", "OPENROUTER_API_KEY": "openrouter_api_key"}
+API_KEY_ENVS = tuple(API_KEY_FIELDS)
+
+
+class ProviderConfig(BaseModel):
+    """One OpenAI-compatible provider. Order in the list is the failover order (design §10)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    model: str
+    requests_per_minute: int = Field(gt=0)
+    # None only for Ollama, which then uses the OLLAMA_BASE_URL setting.
+    base_url: str | None = None
+    # Name of the env var holding the key; None for providers that need no key (Ollama).
+    api_key_env: str | None = None
+    # Sent as `reasoning_effort` when set. "none" turns off qwen3's slow thinking on Ollama.
+    reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.base_url is None and self.name != "ollama":
+            raise ValueError(f"provider {self.name!r} needs a base_url")
+        if self.api_key_env is not None and self.api_key_env not in API_KEY_ENVS:
+            raise ValueError(f"api_key_env must be one of {API_KEY_ENVS}")
+        return self
+
+
+class LlmSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    timeout_seconds: float = Field(default=60.0, gt=0)
+    backoff_seconds: float = Field(default=2.0, ge=0)
+    providers: list[ProviderConfig] = Field(default_factory=list)
+
+
 class Settings(BaseModel):
     # Unknown keys are errors, so a misspelt flag can't silently fall back to its default.
     model_config = ConfigDict(extra="forbid")
@@ -62,6 +99,12 @@ class Settings(BaseModel):
     expose_logs_api: StrictBool = True
     log_file: Path = REPO_ROOT / "logs" / "app.jsonl"
     confidence: Thresholds
+    llm: LlmSettings = Field(default_factory=LlmSettings)
+
+    def api_key(self, env_name: str) -> SecretStr | None:
+        field = API_KEY_FIELDS.get(env_name)
+        value: SecretStr | None = getattr(self, field) if field else None
+        return value
 
 
 def _parse_bool(name: str, raw: str) -> bool:
@@ -118,10 +161,7 @@ def load_settings(
         values["database_url"] = merged_env["DATABASE_URL"]
     if "OLLAMA_BASE_URL" in merged_env:
         values["ollama_base_url"] = merged_env["OLLAMA_BASE_URL"]
-    for key, field in (
-        ("NVIDIA_API_KEY", "nvidia_api_key"),
-        ("OPENROUTER_API_KEY", "openrouter_api_key"),
-    ):
+    for key, field in API_KEY_FIELDS.items():
         if merged_env.get(key):
             values[field] = merged_env[key]
     if "DEMO_ALLOW_UNREVIEWED_CRITERIA" in merged_env:
@@ -136,5 +176,8 @@ def load_settings(
     try:
         return Settings(**values)
     except ValidationError as exc:
-        fields = ", ".join(".".join(str(p) for p in err["loc"]) for err in exc.errors())
+        # loc + message only; pydantic's `input` (which could hold a secret) is never included.
+        fields = "; ".join(
+            f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in exc.errors()
+        )
         raise ConfigError(f"invalid settings: {fields}") from None

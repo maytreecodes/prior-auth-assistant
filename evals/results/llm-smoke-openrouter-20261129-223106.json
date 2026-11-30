@@ -1,0 +1,35 @@
+[
+  {
+    "provider": "openrouter",
+    "model": "google/gemma-4-31b-it:free",
+    "calls": 3,
+    "parsed": 0.0,
+    "first_try_json": 0.0,
+    "correct": 0.0,
+    "quotes_verbatim": 0.0,
+    "avg_seconds": 2.6,
+    "rows": [
+      {
+        "case": "met",
+        "parsed": false,
+        "failure": "provider_unavailable",
+        "reason": "all: openrouter: HTTP 429",
+        "seconds": 3.4
+      },
+      {
+        "case": "missing_evidence",
+        "parsed": false,
+        "failure": "provider_unavailable",
+        "reason": "all: openrouter: HTTP 429",
+        "seconds": 2.2
+      },
+      {
+        "case": "not_met",
+        "parsed": false,
+        "failure": "provider_unavailable",
+        "reason": "all: openrouter: HTTP 429",
+        "seconds": 2.2
+      }
+    ]
+  }
+]

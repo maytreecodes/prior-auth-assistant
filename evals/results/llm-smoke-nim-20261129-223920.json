@@ -1,0 +1,35 @@
+[
+  {
+    "provider": "nim",
+    "model": "z-ai/glm-5.3-flash",
+    "calls": 3,
+    "parsed": 0.0,
+    "first_try_json": 0.0,
+    "correct": 0.0,
+    "quotes_verbatim": 0.0,
+    "avg_seconds": 90.1,
+    "rows": [
+      {
+        "case": "met",
+        "parsed": false,
+        "failure": "provider_unavailable",
+        "reason": "all: nim: APITimeoutError",
+        "seconds": 90.2
+      },
+      {
+        "case": "missing_evidence",
+        "parsed": false,
+        "failure": "provider_unavailable",
+        "reason": "all: nim: APITimeoutError",
+        "seconds": 90.1
+      },
+      {
+        "case": "not_met",
+        "parsed": false,
+        "failure": "provider_unavailable",
+        "reason": "all: nim: APITimeoutError",
+        "seconds": 90.1
+      }
+    ]
+  }
+]
