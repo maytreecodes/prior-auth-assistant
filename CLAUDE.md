@@ -25,7 +25,7 @@ Phases: `00-idea` → `01-prd` → `02-design` → `03-build` → `04-testing`. 
 - Don't write application code before `docs/02-design.md` is approved.
 - In the build phase, work from the task list in `docs/03-tasks.md`, one task at a time.
 - **Test-driven development (TDD).** Each task in `docs/03-tasks.md` lists its test cases, including edge cases, before any code is written. Then for each task:
-  1. **Red:** write the tests first and run them, confirming they fail for the expected reason. Record that run in the journal entry.
+  1. **Red:** the `test-author` subagent writes the tests first from the task's acceptance criteria (decided 2026-11-29) and runs them, confirming they fail for the expected reason. Record that run in the journal entry. While building, main-session Claude may adapt a test to the real interface (a name or fixture shape) but never weakens what it asserts.
   2. **Green:** write the smallest code that makes them pass.
   3. **Refactor:** clean up with the tests still green.
 
@@ -111,7 +111,8 @@ Run unit tests and lint before every commit. Don't commit failing tests.
 
 ## Subagents (in `.claude/agents/`)
 Use them for independence and focused context, not for parallel building. Main-session Claude builds the code.
-- `reviewer`: reviews the diff at the end of each task for correctness, security, PHI leaks and adherence to this file. It did not write the code.
+- `test-author` (added 2026-11-29): at the start of each task, writes the failing tests from the task's acceptance criteria in `docs/03-tasks.md`, runs them red and reports an AC-to-test map. It writes tests only, never application code.
+- `reviewer`: reviews the diff at the end of each task for correctness, security, PHI leaks and adherence to this file. It did not write the code. It also checks that no test written by `test-author` was weakened.
 - `policy-analyst`: reads the payer policy documents in `data/policies/` (gitignored source files) and extracts structured criteria with citations into `data/criteria/` (committed, and reviewed by Maitri before use).
 - `evaluator`: runs the golden set and the tests, then writes results to `docs/04-test-report.md`.
 
