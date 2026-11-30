@@ -36,3 +36,16 @@ llm:
       model: qwen3:4b
       requests_per_minute: 30
       reasoning_effort: none  # without this qwen3 "thinks" for 90 s+ on a laptop CPU
+
+# Policy RAG (design §6.2). Embeddings run locally on the CPU.
+embeddings:
+  model: BAAI/bge-small-en-v1.5
+  dim: 384
+retrieval:
+  chunk_chars: 1200
+  chunk_overlap: 200
+  candidates: 20
+  # A vector hit counts only above this cosine similarity. Measured on the real corpus
+  # (2026-11-29, bge-small): off-topic queries top out ≈ 0.54, in-domain but unrelated ≈ 0.69–0.71,
+  # real hits ≈ 0.74–0.79. 0.65 drops off-topic noise; "not in the policy" is decided downstream.
+  min_similarity: 0.65

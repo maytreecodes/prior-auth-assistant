@@ -32,6 +32,11 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.13.10"
+      - name: Cache the local embedding model (used by retrieval integration tests)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/fastembed
+          key: fastembed-bge-small-en-v1.5
       - name: Install backend
         working-directory: backend
         run: uv sync --frozen

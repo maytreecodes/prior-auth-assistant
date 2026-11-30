@@ -1,0 +1,168 @@
+"""`config/payers.yaml`: payers, plans, drugs with HCPCS codes, documents, coverage (design §11).
+
+Validated on load: codes are well-formed and unique across drugs, and every cross-reference
+(coverage → plan/drug/document, document → payer) points at something that exists.
+"""
+
+import re
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from app.config import REPO_ROOT
+
+DEFAULT_CATALOG_PATH = REPO_ROOT / "config" / "payers.yaml"
+HCPCS_PATTERN = re.compile(r"^[A-Z]\d{4}$")
+# Drug codes we handle are J (drugs) and Q (biosimilars and others) HCPCS Level II codes.
+_DRUG_CODE = re.compile(r"^[JQ]\d{4}$")
+
+
+class CatalogError(Exception):
+    pass
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Plan(_Strict):
+    id: str
+    plan_type: Literal["commercial", "traditional_medicare"]
+    name: str
+    supported: bool
+    payer_id: str = ""
+
+
+class Payer(_Strict):
+    id: str
+    name: str
+    plans: tuple[Plan, ...]
+
+
+class Product(_Strict):
+    name: str
+    hcpcs: str
+    biosimilar: bool = False
+    branded: bool = False
+
+    @field_validator("hcpcs")
+    @classmethod
+    def _code(cls, value: str) -> str:
+        if not _DRUG_CODE.match(value):
+            raise ValueError(f"malformed HCPCS drug code {value!r}")
+        return value
+
+
+class Drug(_Strict):
+    id: str
+    drug_class: str
+    role: Literal["target", "backbone"]
+    products: tuple[Product, ...] = Field(min_length=1)
+
+
+class Document(_Strict):
+    id: str
+    file: str
+    doc_type: Literal["criteria_policy", "pa_list", "cms_page", "fda_label"]
+    format: Literal["html", "pdf", "spl_xml"]
+    payer: str | None = None
+    exclude_sections: tuple[str, ...] = ()
+    include_sections: tuple[str, ...] = ()
+
+
+class Coverage(_Strict):
+    plan: str
+    drug: str
+    document: str
+
+
+class Catalog(_Strict):
+    payers: tuple[Payer, ...]
+    drugs: tuple[Drug, ...]
+    documents: tuple[Document, ...]
+    coverage: tuple[Coverage, ...] = ()
+
+    @field_validator("coverage", mode="before")
+    @classmethod
+    def _empty_coverage(cls, value: object) -> object:
+        return () if value is None else value  # an empty `coverage:` key means none
+
+    @property
+    def plans(self) -> list[Plan]:
+        return [
+            p.model_copy(update={"payer_id": payer.id})
+            for payer in self.payers
+            for p in payer.plans
+        ]
+
+    def plan(self, plan_id: str) -> Plan:
+        return next(p for p in self.plans if p.id == plan_id)
+
+    def document(self, document_id: str) -> Document:
+        return next(d for d in self.documents if d.id == document_id)
+
+    def drug_for_code(self, code: str) -> Drug | None:
+        normalised = code.strip().upper()
+        return next((d for d in self.drugs for p in d.products if p.hcpcs == normalised), None)
+
+    def product_for_code(self, code: str) -> Product | None:
+        normalised = code.strip().upper()
+        return next((p for d in self.drugs for p in d.products if p.hcpcs == normalised), None)
+
+    def covering_document(self, plan_id: str, drug_id: str) -> str | None:
+        return next(
+            (c.document for c in self.coverage if c.plan == plan_id and c.drug == drug_id), None
+        )
+
+
+def _check_unique(kind: str, values: list[str]) -> None:
+    seen: set[str] = set()
+    for value in values:
+        if value in seen:
+            raise CatalogError(f"duplicate {kind} {value!r}")
+        seen.add(value)
+
+
+def _check_references(catalog: Catalog) -> None:
+    _check_unique("payer id", [p.id for p in catalog.payers])
+    _check_unique("plan id", [p.id for p in catalog.plans])
+    _check_unique("drug id", [d.id for d in catalog.drugs])
+    _check_unique("document id", [d.id for d in catalog.documents])
+    _check_unique("coverage entry", [f"{c.plan} × {c.drug}" for c in catalog.coverage])
+    payer_ids = {p.id for p in catalog.payers}
+    plan_ids = {p.id for p in catalog.plans}
+    drug_ids = {d.id for d in catalog.drugs}
+    doc_ids = {d.id for d in catalog.documents}
+    seen: dict[str, str] = {}
+    for drug in catalog.drugs:
+        for product in drug.products:
+            if product.hcpcs in seen:
+                raise CatalogError(
+                    f"HCPCS {product.hcpcs} appears twice ({seen[product.hcpcs]} and {drug.id})"
+                )
+            seen[product.hcpcs] = drug.id
+    for doc in catalog.documents:
+        if doc.payer is not None and doc.payer not in payer_ids:
+            raise CatalogError(f"document {doc.id} names unknown payer {doc.payer!r}")
+    for cov in catalog.coverage:
+        for kind, value, known in (
+            ("plan", cov.plan, plan_ids),
+            ("drug", cov.drug, drug_ids),
+            ("document", cov.document, doc_ids),
+        ):
+            if value not in known:
+                raise CatalogError(f"coverage names unknown {kind} {value!r}")
+
+
+def load_catalog(path: Path = DEFAULT_CATALOG_PATH) -> Catalog:
+    if not path.is_file():
+        raise CatalogError(f"catalog file not found: {path}")
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        catalog = Catalog.model_validate(data)
+    except (yaml.YAMLError, ValidationError) as exc:
+        raise CatalogError(f"invalid catalog {path.name}: {exc}") from None
+    _check_references(catalog)
+    return catalog

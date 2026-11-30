@@ -8,8 +8,8 @@ cd "$(dirname "$0")/.."
 echo "== backend =="
 (
   cd backend
-  uv run ruff check .
-  uv run ruff format --check .
+  uv run ruff check . ../scripts
+  uv run ruff format --check . ../scripts
   uv run mypy app
   uv run pytest -q
 )

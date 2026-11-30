@@ -84,6 +84,28 @@ class LlmSettings(BaseModel):
     providers: list[ProviderConfig] = Field(default_factory=list)
 
 
+class EmbeddingSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model: str = "BAAI/bge-small-en-v1.5"
+    dim: int = Field(default=384, gt=0)
+
+
+class RetrievalSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    chunk_chars: int = Field(default=1200, gt=0)
+    chunk_overlap: int = Field(default=200, ge=0)
+    candidates: int = Field(default=20, gt=0)
+    min_similarity: float = Field(default=0.6, gt=0, lt=1)
+
+    @model_validator(mode="after")
+    def _overlap(self) -> Self:
+        if self.chunk_overlap >= self.chunk_chars:
+            raise ValueError("chunk_overlap must be smaller than chunk_chars")
+        return self
+
+
 class Settings(BaseModel):
     # Unknown keys are errors, so a misspelt flag can't silently fall back to its default.
     model_config = ConfigDict(extra="forbid")
@@ -100,6 +122,8 @@ class Settings(BaseModel):
     log_file: Path = REPO_ROOT / "logs" / "app.jsonl"
     confidence: Thresholds
     llm: LlmSettings = Field(default_factory=LlmSettings)
+    embeddings: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
+    retrieval: RetrievalSettings = Field(default_factory=RetrievalSettings)
 
     def api_key(self, env_name: str) -> SecretStr | None:
         field = API_KEY_FIELDS.get(env_name)

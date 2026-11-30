@@ -14,6 +14,9 @@ dependencies = [
     "structlog==26.1.0",
     "pyyaml==6.0.3",
     "openai==3.60.0",
+    "fastembed==0.9.1",
+    "pypdf==7.2.0",
+    "beautifulsoup4==4.15.0",
 ]
 
 [dependency-groups]
@@ -44,7 +47,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "S"]
 ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S105", "S106", "S108"]
+"tests/**" = ["S105", "S106", "S108", "E501"]  # long fixture strings are fine in tests
 "migrations/**" = ["E501"]
 
 [tool.mypy]
