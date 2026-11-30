@@ -718,6 +718,12 @@ so that **no PA request leaves the practice without a person's approval**, nothi
 9. **Robust.** *Given* the API fails, *then* an error message is shown, not a crash. *Given* a case is Checking, *then* the screen updates by itself until the case settles.
 10. **Coverage page.** *Given* the registry, *then* the Coverage page shows payer × plan × drug with document, version, retrieved date and review state.
 
+**Added 2026-11-30 (PR #18 review against Tasks 8–11 as built):**
+
+11. **Scenario cards show cancer and expected path.** *Given* the Simulate EHR order dialog, *then* each demo scenario card shows its `cancer` and `expected_path` from `/simulation/scenarios` (Task 9 AC8), not only the title.
+12. **Resubmit a pended case.** *Given* a Pended case, *then* the actions panel shows **Resubmit** with a required "Information for the insurer" text box (Task 10 AC8, `POST /cases/{id}/resubmit`); the Resubmit button is disabled while the text is blank or only spaces. Approve is shown only for Ready-for-review cases.
+13. **Cautions shown.** *Given* a criterion result with a `caution`, *then* the case detail shows it next to that result, labelled as the reviewer's note (Task 8 AC10). A result without one shows nothing extra.
+
 **Test cases (Vitest + Testing Library)**
 - AC1: queue fields; empty state
 - AC2: PA needed? with citation; criterion citations with version and as-of date; plan-in-program flag and note
@@ -729,6 +735,9 @@ so that **no PA request leaves the practice without a person's approval**, nothi
 - AC8: the acting user is sent on writes
 - AC9: API error → message; Checking polls until it settles
 - AC10: coverage rows
+- AC11: each demo card shows its cancer and expected path from `/simulation/scenarios`
+- AC12: the information box is required; Resubmit disabled while blank or only spaces; the POST body and acting user; a 409 shown as an alert; Approve not shown on a Pended case, and Resubmit not shown on a Ready one
+- AC13: a caution is shown and labelled as the reviewer's note (also on a Not met result); nothing extra without one
 
 **Done when:** the whole demo (PRD §8) can be run in the browser: simulate an order, watch it settle, review the case and its citations, act on it, and read the audit trail, with every simulation clearly labelled.
 

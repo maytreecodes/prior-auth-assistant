@@ -47,6 +47,10 @@ _None right now._
    - **Follow-ups from the Task 11 `tech-lead` (advisory, not done):** the retry audit step could quote the original cited drift reason; drift branches have no log lines; nothing checks that `molecule` names a real drug (a typo would silently change the citation); `compare_regimens`' `molecule_of` could be required; the drift alert stores HCPCS codes in `outbox.drug_id`.
    - **Proposal (design doc):** `docs/02-design.md` says approvals are "Seeded for G5"; the seeds are demo case 5 and G6.
    - **(Added 2026-11-30, round 2) A new product code for the same medicine is a "product code change", not a "new drug".** Examples: Keytruda J9271 → Keytruda Qlex J9277, or Avastin J9035 → Mvasi Q5107. It's still drift (the approval covers specific codes), but the alert cites the payer's PA-list row for the new code (UHC: "Injectable chemotherapy drugs (J9000-J9999)"). UHC's "Adding a new injectable chemotherapy drug… will require new authorization" is cited only when a different medicine is added. A new optional `molecule` field in `config/payers.yaml` links Keytruda Qlex to pembrolizumab. This is a policy reading: confirm it.
+10. **PR 12 (`feat/12-ui`), UI status after round 2 (2026-11-30):**
+    - **Done this round:** the scenario cards show the cancer and expected path; a pended case has a Resubmit form; reviewer cautions show next to their criterion.
+    - **Still waiting on your decisions:** custom orders have no payer choice (proposal REVIEW_QUEUE 2c: filter patients by payer); payer display names and the custom-order regimen list are hard-coded in the UI (proposal 2d: `GET /simulation/regimens`).
+    - **No longer applies:** the earlier note about reviewing the criteria files before a full run. You signed them off, so live cases run end to end.
 
 ## ✅ Resolved
 

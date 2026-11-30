@@ -1,0 +1,16 @@
+[
+  {
+    "payer_id": "aetna",
+    "plan_id": "aetna-commercial",
+    "drug_id": "pembrolizumab",
+    "document_id": "aetna-cpb-0890",
+    "title": "CPB 0890",
+    "version": "Last review 10/27/2026",
+    "url": "https://x",
+    "retrieved": "2026-11-29",
+    "document_status": "current",
+    "criteria_status": "refused_unreviewed",
+    "reviewed_by": null,
+    "reviewed_on": null
+  }
+]
