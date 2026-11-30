@@ -25,6 +25,19 @@ _None right now._
    - **Still open from round 1:** "resolve to Ready" can't push unverified results to the insurer (the case must be re-checked or fixed first). Would you rather allow a recorded human override?
    - **Follow-up (tech-lead advisory):** refused actions (409s on hand-off, resubmit, decision, resolve) leave no log line; add `handoff_refused`-style warnings with `case_id` and a reason code.
    - **Proposal:** add `POST /cases/{id}/resubmit` and the existing `POST /cases/{id}/resolve` to the design §12 API table (`docs/02-design.md`). They're in the task list but not the design table. Claude hasn't edited the approved design.
+2f. **Task 13 golden set (new PR): expected outcomes to confirm.** The `test-author` wrote `evals/golden/G01.yaml` to `G15.yaml` from the PRD, the signed-off criteria, the PA lists and the patient overlays, before any code ran. These expectations need your reading:
+   - **G08 (conflicting EGFR results):** the drivers criterion is expected **Unknown**. Today the model may mark it met, and the case still reaches human review through conflict detection. Should conflicting evidence force Unknown on that criterion?
+   - **G07 and G05/G14 (product rules on a Mvasi order):** with Mvasi ordered, the code marks *every* rule that names Mvasi as preferred as met, including Aetna's rules about Avastin, Jobevne, Vegzelma and Zirabev. Should a rule about another product appear on a Mvasi request at all?
+   - **G10 (unsupported drug, nivolumab):** PA needed is expected *undecided*. Today Aetna's list says "not on the list", but real Aetna lists Opdivo among PD1/PDL1 drugs.
+   - **G09 (unsupported insurer):** expects no drugs evaluated. **G03 (no attestation in the chart):** expects *Not met*; *Missing evidence* is also defensible. **G15 (Pemfexy):** expects human review, because there are no pemetrexed criteria.
+   - **G06 drift citation:** expects the citation to mention J9277.
+2g. **Task 13 live golden run (2026-11-30, NIM): your decision on the timeout.** Result: path 11/15, criteria 9/15, PA needed 42/45 (per drug), invented criteria 0, mean 62 s (max 90 s). **Every Aetna Keytruda IV case (G01, G11, G12, G13, G15) came back with all criteria Unknown.** Diagnosis: the model call timed out. That prompt is the longest, the free NIM model takes about 90 s on it, and `timeout_seconds` is 90. A rerun of G01 passed (Ready for review) in 89.3 s. Not a logic bug. Options:
+   - raise `llm.timeout_seconds` in `config/settings.yaml` (e.g. to 150)
+   - let evals use the fallback chain (NIM, then OpenRouter), as production does
+   - accept and record it
+
+   Also to fix later (Task 13 `tech-lead` advisory): the eval's "invented" and "rejected citations" counts match the start of free-text verification notes written in the app; move those notes to named reason codes shared by the app and the eval.
+   Also to fix later: a timed-out model call is labelled "parse failure" on the criteria (`app/workflow/evaluate.py`), which misled this diagnosis; it should say the provider was unavailable. The other failures (G08 drivers, G10 PA for the chemo drugs) are the open expectation questions in 2f.
 3. **Optional:** install the frontend-design plugin (`/plugin`) for a UI polish pass.
 4. **PR 01 (`feat/01-skeleton`), small things to confirm:**
    - Four helper packages were added beyond the pinned list in the design (`uvicorn`, `pyyaml`, `httpx`, `types-pyyaml`). They're needed to run the planned commands and read the YAML config.

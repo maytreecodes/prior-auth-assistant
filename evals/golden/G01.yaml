@@ -1,0 +1,27 @@
+id: G01
+title: "Demo 1: Aetna metastatic nonsquamous NSCLC, carboplatin + pemetrexed + pembrolizumab"
+kind: order
+scenario: demo-1
+tests_unknown: false
+expected:
+  status: READY_FOR_REVIEW
+  drugs:
+    - hcpcs: J9045  # carboplatin
+      pa_required: false
+    - hcpcs: J9305  # pemetrexed (generic)
+      pa_required: false
+    - hcpcs: J9271  # Keytruda
+      pa_required: true
+      criteria:
+        II.U.1-stage: met
+        II.U.1-drivers: met
+        II.U.1.c: met
+        I.B: not_met
+notes: >-
+  PRD §6 demo 1: pembrolizumab meets CPB 0890 §II.U.1.c; carboplatin and pemetrexed are
+  "No PA needed". PA: data/pa-requirements/aetna-commercial.yaml (J9271 listed; J9045 and J9305
+  fall to the default "not on the list"). Criteria: data/criteria/aetna-cpb-0890--pembrolizumab.yaml,
+  indication nsclc-nonsquamous-pemetrexed-platinum (II.U.1-stage, II.U.1-drivers, II.U.1.c) and
+  exclusion I.B. Chart (overlay demo-1): Stage IV, nonsquamous adenocarcinoma, EGFR/ALK/ROS1/RET
+  not detected, pemetrexed + carboplatin ordered, no prior PD-1 therapy, so exclusion I.B does not
+  apply (not_met).

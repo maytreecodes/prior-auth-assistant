@@ -1,0 +1,25 @@
+id: G08
+title: "Aetna NSCLC with conflicting EGFR results (tissue negative, liquid biopsy exon 19 deletion)"
+kind: order
+scenario: g8-conflicting-egfr
+tests_unknown: true
+expected:
+  status: NEEDS_HUMAN_REVIEW
+  drugs:
+    - hcpcs: J9045
+      pa_required: false
+    - hcpcs: J9305
+      pa_required: false
+    - hcpcs: J9271
+      pa_required: true
+      criteria:
+        II.U.1-stage: met
+        II.U.1-drivers: unknown
+        II.U.1.c: met
+        I.B: not_met
+notes: >-
+  PRD §9 G8: conflicting chart data → Needs human review. Overlay g8: EGFR "not detected" (tissue
+  NGS, 2026-09-15) and "exon 19 deletion detected" (plasma ctDNA, 2026-11-10); ALK/ROS1/RET not
+  detected. The drivers criterion (CPB 0890 II.U.1, "no EGFR exon 19 deletions ...") cannot be
+  decided from conflicting results, so it is expected Unknown rather than a guess; the other
+  criteria are as in G01.

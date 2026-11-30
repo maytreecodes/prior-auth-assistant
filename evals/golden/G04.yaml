@@ -1,0 +1,20 @@
+id: G04
+title: "Demo 4: Traditional Medicare CRC, FOLFOX + Zirabev"
+kind: order
+scenario: demo-4
+tests_unknown: false
+expected:
+  status: NO_PA_REQUIRED
+  drugs:
+    - hcpcs: J9263
+      pa_required: false
+    - hcpcs: J0640
+      pa_required: false
+    - hcpcs: J9190
+      pa_required: false
+    - hcpcs: Q5118  # Zirabev
+      pa_required: false
+notes: >-
+  PRD §6 demo 4: "No PA required" by plan rule. data/pa-requirements/medicare-traditional.yaml has
+  no rules and defaults to required: false (citation of absence: no CMS FFS PA program covers
+  office-infused cancer drugs). No criteria are evaluated.
