@@ -48,6 +48,11 @@ class OverlayError(Exception):
     pass
 
 
+def is_demo_case(case_id: str) -> bool:
+    """The 5 PRD demo cases (demo-1..demo-5): listed first, and must say their expected path."""
+    return case_id.startswith("demo-")
+
+
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -115,6 +120,8 @@ class OrderSpec(_Strict):
 class Overlay(_Strict):
     case_id: str
     title: str
+    # What the demo should show, in plain words (PRD §6), for the "Simulate EHR order" cards.
+    expected_path: str | None = Field(default=None, pattern=r"\S")  # not blank
     profile: Profile
     coverage: CoverageSpec
     conditions: tuple[ConditionSpec, ...] = ()
@@ -122,6 +129,12 @@ class Overlay(_Strict):
     documents: tuple[DocumentSpec, ...] = ()
     medication_statements: tuple[MedicationStatementSpec, ...] = ()
     order: OrderSpec | None = None
+
+    @model_validator(mode="after")
+    def _demo_has_expected_path(self) -> "Overlay":
+        if is_demo_case(self.case_id) and self.expected_path is None:
+            raise ValueError(f"{self.case_id}: a demo case needs expected_path")
+        return self
 
     @model_validator(mode="after")
     def _unique_ids(self) -> "Overlay":
@@ -365,6 +378,9 @@ def build_all(
         index[overlay.case_id] = {
             "patient_id": pid,
             "title": overlay.title,
+            # Overlays list the cancer first; the scenario card relies on that.
+            "cancer": overlay.conditions[0].display if overlay.conditions else None,
+            "expected_path": overlay.expected_path,
             "payer": overlay.coverage.payer,
             "plan": overlay.coverage.plan,
             "drugs": [d.drug for d in overlay.order.drugs] if overlay.order else [],

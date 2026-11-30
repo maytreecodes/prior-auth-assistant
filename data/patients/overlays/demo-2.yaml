@@ -3,6 +3,7 @@
 # so the agent should draft a document request to the outside lab.
 case_id: demo-2
 title: "Aetna · metastatic colorectal cancer · pembrolizumab (MSI/MMR result pending at outside lab)"
+expected_path: "Needs documents: the MSI/MMR result is requested from the outside lab"
 profile: {min_age: 40, max_age: 64}
 coverage: {payer: aetna, plan: aetna-commercial, member_id: SYN-AET-0002, plan_in_program: true}
 conditions:

@@ -9,6 +9,7 @@ from app.adapters.embeddings.local import LocalEmbedder
 from app.adapters.rag.pg_retriever import PgPolicyRetriever
 from app.ingest.chunking import Chunk
 from app.ingest.ingest import store_chunks
+from app.ports.policy import PolicyDocumentInfo
 
 pytestmark = pytest.mark.integration
 
@@ -118,3 +119,59 @@ def test_get_chunk_returns_verbatim_text_or_none(retriever: PgPolicyRetriever) -
     assert chunk.text.startswith("Mvasi (bevacizumab-awwb) is the preferred")
     assert chunk.section == "Preferred products"
     assert retriever.get_chunk("pol-b#99") is None
+
+
+# ---- Task 8 AC8/AC9: a document's chunks in order, and its source-register row
+
+
+def _add_ordered_document(engine: Engine, embedder: LocalEmbedder) -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO policy_documents (id, doc_type, title, version, url, retrieved,"
+                " local_file, format, status) VALUES ('pol-c', 'criteria_policy', 'pol-c',"
+                " 'Effective 01/01/2026', 'https://policies.example.test/pol-c', '2026-11-20',"
+                " 'pol-c', 'pdf', 'current')"
+            )
+        )
+    # Ids sort differently from the document order (seq), so ordering by id would be wrong.
+    chunks = [
+        Chunk(id="pol-c#z", document_id="pol-c", section="Intro", page=1, seq=0, text="First."),
+        Chunk(id="pol-c#a", document_id="pol-c", section="Criteria", page=2, seq=1, text="Second."),
+        Chunk(id="pol-c#m", document_id="pol-c", section="Criteria", page=3, seq=2, text="Third."),
+    ]
+    store_chunks(engine, embedder, chunks)
+
+
+def test_document_chunks_come_back_in_document_order(
+    retriever: PgPolicyRetriever, clean_engine: Engine, embedder: LocalEmbedder
+) -> None:
+    _add_ordered_document(clean_engine, embedder)
+    chunks = retriever.document_chunks("pol-c")
+    assert [c.id for c in chunks] == ["pol-c#z", "pol-c#a", "pol-c#m"]
+    assert [(c.section, c.page, c.text) for c in chunks] == [
+        ("Intro", 1, "First."),
+        ("Criteria", 2, "Second."),
+        ("Criteria", 3, "Third."),
+    ]
+    assert all(c.document_id == "pol-c" for c in chunks)
+
+
+def test_document_chunks_of_an_unknown_or_empty_document_is_empty(
+    retriever: PgPolicyRetriever,
+) -> None:
+    assert retriever.document_chunks("no-such-document") == []
+
+
+def test_document_info_reads_the_source_register_row(
+    retriever: PgPolicyRetriever, clean_engine: Engine, embedder: LocalEmbedder
+) -> None:
+    _add_ordered_document(clean_engine, embedder)
+    assert retriever.document_info("pol-c") == PolicyDocumentInfo(
+        id="pol-c",
+        version="Effective 01/01/2026",
+        url="https://policies.example.test/pol-c",
+        retrieved="2026-11-20",
+    )
+    assert retriever.document_info("pol-a") == PolicyDocumentInfo("pol-a", None, None, None)
+    assert retriever.document_info("no-such-document") is None

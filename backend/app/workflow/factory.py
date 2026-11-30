@@ -8,6 +8,7 @@ from app.adapters.chart.mock import MockChart, MockEligibility
 from app.adapters.criteria.file_store import FileCriteriaStore
 from app.adapters.llm.factory import build_chain
 from app.adapters.pa_requirements import FilePaRequirements
+from app.adapters.rag.pg_retriever import PgPolicyRetriever
 from app.config import REPO_ROOT, Settings
 from app.db.case_store import DbRecorder
 from app.registry.catalog import load_catalog
@@ -45,4 +46,6 @@ def build_deps(settings: Settings, engine: Engine) -> WorkflowDeps:
         ),
         llm_backend=build_chain(settings),
         recorder=DbRecorder(engine),
+        # Reads chunks only; the workflow never searches, so no embedding model is loaded.
+        retriever=PgPolicyRetriever(engine, None, min_similarity=settings.retrieval.min_similarity),
     )

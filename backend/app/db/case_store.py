@@ -222,9 +222,9 @@ def _insert_drugs(conn: Connection, result: CaseRunResult) -> None:
                 text(
                     "INSERT INTO criterion_results (case_drug_id, criterion_id, kind,"
                     " criterion_text, status, verified, structured_evidence, policy_citation,"
-                    " chart_citations, reasons, verification_note) VALUES (:drug, :cid, :kind,"
-                    " :ctext, :status, :verified, :structured, CAST(:policy AS jsonb),"
-                    " CAST(:charts AS jsonb), :reasons, :note)"
+                    " chart_citations, reasons, verification_note, caution) VALUES (:drug,"
+                    " :cid, :kind, :ctext, :status, :verified, :structured,"
+                    " CAST(:policy AS jsonb), CAST(:charts AS jsonb), :reasons, :note, :caution)"
                 ),
                 {
                     "drug": drug_row,
@@ -238,6 +238,7 @@ def _insert_drugs(conn: Connection, result: CaseRunResult) -> None:
                     "charts": json.dumps([asdict(c) for c in r.charts]),
                     "reasons": r.reasons,
                     "note": r.verification_note,
+                    "caution": r.caution,
                 },
             )
 

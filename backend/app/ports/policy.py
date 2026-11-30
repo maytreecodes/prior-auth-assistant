@@ -16,6 +16,16 @@ class PolicyChunk:
 
 
 @dataclass(frozen=True)
+class PolicyDocumentInfo:
+    """A document's source-register row: what a citation of it shows (design §6.3)."""
+
+    id: str
+    version: str | None
+    url: str | None
+    retrieved: str | None
+
+
+@dataclass(frozen=True)
 class RetrievedChunk:
     chunk: PolicyChunk
     score: float
@@ -30,3 +40,9 @@ class PolicyRetriever(Protocol):
     ) -> list[RetrievedChunk]: ...
 
     def get_chunk(self, chunk_id: str) -> PolicyChunk | None: ...
+
+    def document_chunks(self, document_id: str) -> list[PolicyChunk]:
+        """Every chunk of a current document, in document order. Empty if it has none."""
+        ...
+
+    def document_info(self, document_id: str) -> PolicyDocumentInfo | None: ...

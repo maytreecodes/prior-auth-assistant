@@ -7,6 +7,7 @@ the policy; "…" may shorten it, but the remaining fragments must appear in ord
 
 import re
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal, Self
@@ -81,6 +82,19 @@ class Criterion(_Strict):
     evidence_needed: tuple[str, ...] = Field(min_length=1)
     defers_to: Literal["nccn"] | None = None
     fda_label_ref: FdaLabelRef | None = None
+    # The catalog document `text` and `human_review_if` quote; None = the file's policy_id.
+    document: str | None = Field(default=None, min_length=1)
+    # A verbatim policy exception: if the chart shows it, the criterion is Unknown (human review).
+    human_review_if: str | None = None
+    # A reviewer's note shown with the result. Not a policy quote, so never quote-checked.
+    caution: str | None = None
+
+    @field_validator("human_review_if", "caution")
+    @classmethod
+    def _not_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("must not be empty; leave the field out instead")
+        return value
 
     @field_validator("evidence_needed")
     @classmethod
@@ -284,6 +298,39 @@ def review_state(reviewed_by: str | None, reviewed_on: object) -> str:
     return "incomplete"
 
 
-def unverified_quotes(criteria: CriteriaSet, document_text: str) -> list[str]:
-    """IDs of criteria whose text is not a verbatim quote of the policy document."""
-    return [c.id for c in criteria.all_criteria() if not quote_found(c.text, document_text)]
+@dataclass(frozen=True)
+class QuoteCheck:
+    """One quote in a criteria file and the catalog document it must appear in verbatim."""
+
+    criterion_id: str
+    document_id: str
+    text: str
+    field: Literal["text", "human_review_if", "fda_label_ref"]
+
+
+def quote_checks(criteria: CriteriaSet) -> list[QuoteCheck]:
+    """Every quote to verify: each `text` and `human_review_if` (in the criterion's document,
+    default the file's policy) and each FDA-label stand-in quote (in its label)."""
+    checks: list[QuoteCheck] = []
+    for c in criteria.all_criteria():
+        document = c.document or criteria.policy_id
+        checks.append(QuoteCheck(c.id, document, c.text, "text"))
+        if c.human_review_if is not None:
+            checks.append(QuoteCheck(c.id, document, c.human_review_if, "human_review_if"))
+        ref = c.fda_label_ref
+        if ref is not None:
+            checks.append(QuoteCheck(c.id, ref.document, ref.text, "fda_label_ref"))
+    return checks
+
+
+def unverified_quotes(
+    criteria: CriteriaSet, document_text: Callable[[str], str | None]
+) -> list[QuoteCheck]:
+    """Quotes not found verbatim. `document_text` returns a document's full text, or None when
+    the document is unknown or not usable, which fails every quote that cites it."""
+    failed = []
+    for check in quote_checks(criteria):
+        text = document_text(check.document_id)
+        if text is None or not quote_found(check.text, text):
+            failed.append(check)
+    return failed

@@ -2,6 +2,7 @@
 # carboplatin + pemetrexed + pembrolizumab, no driver mutations documented. Also golden G1/G13.
 case_id: demo-1
 title: "Aetna · metastatic nonsquamous NSCLC · carboplatin + pemetrexed + pembrolizumab"
+expected_path: "Ready for review"
 profile: {min_age: 45, max_age: 64}
 coverage: {payer: aetna, plan: aetna-commercial, member_id: SYN-AET-0001, plan_in_program: true}
 conditions:

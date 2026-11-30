@@ -2,6 +2,7 @@
 # biosimilar (Zirabev). No CMS PA program covers these drugs (citation of absence).
 case_id: demo-4
 title: "Traditional Medicare · metastatic colorectal cancer · FOLFOX + Zirabev"
+expected_path: "No PA required (traditional Medicare)"
 profile: {min_age: 66, max_age: 85}
 coverage: {payer: cms, plan: medicare-traditional, plan_type: traditional_medicare, member_id: SYN-MCR-0004, plan_in_program: false}
 conditions:
