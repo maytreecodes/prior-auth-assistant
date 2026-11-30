@@ -1,0 +1,12 @@
+id: G09
+title: "Unsupported insurer (Cigna)"
+kind: order
+scenario: g9-unsupported-payer
+tests_unknown: true
+expected:
+  status: NEEDS_HUMAN_REVIEW
+  drugs: []
+notes: >-
+  PRD §9 G9: unsupported insurer → Needs human review. config/payers.yaml has no Cigna plan and
+  data/pa-requirements has no Cigna list, so no PA decision and no criteria can be made; the case
+  stops before the PA step (FR-3, Task 8 AC3: no LLM call).

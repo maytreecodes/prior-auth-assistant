@@ -1,0 +1,18 @@
+id: G10
+title: "Unsupported drug: Aetna NSCLC with nivolumab + chemotherapy"
+kind: order
+scenario: g10-unsupported-drug
+tests_unknown: true
+expected:
+  status: NEEDS_HUMAN_REVIEW
+  drugs:
+    - hcpcs: J9045
+      pa_required: false
+    - hcpcs: J9305
+      pa_required: false
+    - hcpcs: J9299  # nivolumab: not a supported drug
+      pa_required: null
+notes: >-
+  PRD §9 G10: unsupported drug → Needs human review. Nivolumab (J9299) is not a drug in
+  config/payers.yaml and has no criteria file, so its PA need is not decided (null) rather than
+  read from the Aetna list's default. Carboplatin and generic pemetrexed are not on the Aetna list.

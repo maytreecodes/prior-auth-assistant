@@ -21,6 +21,10 @@ class BuiltChain(ProviderChain):
         return [b.name for b in self._typed_backends()]
 
     @property
+    def models(self) -> list[str]:
+        return [b.model for b in self._typed_backends()]
+
+    @property
     def reasoning_efforts(self) -> list[str | None]:
         return [b.reasoning_effort for b in self._typed_backends()]
 
