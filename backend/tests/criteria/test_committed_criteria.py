@@ -4,6 +4,7 @@ gitignored policy files, so it runs in the registry sync and scripts/check_crite
 from pathlib import Path
 
 import pytest
+import yaml
 
 from app.adapters.criteria.file_store import FileCriteriaStore
 from app.config import REPO_ROOT
@@ -12,6 +13,12 @@ from app.registry.catalog import load_catalog
 
 CRITERIA_DIR = REPO_ROOT / "data" / "criteria"
 FILES = sorted(CRITERIA_DIR.glob("*.yaml"))
+
+
+def review_marks(path: Path) -> dict[str, str]:
+    """The sign-off fields that are set in a criteria file (empty when it is unreviewed)."""
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return {k: str(raw[k]) for k in ("reviewed_by", "reviewed_on") if raw.get(k) is not None}
 
 
 def _load(path: Path):  # type: ignore[no-untyped-def]
@@ -68,3 +75,26 @@ def test_demo_case_regimens_select_the_expected_indications() -> None:
         "crc", None, {"bevacizumab", "oxaliplatin", "fluorouracil", "leucovorin"}, "bevacizumab"
     )
     assert select_indication(uhc_bev, folfox).id == "crc"
+
+
+# Task 4, AC6: the committed criteria stay unreviewed until Maitri signs them off. Claude never
+# sets reviewed_by / reviewed_on (CLAUDE.md). When Maitri signs a file off, she updates the
+# expectation below in the same commit.
+
+
+@pytest.mark.parametrize("path", FILES, ids=[p.name for p in FILES])
+def test_ac6_committed_criteria_stay_unreviewed_until_maitri_signs_off(path: Path) -> None:
+    marked = review_marks(path)
+    assert marked == {}, (
+        f"{path.name} is marked reviewed ({marked}). Only Maitri signs criteria off; "
+        "she updates this test in her sign-off commit."
+    )
+
+
+def test_ac6_a_file_marked_reviewed_is_caught(tmp_path: Path) -> None:
+    signed = tmp_path / "x--y.yaml"
+    signed.write_text("policy_id: x\nreviewed_by: someone\nreviewed_on: 2026-11-29\n", "utf-8")
+    assert review_marks(signed) == {"reviewed_by": "someone", "reviewed_on": "2026-11-29"}
+    half = tmp_path / "x--z.yaml"
+    half.write_text("policy_id: x\nreviewed_by: null\nreviewed_on: 2026-11-29\n", "utf-8")
+    assert review_marks(half) == {"reviewed_on": "2026-11-29"}

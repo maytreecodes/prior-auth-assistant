@@ -250,11 +250,11 @@ A task is done only when **all** of these are true:
 
 **Test cases**
 - AC1: missing field → rejected; duplicate ID → rejected
-- AC2: automated verbatim check over every criterion in every file
+- AC2: automated verbatim check over every criterion in every file. The policy source files are gitignored, so this check runs in the registry sync (which refuses a file whose quotes don't match) and in `scripts/check_criteria.py` on a machine that has the policies, not in CI (Maitri's decision, 2026-11-29, PR #9 review).
 - AC3: null → refused; demo switch → tagged; `reviewed_on` missing → refused
 - AC4: NSCLC non-squamous combination picked; no match → `NoMatchingIndication`
 - AC5: UHC `fda_label_ref` resolves to a committed excerpt
-- AC6: a test asserts committed files have `reviewed_by: null`
+- AC6: a test asserts committed files have `reviewed_by: null`. Maitri updates that test in her sign-off commit.
 
 **Done when:** the criteria files for all four policy × drug pairs are committed, pass the verbatim check and are waiting for Maitri's sign-off. Until she signs, the system refuses them (or, with her demo switch on, uses them and flags every result).
 
