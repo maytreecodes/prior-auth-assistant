@@ -407,6 +407,7 @@ Migrations use Alembic. A `scripts/reset_demo.py` resets the database to its see
 | `GET /logs?case_id=…&level=…&since=…` | Recent structured log lines, filtered. **Dev/demo only**: enabled by `expose_logs_api` in config (on by default in the prototype, off in production). See §14. |
 | `GET /cases`, `GET /cases/{id}` | Work queue and case detail (drugs, criteria, citations, confidence, plan-in-program note) |
 | `GET /cases/{id}/outbox`, `GET /cases/{id}/audit` | Outbox tab and audit trail tab |
+| `GET /cases/{id}/order`, `GET /cases/{id}/chart` | Order & chart tab (Task 22): the stored EHR order event with registry product names, and the patient's chart through the chart port. Read-only. |
 | `POST /cases/{id}/nccn-confirmations` | Tick the NCCN checkbox for one criterion result |
 | `POST /cases/{id}/approve-handoff` | Approve and hand off to MockCoverMyMeds (blocked while a stand-in is unconfirmed) |
 | `POST /outbox/{id}/send` | Coordinator sends a reviewed draft |

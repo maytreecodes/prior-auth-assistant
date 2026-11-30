@@ -196,3 +196,19 @@ export type Health = { status: string; db: string; demo_allow_unreviewed_criteri
 export type SimulatedOrder = { case_id: string; duplicate: boolean; event: Record<string, unknown> };
 
 export type ActionResult = { status: string; reference?: string | null };
+
+/** GET /cases/{id}/order (Task 22): the EHR order event the case was opened from. */
+export type CaseOrder = {
+  event_id: string;
+  kind: "order" | "regimen_change";
+  patient_id: string;
+  ordered_on: string;
+  drugs: { hcpcs: string; dose: string | null; product_name: string | null }[];
+  replaces_case_id: string | null;
+};
+
+/** A FHIR resource as stored: only `resourceType` is guaranteed; the UI reads fields defensively. */
+export type FhirResource = { resourceType: string; [key: string]: unknown };
+
+/** GET /cases/{id}/chart (Task 22): the patient's FHIR bundle, as the chart port returned it. */
+export type FhirBundle = { resourceType: string; entry?: { resource?: FhirResource }[]; [key: string]: unknown };

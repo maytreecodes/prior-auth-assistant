@@ -7,8 +7,10 @@ import type {
   ActionResult,
   Audit,
   CaseDetail,
+  CaseOrder,
   CoverageRow,
   DemoUser,
+  FhirBundle,
   Health,
   LogLine,
   OutboxItem,
@@ -54,6 +56,16 @@ export const useOutbox = (caseId: string) =>
   useQuery({
     queryKey: ["case", caseId, "outbox"],
     queryFn: () => api.get<OutboxItem[]>(`/cases/${encodeURIComponent(caseId)}/outbox`),
+  });
+export const useOrder = (caseId: string) =>
+  useQuery({
+    queryKey: ["case", caseId, "order"],
+    queryFn: () => api.get<CaseOrder>(`/cases/${encodeURIComponent(caseId)}/order`),
+  });
+export const useChart = (caseId: string) =>
+  useQuery({
+    queryKey: ["case", caseId, "chart"],
+    queryFn: () => api.get<FhirBundle>(`/cases/${encodeURIComponent(caseId)}/chart`),
   });
 export const useLogs = (caseId: string) =>
   useQuery({

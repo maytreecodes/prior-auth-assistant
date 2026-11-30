@@ -14,6 +14,10 @@ What needs Maitri's review or decision. Claude updates this after every build ta
 ## 🟡 When you're back
 
 1. Done 2026-11-30: the stack and #24 are merged (see Resolved).
+2r. **Task 22 Order & chart tab (PR for `feat/24-order-and-chart`, added 2026-11-30): three small build choices, yours to keep or change.**
+   - The patient's age is counted to today, not to the order date.
+   - The order's raw JSON includes product names added from the drug registry, and says so in its title. The rest is the stored event as received.
+   - Viewing a chart writes one log line, `chart_viewed`, with only the case ID.
 2q. **Task 21 plain-language case screen (PR for `feat/23-plain-case-screen`, added 2026-11-30): please skim.**
    - **The 27 plain rule names** in `config/criteria-labels.yaml`. They're display-only, and the policy wording stays under "Show proof". They're still clinical wording you haven't reviewed. The `reviewer` corrected 12 that left out parts of the rule (e.g. "or a medical reason", "or testing wasn't possible", "up to 24 months").
    - **Exclusion wording (Claude's addition to AC2):** an exclusion that applies says "Rules this out" (red); one that doesn't says "Doesn't apply" (green). Before this, an applying exclusion showed a green "Met".
