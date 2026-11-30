@@ -1,5 +1,6 @@
 """Build the provider chain and structured client from settings."""
 
+import threading
 from collections.abc import Sequence
 
 from app.adapters.llm.chain import ProviderChain
@@ -13,6 +14,19 @@ log = get_logger()
 
 # Ollama ignores the key, but the OpenAI client requires a non-empty one.
 _OLLAMA_PLACEHOLDER_KEY = "ollama"
+
+# One rate limiter per provider for the whole process, so the cascade's fast and careful chains
+# share a provider's requests-per-minute budget instead of each getting the full budget.
+_limiters: dict[tuple[str, int], RateLimiter] = {}
+_limiters_lock = threading.Lock()
+
+
+def _limiter(provider: ProviderConfig) -> RateLimiter:
+    key = (provider.name, provider.requests_per_minute)
+    with _limiters_lock:
+        if key not in _limiters:
+            _limiters[key] = RateLimiter(provider.requests_per_minute)
+        return _limiters[key]
 
 
 class BuiltChain(ProviderChain):
@@ -37,9 +51,13 @@ class BuiltChain(ProviderChain):
 
 
 def make_backend(
-    settings: Settings, provider: ProviderConfig, model: str | None = None
+    settings: Settings,
+    provider: ProviderConfig,
+    model: str | None = None,
+    reasoning_effort: str | None = None,
 ) -> OpenAICompatibleChat | None:
-    """One provider's backend, or None when its API key isn't configured."""
+    """One provider's backend, or None when its API key isn't configured. `reasoning_effort`, when
+    given, replaces the provider's own setting."""
     if provider.api_key_env:
         key = settings.api_key(provider.api_key_env)
         if key is None:
@@ -54,11 +72,17 @@ def make_backend(
         api_key=api_key,
         model=model or provider.model,
         timeout_seconds=settings.llm.timeout_seconds,
-        reasoning_effort=provider.reasoning_effort,
+        reasoning_effort=reasoning_effort or provider.reasoning_effort,
     )
 
 
-def build_chain(settings: Settings, only: Sequence[str] | None = None) -> BuiltChain:
+def build_chain(
+    settings: Settings,
+    only: Sequence[str] | None = None,
+    *,
+    reasoning_effort: str | None = None,
+) -> BuiltChain:
+    """The providers in failover order. `reasoning_effort` overrides every provider's setting."""
     known = {p.name for p in settings.llm.providers}
     unknown = set(only or ()) - known
     if unknown:
@@ -67,10 +91,15 @@ def build_chain(settings: Settings, only: Sequence[str] | None = None) -> BuiltC
     for provider in settings.llm.providers:
         if only is not None and provider.name not in only:
             continue
-        backend = make_backend(settings, provider)
+        backend = make_backend(settings, provider, reasoning_effort=reasoning_effort)
         if backend is not None:
-            backends.append((backend, RateLimiter(provider.requests_per_minute)))
+            backends.append((backend, _limiter(provider)))
     return BuiltChain(backends, backoff_seconds=settings.llm.backoff_seconds)
+
+
+def build_fast_chain(settings: Settings, only: Sequence[str] | None = None) -> BuiltChain:
+    """The cascade's fast pass (Task 19): the same providers, with the model's thinking off."""
+    return build_chain(settings, only, reasoning_effort=settings.llm.cascade.fast_reasoning_effort)
 
 
 def build_llm(settings: Settings, only: Sequence[str] | None = None) -> StructuredLlm:

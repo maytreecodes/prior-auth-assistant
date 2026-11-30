@@ -76,12 +76,26 @@ class ProviderConfig(BaseModel):
         return self
 
 
+class CascadeSettings(BaseModel):
+    """Speed cascade (Task 19): a fast pass with thinking off, then code-picked risky answers are
+    re-checked one criterion per call on the normal chain. Off by default; Maitri decides."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: StrictBool = False
+    # Sent as `reasoning_effort` to every provider on the fast pass.
+    fast_reasoning_effort: Literal["none", "low"] = "none"
+    # Re-checks running at once. Each provider's rate limiter still applies.
+    max_parallel: int = Field(default=4, ge=1, le=8)
+
+
 class LlmSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     timeout_seconds: float = Field(default=60.0, gt=0)
     backoff_seconds: float = Field(default=2.0, ge=0)
     providers: list[ProviderConfig] = Field(default_factory=list)
+    cascade: CascadeSettings = Field(default_factory=CascadeSettings)
     # Test-only: answer model calls from this recordings file (env PRIOR_AUTH_RECORDED_LLM), for
     # the Playwright smoke test. None in normal use.
     recorded_responses: Path | None = None

@@ -29,3 +29,6 @@ class WorkflowDeps:
     recorder: Recorder
     # Required: every policy citation is checked against its document's chunks (Task 8 AC8).
     retriever: PolicyRetriever
+    # The speed cascade's fast pass (Task 19). The cascade runs iff this is set; build_deps sets
+    # it only when `llm.cascade.enabled`.
+    fast_llm_backend: ChatBackend | None = None

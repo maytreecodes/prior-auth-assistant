@@ -355,6 +355,7 @@ The **numeric score** (0–1) is the share of criteria resolved with verified st
 - **Observed during setup (2026-11-29):**
   - **NIM:** the key works, with 30 models listed (e.g. `nvidia/nemotron-3.5-lightning-30b-a3b`). That model returns its **reasoning text inside the reply**, so the adapter must strip reasoning before parsing JSON.
   - **Ollama:** `qwen3:4b` (2.5 GB) is downloaded. It took about 28 s for a one-word reply and also leaks its reasoning, so it is the slow last-resort fallback only.
+- **Speed cascade (added in build Task 19, optional, off by default):** a fast pass with the model's thinking off answers each drug's criteria. Code-defined risk rules then pick answers to re-check one criterion per call with thinking on, in parallel. The same citation checks apply to both passes. Config: `llm.cascade`; see `docs/03-tasks.md` Task 19.
 
 ## 11. Persistence (Postgres tables, Proposal)
 

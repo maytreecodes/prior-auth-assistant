@@ -6,7 +6,7 @@ from sqlalchemy import Engine, text
 
 from app.adapters.chart.mock import MockChart, MockEligibility
 from app.adapters.criteria.file_store import FileCriteriaStore
-from app.adapters.llm.factory import build_chain
+from app.adapters.llm.factory import build_chain, build_fast_chain
 from app.adapters.llm.recorded import MockRecordedLlm
 from app.adapters.pa_requirements import FilePaRequirements
 from app.adapters.rag.pg_retriever import PgPolicyRetriever
@@ -34,6 +34,9 @@ def _approved(engine: Engine) -> tuple[dict[str, str], set[str]]:
 def build_deps(settings: Settings, engine: Engine) -> WorkflowDeps:
     hashes, plans = _approved(engine)
     chart = MockChart()
+    recorded = settings.llm.recorded_responses
+    # Recorded mode (the smoke test) replays one answer per call, so it runs without the cascade.
+    cascade = settings.llm.cascade.enabled and not recorded
     return WorkflowDeps(
         settings=settings,
         catalog=load_catalog(),
@@ -45,10 +48,9 @@ def build_deps(settings: Settings, engine: Engine) -> WorkflowDeps:
             demo_allow_unreviewed=settings.demo_allow_unreviewed_criteria,
             approved_hashes=hashes,
         ),
-        llm_backend=MockRecordedLlm.from_file(settings.llm.recorded_responses)
-        if settings.llm.recorded_responses
-        else build_chain(settings),
+        llm_backend=MockRecordedLlm.from_file(recorded) if recorded else build_chain(settings),
         recorder=DbRecorder(engine),
         # Reads chunks only; the workflow never searches, so no embedding model is loaded.
         retriever=PgPolicyRetriever(engine, None, min_similarity=settings.retrieval.min_similarity),
+        fast_llm_backend=build_fast_chain(settings) if cascade else None,
     )

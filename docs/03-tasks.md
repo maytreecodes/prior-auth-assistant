@@ -896,6 +896,88 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 
 ---
 
+## Task 19 — Speed cascade: fast pass, careful re-check where it matters (`feat/21-speed-cascade`)
+
+*Added 2026-11-30 at Maitri's request ("go ahead and build Task 19, the speed cascade"). It turns the proposal of the same name in the to-do list below into a full task. The rules A–C and the details below are Claude's proposal, built on her go-ahead.*
+
+**User story:** As a **PA coordinator**, I want a case checked in seconds rather than minutes, **without** losing the careful judgement on the answers that are easy to get wrong, so that the queue keeps up with orders and a fast answer is never a wrong "Ready".
+
+**Business context:** with the model's thinking on, a case takes 89 s on average (docs/04-test-report.md). With thinking off it took 6 s, but two golden cases went wrong: G12 was wrongly *Ready for review* (an exclusion was cleared although the chart shows progression on a prior PD-1 drug), and G02 came out *Not met* instead of *Needs documents* (the MSI/MMR result is still at the outside lab). A cascade asks the fast model first, and then **code, not AI,** picks the risky answers and re-checks only those with thinking on. FR-4/FR-5 and the citation rules are unchanged: every re-checked answer is verified by the same code.
+
+**Scope**
+- **In:**
+  - the cascade in `evaluate_criteria`
+  - a `llm.cascade` config block, off by default
+  - a fast provider chain (thinking off)
+  - risk rules as a pure function
+  - parallel re-checks
+  - audit records for both passes
+  - an eval flag `--cascade`
+  - one live golden run with the cascade
+- **Out:**
+  - turning it on by default: Maitri decides after the live run
+  - a new prompt: both passes use `criterion_eval v3`
+  - UI changes: the progress panel already shows the AI step
+  - re-checking PA-needed or drafting steps
+
+**Acceptance criteria**
+1. **Off by default, unchanged when off.** *Given* `llm.cascade.enabled` is false (the committed default), *then* each target drug is evaluated exactly as today: one call through the normal provider chain, with no `pass` field in its audit step.
+2. **Config.** `llm.cascade` has these fields; an unknown key or a bad value is a config error:
+   - `enabled` (bool, default false)
+   - `fast_reasoning_effort` (`none` | `low`, default `none`)
+   - `max_parallel` (1–8, default 4)
+3. **Fast pass.** *Given* the cascade is on, *then* each drug's criteria go in one call through a **fast chain**: the same providers in the same failover order, each sent `reasoning_effort` = `fast_reasoning_effort`. Its audit step has `inputs.pass = "fast"`. *Given* the recorded-LLM test mode, *then* no fast chain is built and the cascade is off.
+4. **Risk rules (code decides).** After the fast answers are verified, a criterion is re-checked only if one of these holds:
+   - **Rule A, exclusion cleared with related history:** an exclusion's result is `not_met`, its `evidence_needed` lists `prior_therapy`, and the chart has at least one MedicationStatement.
+   - **Rule B, "not met" with the test result missing:** a criterion's result is `not_met`, it lists a biomarker group, and the chart has no Observation for any marker in that group.
+   - **Rule C, unsure:** the result is `unknown` (model unknown, failed citation, no result, parse failure), or the fast pass rated itself `low`. In that last case every criterion is re-checked.
+
+   These are **never** re-checked:
+   - a verified `met`
+   - a result decided by rule (preferred product)
+   - a criterion whose text isn't in the policy chunks
+   - an Unknown caused by a policy exception (`human_review_if`)
+5. **Careful pass.** *Given* risky criteria, *then* each is re-checked **alone**: the same prompt with only that criterion, through the normal chain (thinking on), up to `max_parallel` at a time. The careful answer goes through the same citation checks and **replaces** the fast one. There is one audit step per re-check, with `inputs.pass = "careful"`, `inputs.rule` (A/B/C) and the criterion id. Steps are recorded in criterion order, whatever order the calls finish in.
+6. **Fail safe.** *Given* a careful call fails (provider error or parse failure after its retry), *then* that criterion is **Unknown** with the note "careful re-check failed", and never falls back to the fast answer. A careful answer that omits the criterion is also Unknown. Confidence uses the parse retries and self-ratings of the calls whose answers were kept. A fast-pass parse failure that every re-check repaired doesn't count as a parse failure.
+7. **Eval.** `uv run python -m evals.run --provider nim --cascade` runs the golden set with the cascade on, without editing config. The results file name contains `cascade`, and the payload records `cascade: true` and the fast setting.
+8. **Adoption evidence.** One live golden run with the cascade is recorded in `docs/04-test-report.md`, next to the thinking-on and thinking-off runs: mean and max time, path, invented facts, cited "met" results, and G12/G02. The default stays off until Maitri decides.
+
+**Test cases** (unit tests with `FakeLlm`-style backends, no network)
+- AC1: cascade off → one call on `llm_backend`, the fast backend is never called, and the audit inputs have no `pass`.
+- AC2:
+  - the defaults
+  - `max_parallel` 0 and 9 refused
+  - `fast_reasoning_effort: high` refused
+  - an unknown key refused
+- AC3:
+  - the fast chain carries the providers in order, each with `reasoning_effort` set to the fast value
+  - `build_deps` builds it only when enabled and not in recorded mode
+- AC4, each rule fires and doesn't fire:
+  - A with and without a MedicationStatement, and for a criterion (not an exclusion)
+  - B with the marker's Observation present / absent, and for a `not_met` with no biomarker group
+  - C for each Unknown cause, and for a low self-rating
+  - the never-list
+  - nothing risky → no careful calls
+- AC5:
+  - G12-shaped: a fast `not_met` exclusion re-checked to `met` → drug NOT_MET
+  - G02-shaped: a fast `not_met` re-checked to `missing_evidence` → NEEDS_DOCS
+  - the careful prompt holds only the one criterion
+  - `max_parallel` = 1 still works
+  - the audit order is stable when calls finish out of order
+- AC6:
+  - a careful provider error → Unknown "careful re-check failed", not the fast answer
+  - a careful answer for a different id → Unknown, and the extra id is dropped
+  - fast parse failure + all re-checks OK → no parse failure
+  - fast parse failure + one re-check failed → that criterion Unknown → NEEDS_HUMAN_REVIEW
+  - self-rating and retry from the kept calls only
+- AC7: `--cascade` builds the fast chain and sets the payload fields and file name; without it the run is unchanged.
+
+**Done when:** the tests pass, lint and typecheck are clean, and the live cascade golden run is recorded with its scores next to the earlier runs.
+
+**Depends on:** Task 8 (the workflow and criterion evaluation), Task 13 (golden-set runner).
+
+---
+
 ## To do: proposed, not started (added 2026-11-30 at Maitri's request)
 
 Maitri asked to put these on the to-do list ("Can you add this and speed cascade to todo list"). Neither is approved to build yet. Each becomes a full task (ACs, tests first, reviewer, tech-lead, its own PR) when she says go.
@@ -906,6 +988,7 @@ Maitri asked to put these on the to-do list ("Can you add this and speed cascade
 - **Size:** about 1½–2 h; backend (a save-edit endpoint and an audit record) plus UI. No change to the AI or case logic.
 
 ### Proposed Task 19: speed cascade (fast model, careful re-check where it matters)
+*Promoted 2026-11-30: Maitri said go; it is now the full Task 19 above.*
 - **Why:** with the model's thinking off, cases took 6 s instead of 89 s, but G12 came out wrongly *Ready for review* and G02 *Not met* (docs/04-test-report.md, 17:21 UTC experiment).
 - **Proposal:** run every criterion with the fast setting first. Then code re-checks, with thinking on, one criterion per call and in parallel, only the risky answers:
   - **Rule A:** an exclusion cleared ("doesn't apply") when the chart holds related history, such as prior therapy or progression

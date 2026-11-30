@@ -101,7 +101,8 @@ def _find(bundle: FhirBundle, kind: str, rid: str) -> dict[str, Any] | None:
     return None
 
 
-def _biomarker(resource: dict[str, Any]) -> str | None:
+def biomarker_code(resource: dict[str, Any]) -> str | None:
+    """The marker an Observation reports (its first code), as Rule B and citations read it."""
     if resource.get("resourceType") != "Observation":
         return None
     codings = resource.get("code", {}).get("coding", [])
@@ -135,10 +136,10 @@ def verify_chart_citation(bundle: FhirBundle, citation: ChartCitation) -> Verifi
             return Verification(
                 False, f"quote not found as the whole value of {citation.resource} {citation.path}"
             )
-        return Verification(True, structured=True, biomarker=_biomarker(resource))
+        return Verification(True, structured=True, biomarker=biomarker_code(resource))
     if not _free_text_match(citation.quote, value):
         return Verification(False, f"quote not found in {citation.resource} {citation.path}")
-    return Verification(True, structured=False, biomarker=_biomarker(resource))
+    return Verification(True, structured=False, biomarker=biomarker_code(resource))
 
 
 def _overlap(left: str, right: str) -> int:

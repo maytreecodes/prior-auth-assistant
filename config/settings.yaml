@@ -36,6 +36,12 @@ llm:
       model: qwen3:4b
       requests_per_minute: 30
       reasoning_effort: none  # without this qwen3 "thinks" for 90 s+ on a laptop CPU
+  # Speed cascade (Task 19): fast pass with thinking off, then only the answers code marks risky
+  # are re-checked one criterion per call with thinking on. Off until Maitri decides (AC8).
+  cascade:
+    enabled: false
+    fast_reasoning_effort: none
+    max_parallel: 4
 
 # Policy RAG (design §6.2). Embeddings run locally on the CPU.
 embeddings:
