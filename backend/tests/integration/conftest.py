@@ -36,6 +36,14 @@ def migrated_db_url() -> Iterator[str]:
 
 
 REGISTRY_TABLES = (
+    "outbox",
+    "agent_steps",
+    "criterion_results",
+    "case_drugs",
+    "case_transitions",
+    "jobs",
+    "ehr_events",
+    "cases",
     "policy_chunks",
     "pa_requirement_rules",
     "pa_requirement_sets",

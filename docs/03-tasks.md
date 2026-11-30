@@ -477,6 +477,13 @@ A task is done only when **all** of these are true:
 6. **Drafts ready, never sent.** *Given* a case routes to Needs documents or Not met, *then* a document request (with the recipient chosen by rule) or a care-team note (with reasons and alternatives: preferred product, peer-to-peer) is saved **unsent** for review. *Given* Ready for review, *then* the case packet is assembled by code from verified facts only.
 7. **Every step audited.** *Given* any node runs, *then* an audit step is stored with its inputs (references, not raw PHI), retrieved chunk IDs, provider, model, prompt ID and version for LLM nodes, output, confidence and score.
 
+**Added 2026-11-30 (Task 7's chunk citations, Maitri's option (i), and the Task 4 criterion fields):**
+
+8. **Citations name real chunks.** *Given* a criterion is evaluated, *when* its citation is built, *then* code (never the model) chooses its chunks with `citing_chunks` from the cited document's chunks in order, fetched through the policy port (`document_chunks(document_id)`), and passes those chunks to the verifier. The `evaluate_criteria` audit step lists them as `retrieved_chunk_ids`. *Given* the document has no chunks (not ingested), *then* the criterion is **Unknown** and the case goes to Needs human review. It never crashes.
+9. **The cited document supplies the citation details.** *Given* a criterion with `document` (e.g. Aetna's preferred-product rules, quoted from the Program Summary), *then* it is cited from that document, not the file's policy. Every citation's document ID, version, URL and retrieval date come from the cited document's source-register row. Its section label comes from the reviewed criterion. Aetna's preferred-product rules work like UHC's: an ordered preferred product meets the rule by code; a non-preferred one is judged by the model.
+10. **Policy exceptions and cautions.** *Given* a criterion with `human_review_if`, *when* the model is asked, *then* the prompt shows the exception and asks whether the chart shows it. A "yes" makes the criterion **Unknown** (human review), with the exception in the reason. *Given* `caution`, *then* it is on the saved result. The prompt is a new version file; the old one stays.
+11. **The criterion's own section is preferred** (Task 7 refinement, found on real data; both rules decided by Maitri, 2026-11-30). *Given* the same wording appears in two sections of a policy (e.g. Aetna CPB 0890's Keytruda IV and Keytruda Qlex sections), *then* `citing_chunks` prefers runs whose chunk heading is the start of the criterion's section, and falls back to the whole document when no own-section run holds the text (PDF headings are unreliable). A citation's section label comes from the reviewed criterion and is never compared with or replaced by a chunk heading (this replaces PR #12's section check); its document is checked against the chunks, and its page is checked when both are known and filled from the first chunk when missing.
+
 **Test cases**
 - AC1: demo cases 1–4 end to end with `FakeLlm`
 - AC2 (integration): duplicate event → one case and one job; two racing workers → each job once
@@ -485,6 +492,10 @@ A task is done only when **all** of these are true:
 - AC5: double parse failure → review; a throwing job → retries → review, never stuck in Checking
 - AC6: drafts saved as `draft` with the right recipient; the packet contains only verified results
 - AC7: every node writes a step with the listed fields; no names or notes in it
+- AC8: demo cases' verified results carry the chunk IDs `citing_chunks` picks; the audit step lists them; a document with no chunks → Unknown → review, no exception, even when the model gives no policy quote (missing evidence, exclusion cleared by absence); a criterion whose text is in none of its document's chunks → Unknown; the model's own section/page are never used
+- AC9: an Aetna preferred-product rule cites `aetna-clinical-program-summary`; ordered Mvasi → met by code with chunk IDs; ordered Zirabev → judged; version, URL and retrieval date match the cited document's register row
+- AC10: prompt v3 shows the exception text only for criteria that have one; model "yes" → Unknown with the exception quoted; "no" or omitted → unchanged; caution saved on the result
+- AC11: same text in two sections → the run in the criterion's own section; no heading matches → first in the document; section label kept from the criterion; page mismatch → Unknown; missing page → filled
 
 **Done when:** an order event placed in the queue is picked up by the worker and becomes a fully evaluated case in the right state, with drafts waiting and a complete audit trail, for every demo case 1–4 and golden cases G7, G9, G10 and G13.
 

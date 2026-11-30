@@ -586,7 +586,7 @@ QUOTE_A2 = "in combination with pemetrexed and either carboplatin or cisplatin"
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("document_id", "another-synthetic-policy"), ("section", EXCLUSIONS), ("page", 9)],
+    [("document_id", "another-synthetic-policy"), ("page", 9)],
 )
 def test_metadata_that_differs_from_the_cited_chunks_is_refused(field: str, value: object) -> None:
     citation = replace(_cite(QUOTE_A2, A[2]), **{field: value})
@@ -597,7 +597,7 @@ def test_metadata_that_differs_from_the_cited_chunks_is_refused(field: str, valu
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("document_id", "another-synthetic-policy"), ("section", EXCLUSIONS), ("page", 9)],
+    [("document_id", "another-synthetic-policy"), ("page", 9)],
 )
 def test_metadata_mismatch_makes_a_met_unknown(field: str, value: object) -> None:
     result = _result("met", NEGATIVE)
@@ -616,8 +616,21 @@ def test_missing_metadata_is_filled_from_the_cited_run() -> None:
     v = verify_criterion_result(result, BUNDLE, IN_ONE, document_chunks=CHUNKS)
     assert v.status == "met" and v.verified
     assert v.policy is not None
-    assert (v.policy.document_id, v.policy.section, v.policy.page) == (DOC, NSCLC, 3)
+    # Task 8 AC11: the section label comes from the reviewed criterion, never a chunk heading.
+    assert (v.policy.document_id, v.policy.section, v.policy.page) == (DOC, None, 3)
     assert v.policy.quote == QUOTE_A2 and v.policy.chunk_ids == _ids(A[2])
+
+
+def test_ac11_a_section_label_that_differs_from_the_chunk_heading_is_kept_as_given() -> None:
+    # Task 8 AC11 (supersedes Task 7 review round 2's section check): PDF headings are
+    # unreliable, so the criterion's own section label is never compared or replaced.
+    label = "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1.c"
+    citation = replace(_cite(QUOTE_A2, A[2]), section=label)
+    assert verify_policy_citation(citation, IN_ONE, CHUNKS).ok
+    result = replace(_result("met", NEGATIVE), policy=citation)
+    v = verify_criterion_result(result, BUNDLE, IN_ONE, document_chunks=CHUNKS)
+    assert v.status == "met" and v.verified
+    assert v.policy is not None and v.policy.section == label
 
 
 def test_matching_metadata_is_verified_and_kept_unchanged() -> None:
@@ -645,3 +658,71 @@ def test_page_is_the_first_cited_chunks_page() -> None:
     assert verify_policy_citation(first, quote, PAGED).ok
     check = verify_policy_citation(second, quote, PAGED)
     assert not check.ok and "page" in check.reason
+
+
+# ---- Task 8 AC11: the criterion's own section is preferred
+
+IV_HEADING = "Policy > Pembrolizumab (Keytruda)"
+QLEX_HEADING = "Policy > Pembrolizumab and berahyaluronidase alfa (Keytruda Qlex)"
+SHARED = (
+    "when there are no EGFR exon 19 deletions or exon 21 L858R mutations or ALK, RET or ROS1 "
+    "gene fusions"
+)
+TWO_SECTIONS = (
+    PolicyChunk(f"{DOC}#keytruda#p2#0", DOC, IV_HEADING, 2, f"Keytruda IV route, {SHARED}."),
+    PolicyChunk(f"{DOC}#qlex#p5#0", DOC, QLEX_HEADING, 5, f"Keytruda Qlex route, {SHARED}."),
+)
+IV_SECTION = f"{IV_HEADING} > Criteria for Initial Approval, II.U.1"
+QLEX_SECTION = f"{QLEX_HEADING} > Criteria for Initial Approval, II.B.1"
+
+
+def test_ac11_same_text_in_two_sections_cites_the_criterions_own_section() -> None:
+    assert citing_chunks(SHARED, TWO_SECTIONS, section=QLEX_SECTION) == _ids(TWO_SECTIONS[1])
+    assert citing_chunks(SHARED, TWO_SECTIONS, section=IV_SECTION) == _ids(TWO_SECTIONS[0])
+
+
+def test_ac11_heading_prefix_is_matched_after_normalising() -> None:
+    messy = (
+        "  POLICY >  pembrolizumab and berahyaluronidase alfa (keytruda qlex)  > Criteria, II.B.1"
+    )
+    assert citing_chunks(SHARED, TWO_SECTIONS, section=messy) == _ids(TWO_SECTIONS[1])
+
+
+@pytest.mark.parametrize(
+    "section", [None, "Summary of Policy Changes > Pembrolizumab"], ids=["none", "no-heading-match"]
+)
+def test_ac11_no_heading_match_falls_back_to_the_first_run_in_the_document(
+    section: str | None,
+) -> None:
+    assert citing_chunks(SHARED, TWO_SECTIONS, section=section) == _ids(TWO_SECTIONS[0])
+
+
+def test_ac11_own_section_without_the_text_falls_back_to_the_whole_document() -> None:
+    only_iv = (TWO_SECTIONS[0], PolicyChunk(f"{DOC}#qlex#p5#0", DOC, QLEX_HEADING, 5, Q1))
+    assert citing_chunks(SHARED, only_iv, section=QLEX_SECTION) == _ids(TWO_SECTIONS[0])
+
+
+def test_ac11_a_chunk_heading_never_replaces_the_criterions_section_label() -> None:
+    citation = PolicyCitation(
+        quote=SHARED, document_id=DOC, section=QLEX_SECTION, chunk_ids=_ids(TWO_SECTIONS[1])
+    )
+    check = verify_policy_citation(citation, SHARED, TWO_SECTIONS)
+    assert check.ok
+    assert check.policy is not None and check.policy.section == QLEX_SECTION
+
+
+def test_ac11_page_mismatch_is_unknown_and_a_missing_page_is_filled_from_the_first_chunk() -> None:
+    wrong = PolicyCitation(quote=SHARED, document_id=DOC, page=4, chunk_ids=_ids(TWO_SECTIONS[1]))
+    check = verify_policy_citation(wrong, SHARED, TWO_SECTIONS)
+    assert not check.ok and "page" in check.reason
+    missing = replace(wrong, page=None)
+    filled = verify_policy_citation(missing, SHARED, TWO_SECTIONS)
+    assert filled.ok and filled.policy is not None and filled.policy.page == 5
+
+
+def test_ac11_document_mismatch_is_refused() -> None:
+    other = PolicyCitation(
+        quote=SHARED, document_id="aetna-cpb-0685", chunk_ids=_ids(TWO_SECTIONS[1])
+    )
+    check = verify_policy_citation(other, SHARED, TWO_SECTIONS)
+    assert not check.ok and "document" in check.reason

@@ -186,14 +186,13 @@ def _one_section(run: Sequence[PolicyChunk]) -> bool:
     return len({(c.document_id, c.section) for c in run}) == 1
 
 
-def citing_chunks(criterion_text: str, chunks: Sequence[PolicyChunk]) -> tuple[str, ...]:
-    """The shortest run of 1–3 consecutive same-section chunks holding the criterion text.
+def _heading_starts(section: str, heading: str) -> bool:
+    """True if the chunk heading is the start of the criterion's section, on a boundary."""
+    full, head = normalise(section), normalise(heading)
+    return full == head or (full.startswith(head) and full[len(head)] in " ,>;")
 
-    `chunks` is the document's chunks in order. Ties go to the first run in the document.
-    Empty if no run holds it, which the verifier then treats as Unknown.
-    """
-    if not normalise(criterion_text):
-        return ()
+
+def _shortest_run(criterion_text: str, chunks: Sequence[PolicyChunk]) -> tuple[str, ...]:
     texts = [normalise(c.text) for c in chunks]  # once per document, not once per run
     for size in range(1, MAX_CITED_CHUNKS + 1):
         for start in range(len(chunks) - size + 1):
@@ -202,6 +201,27 @@ def citing_chunks(criterion_text: str, chunks: Sequence[PolicyChunk]) -> tuple[s
             if _one_section(run) and quote_found(criterion_text, joined):
                 return tuple(c.id for c in run)
     return ()
+
+
+def citing_chunks(
+    criterion_text: str, chunks: Sequence[PolicyChunk], *, section: str | None = None
+) -> tuple[str, ...]:
+    """The shortest run of 1–3 consecutive same-section chunks holding the criterion text.
+
+    `chunks` is the document's chunks in order. Runs in the criterion's own `section` (a chunk
+    heading that starts it) are preferred, because a policy can repeat the same wording for two
+    products. If none holds the text (PDF headings are unreliable), the whole document is
+    searched. Ties go to the first run in the document. Empty if no run holds it, which the
+    verifier then treats as Unknown.
+    """
+    if not normalise(criterion_text):
+        return ()
+    if section:
+        own = [c for c in chunks if _heading_starts(section, c.section)]
+        found = _shortest_run(criterion_text, own)
+        if found:
+            return found
+    return _shortest_run(criterion_text, chunks)
 
 
 def _cited_run(
@@ -242,24 +262,28 @@ def verify_policy_citation(
         return Verification(False, mismatch)
     first = run[0]
     filled = replace(
-        citation, document_id=first.document_id, section=first.section, page=first.page
+        citation,
+        document_id=first.document_id,
+        page=citation.page if citation.page is not None else first.page,
     )
     return Verification(True, policy=filled)
 
 
 def _metadata_mismatch(citation: PolicyCitation, run: Sequence[PolicyChunk]) -> str:
-    """Why the citation's document, section or page disagrees with its chunks ("" if it doesn't).
+    """Why the citation's document or page disagrees with its chunks ("" if it doesn't).
 
-    The chunks are the source of truth: the page is the first cited chunk's page.
+    The page is the first cited chunk's page, compared only when both are known. The section
+    label is never compared: it comes from the reviewed criterion, and chunk headings parsed from
+    a PDF can be page footers.
     """
     first = run[0]
-    for field, claimed, actual in (
-        ("document", citation.document_id, first.document_id),
-        ("section", citation.section, first.section),
-        ("page", citation.page, first.page),
-    ):
-        if claimed is not None and claimed != actual:
-            return f"cited {field} {claimed!r} does not match the cited chunks ({actual!r})"
+    if citation.document_id is not None and citation.document_id != first.document_id:
+        return (
+            f"cited document {citation.document_id!r} does not match the cited chunks"
+            f" ({first.document_id!r})"
+        )
+    if citation.page is not None and first.page is not None and citation.page != first.page:
+        return f"cited page {citation.page!r} does not match the cited chunks ({first.page!r})"
     return ""
 
 
@@ -293,7 +317,7 @@ def verify_criterion_result(
     criterion_text: str,
     evidence_groups: Sequence[Sequence[str]] = (),
     *,
-    exclusion: bool = False,
+    not_met_by_absence: bool = False,
     document_chunks: Sequence[PolicyChunk],
     human_review_if: str | None = None,
     caution: str | None = None,
@@ -309,7 +333,7 @@ def verify_criterion_result(
         verified = _unknown(result, f'policy exception may apply: "{human_review_if}"')
     else:
         verified = _verify(
-            result, bundle, criterion_text, evidence_groups, exclusion, document_chunks
+            result, bundle, criterion_text, evidence_groups, not_met_by_absence, document_chunks
         )
     return replace(verified, caution=caution)
 
@@ -319,20 +343,21 @@ def _verify(
     bundle: FhirBundle,
     criterion_text: str,
     evidence_groups: Sequence[Sequence[str]],
-    exclusion: bool,
+    not_met_by_absence: bool,
     document_chunks: Sequence[PolicyChunk],
 ) -> VerifiedResult:
     """The citation rules:
     - Met / Not met need a verified policy citation and at least one verified chart citation;
       a Met also needs one per biomarker group the criterion lists.
-    - For an exclusion, "not_met" (the exclusion doesn't apply) may rest on absence: nothing in
-      the chart shows it. An exclusion that applies ("met") needs chart evidence.
+    - With `not_met_by_absence` (exclusions, preferred-product rules), "not_met" may rest on
+      absence: nothing in the chart shows the exclusion or the intolerance. "met" still needs
+      chart evidence.
     - Missing evidence may cite a note (e.g. "result pending"); every citation given must verify,
       and so must a policy citation if one is given.
     """
     if result.status == "unknown":
         return _unknown(result, "model reported unknown")
-    absence_allowed = exclusion and result.status == "not_met"
+    absence_allowed = not_met_by_absence and result.status == "not_met"
     policy = result.policy
     if result.policy is not None:
         policy_check = verify_policy_citation(result.policy, criterion_text, document_chunks)
@@ -348,7 +373,7 @@ def _verify(
     absence = absence_allowed and not checks
     if result.status in ("met", "met_fda_stand_in", "not_met") and not checks and not absence:
         return _unknown(result, "no chart citation")
-    if result.status in ("met", "met_fda_stand_in") and not exclusion:
+    if result.status in ("met", "met_fda_stand_in") and not not_met_by_absence:
         uncovered = _uncovered_groups(checks, evidence_groups)
         if uncovered:
             return _unknown(result, f"no verified evidence for {', '.join(uncovered)}")

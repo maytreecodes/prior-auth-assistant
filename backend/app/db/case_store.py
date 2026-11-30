@@ -1,0 +1,267 @@
+"""Case persistence: accept events idempotently, record the audit trail, save and load results.
+
+The case tables are the official record (design D3); every SQL statement uses bound parameters.
+"""
+
+import json
+import uuid
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from sqlalchemy import Connection, Engine, text
+
+from app.domain.state_machine import CaseStatus, Transition, transition
+from app.workflow.events import EhrOrderEvent
+from app.workflow.graph import CaseRunResult
+from app.workflow.recorder import OutboxDraft, StepRecord
+
+
+@dataclass(frozen=True)
+class Accepted:
+    case_id: str
+    created: bool
+
+
+def _insert_transition(conn: Connection, case_id: str, t: Transition) -> None:
+    conn.execute(
+        text(
+            "INSERT INTO case_transitions (case_id, from_status, to_status, actor, reason, at)"
+            " VALUES (:case_id, :from_status, :to_status, :actor, :reason, :at)"
+        ),
+        {
+            "case_id": case_id,
+            "from_status": t.from_status.value if t.from_status else None,
+            "to_status": t.to_status.value,
+            "actor": t.actor,
+            "reason": t.reason[:2000],
+            "at": t.at,
+        },
+    )
+    conn.execute(
+        text("UPDATE cases SET status = :s, updated_at = now() WHERE id = :id"),
+        {"s": t.to_status.value, "id": case_id},
+    )
+
+
+def accept_event(engine: Engine, event: EhrOrderEvent) -> Accepted:
+    """Create one case + one job per unique `event_id` (FR-1, G13). A repeat returns the same case.
+    Safe under concurrency: the event id is the primary key, so only one insert can win."""
+    case_id = f"case-{uuid.uuid4().hex[:12]}"
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO cases (id, event_id, patient_id, status, ordered_on)"
+                " VALUES (:id, :event_id, :patient_id, 'NEW', :ordered_on)"
+                " ON CONFLICT (event_id) DO NOTHING"
+            ),
+            {
+                "id": case_id,
+                "event_id": event.event_id,
+                "patient_id": event.patient_id,
+                "ordered_on": event.ordered_on,
+            },
+        )
+        existing = conn.execute(
+            text("SELECT id FROM cases WHERE event_id = :e"), {"e": event.event_id}
+        ).scalar_one()
+        if existing != case_id:
+            return Accepted(existing, created=False)
+        conn.execute(
+            text(
+                "INSERT INTO ehr_events (event_id, kind, patient_id, payload, case_id)"
+                " VALUES (:event_id, :kind, :patient_id, CAST(:payload AS jsonb), :case_id)"
+            ),
+            {
+                "event_id": event.event_id,
+                "kind": event.kind,
+                "patient_id": event.patient_id,
+                "payload": event.model_dump_json(),
+                "case_id": case_id,
+            },
+        )
+        conn.execute(
+            text("INSERT INTO jobs (case_id, status) VALUES (:case_id, 'queued')"),
+            {"case_id": case_id},
+        )
+        _insert_transition(
+            conn,
+            case_id,
+            transition(None, CaseStatus.NEW, actor="agent", reason="EHR event accepted"),
+        )
+    return Accepted(case_id, created=True)
+
+
+def load_event(engine: Engine, case_id: str) -> EhrOrderEvent:
+    with engine.connect() as conn:
+        payload = conn.execute(
+            text("SELECT payload FROM ehr_events WHERE case_id = :c"), {"c": case_id}
+        ).scalar_one()
+    return EhrOrderEvent.model_validate(payload)
+
+
+class DbRecorder:
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def step(self, case_id: str, record: StepRecord) -> None:
+        values = asdict(record)
+        values["retrieved_chunk_ids"] = list(record.retrieved_chunk_ids)
+        with self._engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO agent_steps (case_id, node, inputs, output, provider, model,"
+                    " prompt_id, prompt_version, raw_output, validation, confidence, score,"
+                    " latency_ms, retrieved_chunk_ids) VALUES (:case_id, :node,"
+                    " CAST(:inputs AS jsonb), CAST(:output AS jsonb), :provider, :model,"
+                    " :prompt_id, :prompt_version, :raw_output, :validation, :confidence, :score,"
+                    " :latency_ms, CAST(:retrieved_chunk_ids AS jsonb))"
+                ),
+                {
+                    **values,
+                    "case_id": case_id,
+                    "inputs": json.dumps(record.inputs, default=str),
+                    "output": json.dumps(record.output, default=str),
+                    "retrieved_chunk_ids": json.dumps(values["retrieved_chunk_ids"]),
+                },
+            )
+
+    def transition(self, case_id: str, record: Transition) -> None:
+        with self._engine.begin() as conn:
+            _insert_transition(conn, case_id, record)
+
+    def clear_drafts(self, case_id: str) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM outbox WHERE case_id = :id AND status = 'draft'"), {"id": case_id}
+            )
+
+    def add_outbox(self, case_id: str, draft: OutboxDraft) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO outbox (case_id, kind, recipient, drug_id, subject, body, status,"
+                    " generated_by) VALUES (:case_id, :kind, :recipient, :drug_id, :subject, :body,"
+                    " :status, :generated_by)"
+                ),
+                {**asdict(draft), "case_id": case_id},
+            )
+
+
+def _citation(obj: Any) -> str | None:
+    return json.dumps(asdict(obj)) if obj is not None else None
+
+
+def save_run(engine: Engine, result: CaseRunResult) -> None:
+    """Write the run's outcome and its final transition in one transaction. Re-running a case
+    replaces its drugs and criterion results."""
+    elig = result.eligibility
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE cases SET payer = :payer, plan_id = :plan, member_id = :member,"
+                " plan_in_program = :program, confidence_level = :level, confidence_score = :score,"
+                " reasons = CAST(:reasons AS jsonb), used_unreviewed_criteria = :unreviewed,"
+                " unconfirmed_stand_ins = :stand_ins, updated_at = now() WHERE id = :id"
+            ),
+            {
+                "id": result.case_id,
+                "payer": elig.payer if elig else None,
+                "plan": elig.plan_id if elig else None,
+                "member": elig.member_id if elig else None,
+                "program": elig.plan_in_program if elig else None,
+                "level": result.confidence_level,
+                "score": result.confidence_score,
+                "reasons": json.dumps(result.reasons),
+                "unreviewed": result.used_unreviewed_criteria,
+                "stand_ins": result.unconfirmed_stand_ins,
+            },
+        )
+        conn.execute(text("DELETE FROM case_drugs WHERE case_id = :id"), {"id": result.case_id})
+        _insert_drugs(conn, result)
+        # The final status is written in the same transaction as its evidence (never apart).
+        for t in result.transitions[-1:]:
+            _insert_transition(conn, result.case_id, t)
+
+
+def _insert_drugs(conn: Connection, result: CaseRunResult) -> None:
+    for drug in result.drugs:
+        drug_row = conn.execute(
+            text(
+                "INSERT INTO case_drugs (case_id, drug_id, hcpcs, product, role, pa_required,"
+                " pa_basis, pa_confidence, pa_citation, bundle, outcome, confidence_level,"
+                " confidence_score, confidence_reasons, notes, policy_id, criteria_sha256,"
+                " unreviewed_criteria) VALUES (:case_id, :drug_id, :hcpcs, :product, :role,"
+                " :pa_required, :pa_basis, :pa_confidence, CAST(:pa_citation AS jsonb),"
+                " :bundle,"
+                " :outcome, :level, :score, CAST(:reasons AS jsonb), CAST(:notes AS jsonb),"
+                " :policy_id, :sha, :unreviewed) RETURNING id"
+            ),
+            {
+                "case_id": result.case_id,
+                "drug_id": drug.drug_id,
+                "hcpcs": drug.hcpcs,
+                "product": drug.product,
+                "role": drug.role,
+                "pa_required": drug.pa.required if drug.pa else None,
+                "pa_basis": drug.pa.basis if drug.pa else None,
+                "pa_confidence": drug.pa.confidence if drug.pa else None,
+                "pa_citation": _citation(drug.pa.citation) if drug.pa else None,
+                "bundle": drug.bundle,
+                "outcome": drug.outcome,
+                "level": drug.confidence.level if drug.confidence else None,
+                "score": drug.confidence.score if drug.confidence else None,
+                "reasons": json.dumps(drug.confidence.reasons if drug.confidence else []),
+                "notes": json.dumps(drug.notes),
+                "policy_id": drug.policy_id,
+                "sha": drug.criteria_sha256,
+                "unreviewed": drug.unreviewed_criteria,
+            },
+        ).scalar_one()
+        for r in drug.results:
+            conn.execute(
+                text(
+                    "INSERT INTO criterion_results (case_drug_id, criterion_id, kind,"
+                    " criterion_text, status, verified, structured_evidence, policy_citation,"
+                    " chart_citations, reasons, verification_note, caution) VALUES (:drug,"
+                    " :cid, :kind, :ctext, :status, :verified, :structured,"
+                    " CAST(:policy AS jsonb), CAST(:charts AS jsonb), :reasons, :note, :caution)"
+                ),
+                {
+                    "drug": drug_row,
+                    "cid": r.criterion_id,
+                    "kind": drug.kinds.get(r.criterion_id, "criterion"),
+                    "ctext": drug.texts.get(r.criterion_id, ""),
+                    "status": r.status,
+                    "verified": r.verified,
+                    "structured": r.structured_evidence,
+                    "policy": _citation(r.policy),
+                    "charts": json.dumps([asdict(c) for c in r.charts]),
+                    "reasons": r.reasons,
+                    "note": r.verification_note,
+                    "caution": r.caution,
+                },
+            )
+
+
+def load_case(engine: Engine, case_id: str) -> dict[str, Any]:
+    with engine.connect() as conn:
+        case = (
+            conn.execute(text("SELECT * FROM cases WHERE id = :id"), {"id": case_id})
+            .mappings()
+            .one()
+        )
+        drugs = [
+            dict(d)
+            for d in conn.execute(
+                text("SELECT * FROM case_drugs WHERE case_id = :id ORDER BY id"), {"id": case_id}
+            ).mappings()
+        ]
+        for d in drugs:
+            d["results"] = [
+                dict(r)
+                for r in conn.execute(
+                    text("SELECT * FROM criterion_results WHERE case_drug_id = :d ORDER BY id"),
+                    {"d": d["id"]},
+                ).mappings()
+            ]
+    return {**dict(case), "drugs": drugs}

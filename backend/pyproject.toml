@@ -17,6 +17,7 @@ dependencies = [
     "fastembed==0.9.1",
     "pypdf==7.2.0",
     "beautifulsoup4==4.15.0",
+    "langgraph==1.2.24",
 ]
 
 [dependency-groups]
