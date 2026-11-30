@@ -754,3 +754,10 @@ The reviewer confirmed no test-author test changed after staging.
 **Claude proposed, Maitri changed/rejected:** proposal: REVIEW_QUEUE 2n (the slow-notice wording).
 **Verification:** `npm test` 79 passed (48 existing + 31 new); `npm run typecheck` and `npm run lint` clean. No backend change.
 **Production note:** progress comes from polling the audit trail. Production would push progress (server-sent events) or serve a small progress endpoint.
+
+### 2026-11-30 18:10 UTC — 04-testing — Two proposals added to the to-do list
+**Maitri asked/decided:** while testing the Outbox, she noticed drafts can't be edited. She asked to add that and the speed cascade to the to-do list ("Can you add this and speed cascade to todo list"). Neither is approved to build.
+**Claude did:** checked the docs: editing drafts was never specified (Task 8 AC6 "unsent for review", Task 10 AC4 send only; edit appears only in FR-20, the unbuilt clinical summary). Added "Proposed Task 18" (edit a draft before sending) and "Proposed Task 19" (speed cascade) at the end of `docs/03-tasks.md`, and REVIEW_QUEUE 2o.
+**Claude proposed, Maitri changed/rejected:** both tasks are Claude's proposals, awaiting her go.
+**Verification:** documentation only; the docs link tests pass. The `reviewer` and `tech-lead` weren't run (docs only).
+**Production note:** none.

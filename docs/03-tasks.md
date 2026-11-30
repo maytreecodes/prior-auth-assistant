@@ -893,3 +893,23 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 **Done when:** the tests pass, lint and typecheck are clean, and a live slow case shows the panel in the running app.
 
 **Depends on:** Task 12.
+
+---
+
+## To do: proposed, not started (added 2026-11-30 at Maitri's request)
+
+Maitri asked to put these on the to-do list ("Can you add this and speed cascade to todo list"). Neither is approved to build yet. Each becomes a full task (ACs, tests first, reviewer, tech-lead, its own PR) when she says go.
+
+### Proposed Task 18: edit a drafted message before sending
+- **Why:** drafts are saved "unsent for review" (Task 8 AC6), but the coordinator can only send them (Task 10 AC4), not fix them first.
+- **Proposal:** an **Edit** button on draft messages in the Outbox, for the subject and body. Saving keeps the original AI text, and the audit trail records who edited it and when. Sent messages can't be edited, and a blank message is refused.
+- **Size:** about 1½–2 h; backend (a save-edit endpoint and an audit record) plus UI. No change to the AI or case logic.
+
+### Proposed Task 19: speed cascade (fast model, careful re-check where it matters)
+- **Why:** with the model's thinking off, cases took 6 s instead of 89 s, but G12 came out wrongly *Ready for review* and G02 *Not met* (docs/04-test-report.md, 17:21 UTC experiment).
+- **Proposal:** run every criterion with the fast setting first. Then code re-checks, with thinking on, one criterion per call and in parallel, only the risky answers:
+  - **Rule A:** an exclusion cleared ("doesn't apply") when the chart holds related history, such as prior therapy or progression
+  - **Rule B:** a "not met" when the chart has no result for the test the criterion needs, which should be *missing evidence* instead
+  - **Rule C:** Unknown, parse failure or low confidence
+- **Behind a config switch, off by default.** Adopted only if a live golden run matches or beats the thinking-on scores.
+- **Size:** about 2–3 h plus one live golden run.
