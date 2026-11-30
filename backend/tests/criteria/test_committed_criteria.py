@@ -77,16 +77,16 @@ def test_demo_case_regimens_select_the_expected_indications() -> None:
     assert select_indication(uhc_bev, folfox).id == "crc"
 
 
-# Task 4, AC6: the committed criteria stay unreviewed until Maitri signs them off. Claude never
-# sets reviewed_by / reviewed_on (CLAUDE.md). When Maitri signs a file off, she updates the
-# expectation below in the same commit.
+# Task 4, AC6: every committed criteria file is signed off by Maitri. Claude never sets
+# reviewed_by / reviewed_on (CLAUDE.md). Maitri signed all six on 2026-11-30; a new or
+# re-extracted file must be re-signed, and she updates this expectation when she does.
 
 
 @pytest.mark.parametrize("path", FILES, ids=[p.name for p in FILES])
-def test_ac6_committed_criteria_stay_unreviewed_until_maitri_signs_off(path: Path) -> None:
+def test_ac6_committed_criteria_are_signed_off_by_maitri(path: Path) -> None:
     marked = review_marks(path)
-    assert marked == {}, (
-        f"{path.name} is marked reviewed ({marked}). Only Maitri signs criteria off; "
+    assert marked == {"reviewed_by": "maitri", "reviewed_on": "2026-11-30"}, (
+        f"{path.name} has sign-off {marked}. Only Maitri signs criteria off; "
         "she updates this test in her sign-off commit."
     )
 
@@ -98,3 +98,90 @@ def test_ac6_a_file_marked_reviewed_is_caught(tmp_path: Path) -> None:
     half = tmp_path / "x--z.yaml"
     half.write_text("policy_id: x\nreviewed_by: null\nreviewed_on: 2026-11-29\n", "utf-8")
     assert review_marks(half) == {"reviewed_on": "2026-11-29"}
+
+
+# Task 4, AC7: Keytruda Qlex (J9277) is its own catalog drug with its own criteria files.
+
+QLEX_FILES = (
+    "aetna-cpb-0890--pembrolizumab-qlex.yaml",
+    "uhc-oncology-medication--pembrolizumab-qlex.yaml",
+)
+PEMBRO_FILES = (
+    "aetna-cpb-0890--pembrolizumab.yaml",
+    "uhc-oncology-medication--pembrolizumab.yaml",
+)
+
+
+def test_ac7_j9277_resolves_to_pembrolizumab_qlex_and_j9271_to_pembrolizumab() -> None:
+    catalog = load_catalog()
+    qlex = catalog.drug_for_code("J9277")
+    keytruda = catalog.drug_for_code("J9271")
+    assert qlex is not None and qlex.id == "pembrolizumab-qlex"
+    assert keytruda is not None and keytruda.id == "pembrolizumab"
+
+
+def test_ac7_both_payers_have_a_coverage_row_for_pembrolizumab_qlex() -> None:
+    catalog = load_catalog()
+    assert catalog.covering_document("aetna-commercial", "pembrolizumab-qlex") == "aetna-cpb-0890"
+    assert (
+        catalog.covering_document("uhc-commercial", "pembrolizumab-qlex")
+        == "uhc-oncology-medication"
+    )
+
+
+@pytest.mark.parametrize("name", QLEX_FILES)
+def test_ac7_each_qlex_file_lists_only_j9277(name: str) -> None:
+    assert (CRITERIA_DIR / name).is_file(), f"{name} is missing"
+    criteria = _load(CRITERIA_DIR / name).criteria
+    assert criteria.drug == "pembrolizumab-qlex"
+    assert criteria.hcpcs == ("J9277",)
+
+
+@pytest.mark.parametrize("name", PEMBRO_FILES)
+def test_ac7_no_pembrolizumab_file_lists_j9277(name: str) -> None:
+    criteria = _load(CRITERIA_DIR / name).criteria
+    assert "J9277" not in criteria.hcpcs
+    assert "J9271" in criteria.hcpcs
+
+
+def test_ac7_uhc_qlex_stand_in_cites_a_label_other_than_the_keytruda_iv_label() -> None:
+    criteria = _load(CRITERIA_DIR / "uhc-oncology-medication--pembrolizumab-qlex.yaml").criteria
+    catalog = load_catalog()
+    refs = [c.fda_label_ref for c in criteria.all_criteria() if c.fda_label_ref is not None]
+    assert refs
+    for ref in refs:
+        assert catalog.document(ref.document).doc_type == "fda_label"
+        assert ref.document != "fda-label-pembrolizumab"
+
+
+# Task 4, AC8: every `document` a committed criterion cites is a catalog document (the quote check
+# itself needs the gitignored sources and runs in the sync and scripts/check_criteria.py).
+
+
+@pytest.mark.parametrize("path", FILES, ids=[p.name for p in FILES])
+def test_ac8_every_cited_document_is_in_the_catalog(path: Path) -> None:
+    known = {d.id for d in load_catalog().documents}
+    for criterion in _load(path).criteria.all_criteria():
+        if criterion.document is not None:
+            assert criterion.document in known, f"{path.name}: {criterion.id}"
+
+
+# Task 4, AC11: Aetna's preferred bevacizumab products, from the Clinical Program Summary.
+
+
+def test_ac11_aetna_bevacizumab_product_criteria_cite_the_program_summary() -> None:
+    criteria = _load(CRITERIA_DIR / "aetna-cpb-0685--bevacizumab.yaml").criteria
+    assert criteria.product_criteria
+    assert {d.id for d in load_catalog().documents} >= {"aetna-clinical-program-summary"}
+    for rule in criteria.product_criteria:
+        assert rule.document == "aetna-clinical-program-summary", rule.id
+
+
+def test_ac11_aetna_bevacizumab_prefers_mvasi_and_alymsys_for_the_four_non_preferred() -> None:
+    criteria = _load(CRITERIA_DIR / "aetna-cpb-0685--bevacizumab.yaml").criteria
+    assert criteria.product_criteria
+    for rule in criteria.product_criteria:
+        assert set(rule.preferred_products) >= {"Q5107", "Q5126"}, rule.id
+        assert not set(rule.applies_to_products) & {"Q5107", "Q5126"}, rule.id
+    covered = {code for rule in criteria.product_criteria for code in rule.applies_to_products}
+    assert covered == {"J9035", "Q5118", "Q5129", "Q5160"}  # the summary's non-preferred codes
