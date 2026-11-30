@@ -1,5 +1,5 @@
 {
-  "id": "case-12a900ec454f",
+  "id": "case-2dc9c694be5a",
   "event_id": "evt-demo-1",
   "patient_id": "023d1fdc-faa0-dd49-bb75-95de866a3c67",
   "status": "READY_FOR_REVIEW",
@@ -18,7 +18,7 @@
   "drugs": [
     {
       "id": 1,
-      "case_id": "case-12a900ec454f",
+      "case_id": "case-2dc9c694be5a",
       "drug_id": "carboplatin",
       "hcpcs": "J9045",
       "product": "carboplatin",
@@ -46,7 +46,7 @@
     },
     {
       "id": 2,
-      "case_id": "case-12a900ec454f",
+      "case_id": "case-2dc9c694be5a",
       "drug_id": "pemetrexed",
       "hcpcs": "J9305",
       "product": "pemetrexed",
@@ -74,7 +74,7 @@
     },
     {
       "id": 3,
-      "case_id": "case-12a900ec454f",
+      "case_id": "case-2dc9c694be5a",
       "drug_id": "pembrolizumab",
       "hcpcs": "J9271",
       "product": "Keytruda",
@@ -133,7 +133,8 @@
           "verification_note": "verified",
           "caution": null,
           "nccn_confirmed_by": null,
-          "nccn_confirmed_at": null
+          "nccn_confirmed_at": null,
+          "plain_label": "Lung cancer is advanced, has come back, or has spread"
         },
         {
           "id": 2,
@@ -182,7 +183,8 @@
           "verification_note": "verified",
           "caution": null,
           "nccn_confirmed_by": null,
-          "nccn_confirmed_at": null
+          "nccn_confirmed_at": null,
+          "plain_label": "No targetable EGFR, ALK, RET or ROS1 change, or testing wasn't possible"
         },
         {
           "id": 3,
@@ -221,7 +223,8 @@
           "verification_note": "verified",
           "caution": null,
           "nccn_confirmed_by": null,
-          "nccn_confirmed_at": null
+          "nccn_confirmed_at": null,
+          "plain_label": "Given with pemetrexed plus carboplatin or cisplatin"
         },
         {
           "id": 4,
@@ -249,7 +252,8 @@
           "verification_note": "exclusion not found in the chart (absence)",
           "caution": null,
           "nccn_confirmed_by": null,
-          "nccn_confirmed_at": null
+          "nccn_confirmed_at": null,
+          "plain_label": "Not covered if cancer grew on a previous PD-1/PD-L1 immunotherapy"
         }
       ]
     }

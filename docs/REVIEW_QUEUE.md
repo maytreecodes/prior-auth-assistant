@@ -14,6 +14,11 @@ What needs Maitri's review or decision. Claude updates this after every build ta
 ## 🟡 When you're back
 
 1. Done 2026-11-30: the stack and #24 are merged (see Resolved).
+2q. **Task 21 plain-language case screen (PR for `feat/23-plain-case-screen`, added 2026-11-30): please skim.**
+   - **The 27 plain rule names** in `config/criteria-labels.yaml`. They're display-only, and the policy wording stays under "Show proof". They're still clinical wording you haven't reviewed. The `reviewer` corrected 12 that left out parts of the rule (e.g. "or a medical reason", "or testing wasn't possible", "up to 24 months").
+   - **Exclusion wording (Claude's addition to AC2):** an exclusion that applies says "Rules this out" (red); one that doesn't says "Doesn't apply" (green). Before this, an applying exclusion showed a green "Met".
+   - **Smoke-test setting:** `--bypass-lock` on the e2e Vite command, so `npm run e2e` runs beside your dev app on 5173.
+   - **Task 22 (order and chart tab)** is written up in `docs/03-tasks.md` in the same PR. It's built after this PR is merged.
 2o. **To do, waiting for your go (added 2026-11-30):** proposed Task 18 (edit a draft before sending) and proposed Task 19 (speed cascade), described at the end of `docs/03-tasks.md`.
 2n. **Task 17 progress panel (PR for `feat/18-checking-progress`): one wording question.** The "taking longer than usual" note appears after 15 s, as you asked, but the average case takes 89 s, so it will show on almost every case. Keep it, or reword it to "This can take 1–3 minutes on the free model…"? (Raised by the `reviewer`.)
 2m. **Phase 04 test run (2026-11-30): your decisions** ([docs/04-test-report.md](04-test-report.md)).

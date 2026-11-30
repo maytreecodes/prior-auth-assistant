@@ -1,6 +1,6 @@
 {
-  "id": "case-1f161aebda30",
-  "event_id": "sim-rc-ea4f96acc060",
+  "id": "case-e90b4b17de33",
+  "event_id": "sim-rc-5dae305d5d15",
   "patient_id": "2a56f430-d46f-53d0-7ce4-1c14fc3eaa1a",
   "status": "READY_FOR_REVIEW",
   "payer": "uhc",
@@ -22,7 +22,7 @@
   "drugs": [
     {
       "id": 12,
-      "case_id": "case-1f161aebda30",
+      "case_id": "case-e90b4b17de33",
       "drug_id": "leucovorin",
       "hcpcs": "J0640",
       "product": "leucovorin",
@@ -52,7 +52,7 @@
     },
     {
       "id": 13,
-      "case_id": "case-1f161aebda30",
+      "case_id": "case-e90b4b17de33",
       "drug_id": "fluorouracil",
       "hcpcs": "J9190",
       "product": "fluorouracil",
@@ -82,7 +82,7 @@
     },
     {
       "id": 14,
-      "case_id": "case-1f161aebda30",
+      "case_id": "case-e90b4b17de33",
       "drug_id": "bevacizumab",
       "hcpcs": "Q5107",
       "product": "Mvasi",
@@ -141,7 +141,8 @@
           "verification_note": "decided by rule: ordered product is preferred",
           "caution": "The policy states this rule for members new to therapy and gives no rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result.",
           "nccn_confirmed_by": null,
-          "nccn_confirmed_at": null
+          "nccn_confirmed_at": null,
+          "plain_label": "If not preferred: side effects or a medical reason rule out the preferred one"
         },
         {
           "id": 8,
@@ -175,7 +176,8 @@
           "verification_note": "decided by rule: ordered product is preferred",
           "caution": "The policy states this rule for members new to therapy and gives no rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result.",
           "nccn_confirmed_by": null,
-          "nccn_confirmed_at": null
+          "nccn_confirmed_at": null,
+          "plain_label": "If not preferred: doctor confirms the same problem won't happen on this one"
         },
         {
           "id": 9,
@@ -209,13 +211,14 @@
           "verification_note": "verified",
           "caution": null,
           "nccn_confirmed_by": null,
-          "nccn_confirmed_at": null
+          "nccn_confirmed_at": null,
+          "plain_label": "Covered use: colorectal cancer"
         }
       ]
     },
     {
       "id": 15,
-      "case_id": "case-1f161aebda30",
+      "case_id": "case-e90b4b17de33",
       "drug_id": "irinotecan",
       "hcpcs": "J9206",
       "product": "irinotecan",

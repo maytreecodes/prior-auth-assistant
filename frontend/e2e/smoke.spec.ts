@@ -72,8 +72,10 @@ test("AC2: a case shows its policy citations, chart evidence and the plan-in-pro
   const caseId = await sendDemoOrder(page, "demo-1");
   await waitInQueue(page, caseId, "Ready for review");
   await openCase(page, caseId);
-  const stage = page.getByRole("listitem", { name: /II\.U\.1-stage Met/ });
+  const stage = page.getByRole("listitem", { name: /II\.U\.1-stage Meets the rule/ });
   await expect(stage).toBeVisible();
+  // Task 21: the citation and chart evidence sit under "Show proof".
+  await stage.getByRole("button", { name: /show proof/i }).click();
   await expect(stage.getByText(/Criteria for Initial Approval, II\.U\.1/)).toBeVisible();
   await expect(stage.getByText(/as of \d{4}-\d{2}-\d{2}/)).toBeVisible();
   await expect(stage.getByRole("list", { name: "Chart evidence" })).toBeVisible();

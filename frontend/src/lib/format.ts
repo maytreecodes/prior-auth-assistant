@@ -34,21 +34,25 @@ export const STATUS_TONE: Record<CaseStatus, Tone> = {
   DRIFT_DETECTED: "danger",
 };
 
-export const CRITERION_LABEL: Record<CriterionStatus, string> = {
-  met: "Met",
-  met_fda_stand_in: "Met (FDA-label stand-in)",
-  not_met: "Not met",
-  missing_evidence: "Missing evidence",
-  unknown: "Unknown",
+/** Plain verdict words for a criterion card (Task 21). For an exclusion, "met" means the
+ * exclusion applies to the patient (it blocks coverage), so its words and colours are inverted. */
+const VERDICT: Record<CriterionStatus, [string, Tone]> = {
+  met: ["Meets the rule", "success"],
+  met_fda_stand_in: ["Meets: check NCCN", "warning"],
+  not_met: ["Doesn't meet", "danger"],
+  missing_evidence: ["Information missing", "warning"],
+  unknown: ["A person needs to check", "neutral"],
 };
 
-export const CRITERION_TONE: Record<CriterionStatus, Tone> = {
-  met: "success",
-  met_fda_stand_in: "warning",
-  not_met: "danger",
-  missing_evidence: "warning",
-  unknown: "neutral",
+const EXCLUSION_VERDICT: Partial<Record<CriterionStatus, [string, Tone]>> = {
+  met: ["Rules this out", "danger"],
+  not_met: ["Doesn't apply", "success"],
 };
+
+export function criterionVerdict(kind: string, status: CriterionStatus): { label: string; tone: Tone } {
+  const [label, tone] = (kind === "exclusion" && EXCLUSION_VERDICT[status]) || VERDICT[status];
+  return { label, tone };
+}
 
 /** A drug's outcome is a case status (plus "NO_PA_REQUIRED"); show it in the same words. */
 export function outcomeLabel(outcome: string): string {

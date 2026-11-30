@@ -1,5 +1,5 @@
 {
-  "id": "case-6f7ff7191021",
+  "id": "case-c393b812ea8a",
   "event_id": "evt-demo-2",
   "patient_id": "2163d940-1786-5e9d-0b7b-7ceaa8dec213",
   "status": "NEEDS_DOCS",
@@ -18,7 +18,7 @@
   "drugs": [
     {
       "id": 4,
-      "case_id": "case-6f7ff7191021",
+      "case_id": "case-c393b812ea8a",
       "drug_id": "pembrolizumab",
       "hcpcs": "J9271",
       "product": "Keytruda",
@@ -71,7 +71,8 @@
           "verification_note": "verified",
           "caution": null,
           "nccn_confirmed_by": null,
-          "nccn_confirmed_at": null
+          "nccn_confirmed_at": null,
+          "plain_label": "Colorectal cancer with an MSI-H, dMMR or POLE/POLD1 marker, drug used alone"
         },
         {
           "id": 6,
@@ -99,7 +100,8 @@
           "verification_note": "exclusion not found in the chart (absence)",
           "caution": null,
           "nccn_confirmed_by": null,
-          "nccn_confirmed_at": null
+          "nccn_confirmed_at": null,
+          "plain_label": "Not covered if cancer grew on a previous PD-1/PD-L1 immunotherapy"
         }
       ]
     }

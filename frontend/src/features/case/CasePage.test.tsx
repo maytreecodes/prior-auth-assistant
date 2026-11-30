@@ -29,19 +29,24 @@ describe("case detail", () => {
   it("shows per-drug 'PA needed?' with the cited PA list", async () => {
     renderApp(`#/cases/${ready.id}`, caseRoutes(ready));
     const keytruda = await screen.findByRole("region", { name: /Keytruda/ });
-    expect(within(keytruda).getByText("PA needed?")).toBeInTheDocument();
+    expect(within(keytruda).getByText("Does this plan need approval for this drug?")).toBeInTheDocument();
     expect(within(keytruda).getByText("Yes")).toBeInTheDocument();
+    // Task 21: the PA-list citation sits under "Show proof".
+    await userEvent.click(within(keytruda).getByRole("button", { name: /show proof: approval list/i }));
     expect(within(keytruda).getByText(/PD1\/PDL1 drugs \(precertification required/)).toBeInTheDocument();
     expect(within(keytruda).getByText(/p\. 31/)).toBeInTheDocument();
     const carboplatin = screen.getByRole("region", { name: /carboplatin/ });
     expect(within(carboplatin).getByText("No")).toBeInTheDocument();
+    await userEvent.click(within(carboplatin).getByRole("button", { name: /show proof: approval list/i }));
     expect(within(carboplatin).getByText(/Not on the Aetna precertification list/)).toBeInTheDocument();
   });
 
   it("cites the policy section, version and as-of date and the chart evidence for each criterion", async () => {
     renderApp(`#/cases/${ready.id}`, caseRoutes(ready));
     const item = await screen.findByRole("listitem", { name: /II\.U\.1-stage/ });
-    expect(within(item).getByText("Met")).toBeInTheDocument();
+    expect(within(item).getByText("Meets the rule")).toBeInTheDocument();
+    // Task 21: the citation and chart evidence sit under "Show proof".
+    await userEvent.click(within(item).getByRole("button", { name: /show proof/i }));
     expect(within(item).getByText(/Criteria for Initial Approval, II\.U\.1/)).toBeInTheDocument();
     // Task 8 AC9: version and as-of date come from the cited document's source-register row.
     const stage = ready.drugs.flatMap((d) => d.results).find((r) => r.criterion_id === "II.U.1-stage")!;

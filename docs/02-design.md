@@ -112,6 +112,7 @@ logs/                       # app.jsonl rotating log file (gitignored)
 config/
   settings.yaml             # thresholds, model names, provider order, auto_submit: false
   payers.yaml               # supported payers, plan types, drugs, HCPCS map
+  criteria-labels.yaml      # plain rule names shown on the case screen (display only; API field `plain_label`, Task 21)
 prompts/                    # versioned prompt files, e.g. criterion_eval.v1.md
 data/
   policies/                 # source documents (gitignored)

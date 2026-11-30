@@ -59,6 +59,7 @@ These are known limits of the committed criteria files. Each one sends the case 
 - [ ] **Resubmitting a pended PA request (Task 10):** the prototype sends a new packet with the extra information. A real resubmission goes through CoverMyMeds' "respond to request for information" flow, with the attachments the insurer asked for.
 - [ ] **Drift compares billing codes (Task 11).** A new code for the same medicine (Keytruda → Keytruda Qlex, Avastin → Mvasi) is a "product code change" and still drift. Real authorizations also name units and dates; payers differ on whether a product change needs a new request or an amendment.
 - [ ] **Drafts in recorded mode** use the plain template (the smoke test doesn't record model-written drafts).
+- [ ] **Plain rule names on the case screen (Task 21)** are display text in `config/criteria-labels.yaml`, written by Claude and outside the reviewed criteria. Production needs them reviewed clinically, together with the criteria they describe.
 - [ ] **Free-tier model speed:** the free models took 61–196 s per case in the live runs, and sometimes time out on the longest prompt (Aetna Keytruda IV); the case then fails safe to human review. Production needs a faster model or a provider with an SLA, and a timeout set from measured latency.
 
 ## Known risks
