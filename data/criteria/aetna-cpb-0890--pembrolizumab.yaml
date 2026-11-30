@@ -6,8 +6,8 @@ hcpcs: [J9271]
 policy_version: "Effective 11/07/2014; last review 10/27/2026; next review 07/22/2027"
 as_of: 2026-11-29
 source_url: https://www.aetna.com/cpb/medical/data/800_899/0890.html
-reviewed_by: null
-reviewed_on: null
+reviewed_by: maitri
+reviewed_on: 2026-11-30
 
 indications:
   - id: nsclc-nonsquamous-pemetrexed-platinum

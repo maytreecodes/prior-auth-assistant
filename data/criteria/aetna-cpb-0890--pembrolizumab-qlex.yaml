@@ -6,8 +6,8 @@ hcpcs: [J9277]
 policy_version: "Effective 11/07/2014; last review 10/27/2026; next review 07/22/2027"
 as_of: 2026-11-29
 source_url: https://www.aetna.com/cpb/medical/data/800_899/0890.html
-reviewed_by: null
-reviewed_on: null
+reviewed_by: maitri
+reviewed_on: 2026-11-30
 
 indications:
   - id: nsclc-nonsquamous-pemetrexed-platinum
@@ -31,6 +31,7 @@ indications:
         text: "The requested medication will be used in combination with pemetrexed and either carboplatin or cisplatin for nonsquamous cell histology"
         section: "Policy > Pembrolizumab and Berahyaluronidase alfa-pmph (Keytruda Qlex) > Criteria for Initial Approval, II.B.1.c"
         evidence_needed: [histology, regimen]
+        caution: "Keytruda Qlex is not named in Aetna's Immune Checkpoint Inhibitors Drug List (Commercial Clinical Program Summary, page 20). Check whether Aetna prefers another product before acting on this result."
 
   - id: crc-msi-h-dmmr-single-agent
     label: "Colorectal cancer, MSI-H / dMMR (or POLE/POLD1 ultra-hypermutated), single agent"
@@ -42,6 +43,7 @@ indications:
         text: "Colorectal Cancer - as a single agent for the treatment of colorectal cancer, including appendiceal neoplasms and carcinoma, for microsatellite instability-high (MSI-H), mismatch repair deficient (dMMR), or polymerase epsilon/delta (POLE/POLD1) tumors with ultra-hypermutated phenotype (TMB greater than 50 mut/Mb)"
         section: "Policy > Pembrolizumab and Berahyaluronidase alfa-pmph (Keytruda Qlex) > Criteria for Initial Approval, II.H"
         evidence_needed: [diagnosis, regimen, "biomarker:MSI|biomarker:MMR|biomarker:POLE"]
+        caution: "Keytruda Qlex is not named in Aetna's Immune Checkpoint Inhibitors Drug List (Commercial Clinical Program Summary, page 20). Check whether Aetna prefers another product before acting on this result."
 
 exclusions:
   - id: I.B

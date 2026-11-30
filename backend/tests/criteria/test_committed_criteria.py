@@ -77,19 +77,18 @@ def test_demo_case_regimens_select_the_expected_indications() -> None:
     assert select_indication(uhc_bev, folfox).id == "crc"
 
 
-# Task 4, AC6: the committed criteria stay unreviewed until Maitri signs them off. Claude never
-# sets reviewed_by / reviewed_on (CLAUDE.md). When Maitri signs a file off, she updates the
-# expectation below in the same commit.
+# Task 4, AC6: every committed criteria file is signed off by Maitri. Claude never sets
+# reviewed_by / reviewed_on (CLAUDE.md). Maitri signed all six on 2026-11-30; a new or
+# re-extracted file must be re-signed, and she updates this expectation when she does.
 
 
 @pytest.mark.parametrize("path", FILES, ids=[p.name for p in FILES])
-def test_ac6_committed_criteria_stay_unreviewed_until_maitri_signs_off(path: Path) -> None:
+def test_ac6_committed_criteria_are_signed_off_by_maitri(path: Path) -> None:
     marked = review_marks(path)
-    assert marked == {}, (
-        f"{path.name} is marked reviewed ({marked}). Only Maitri signs criteria off; "
+    assert marked == {"reviewed_by": "maitri", "reviewed_on": "2026-11-30"}, (
+        f"{path.name} has sign-off {marked}. Only Maitri signs criteria off; "
         "she updates this test in her sign-off commit."
     )
-
 
 def test_ac6_a_file_marked_reviewed_is_caught(tmp_path: Path) -> None:
     signed = tmp_path / "x--y.yaml"

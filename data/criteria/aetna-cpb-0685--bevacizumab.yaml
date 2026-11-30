@@ -6,8 +6,8 @@ hcpcs: [J9035, Q5107, Q5118, Q5126, Q5129, Q5160]
 policy_version: "Effective 05/14/2004; last review 04/07/2026; next review 01/28/2027"
 as_of: 2026-11-29
 source_url: https://www.aetna.com/cpb/medical/data/600_699/0685.html
-reviewed_by: null
-reviewed_on: null
+reviewed_by: maitri
+reviewed_on: 2026-11-30
 
 indications:
   - id: crc
@@ -54,6 +54,7 @@ product_criteria:
     evidence_needed: [prior_therapy:preferred_product]
     applies_to_products: [J9035]
     preferred_products: [Q5107, Q5126]
+    caution: "Aetna's wording is 'may require' a trial of a preferred product, and no exception route is stated. Neither the summary nor CPB 0685 gives a rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result."
   - id: CPS-jobevne
     text: "Jobevne Oncology Q5160 Y Alymsys, Mvasi (Not indicated for ocular conditions)"
     document: aetna-clinical-program-summary
@@ -62,6 +63,7 @@ product_criteria:
     evidence_needed: [prior_therapy:preferred_product]
     applies_to_products: [Q5160]
     preferred_products: [Q5107, Q5126]
+    caution: "Aetna's wording is 'may require' a trial of a preferred product, and no exception route is stated. Neither the summary nor CPB 0685 gives a rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result."
   - id: CPS-vegzelma
     text: "Vegzelma Oncology Q5129 Y Alymsys, Mvasi (Not indicated for ocular conditions)"
     document: aetna-clinical-program-summary
@@ -70,6 +72,7 @@ product_criteria:
     evidence_needed: [prior_therapy:preferred_product]
     applies_to_products: [Q5129]
     preferred_products: [Q5107, Q5126]
+    caution: "Aetna's wording is 'may require' a trial of a preferred product, and no exception route is stated. Neither the summary nor CPB 0685 gives a rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result."
   - id: CPS-zirabev
     text: "Zirabev Oncology Q5118 Y Alymsys, Mvasi (Not indicated for ocular conditions)"
     document: aetna-clinical-program-summary
@@ -78,6 +81,7 @@ product_criteria:
     evidence_needed: [prior_therapy:preferred_product]
     applies_to_products: [Q5118]
     preferred_products: [Q5107, Q5126]
+    caution: "Aetna's wording is 'may require' a trial of a preferred product, and no exception route is stated. Neither the summary nor CPB 0685 gives a rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result."
 
 continuation:
   - id: II.A.1

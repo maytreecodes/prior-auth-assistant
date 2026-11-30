@@ -46,6 +46,8 @@ These are known limits of the committed criteria files. Each one sends the case 
 - [ ] **Preferred-drug lists change.** Aetna's preferred products come from the October 2026 Commercial Clinical Program Summary, a separate document from the clinical policy bulletins (CPBs). Policy-change monitoring has to watch both.
 - [ ] **UHC's under-19 rule** ("will cover all chemotherapy agents for individuals under the age of 19") isn't extracted. All synthetic patients are adults.
 - [ ] **Products with no specific HCPCS code** (e.g. Avzivi) aren't matched automatically.
+- [ ] **No age check for Keytruda Qlex.** Its FDA label says "adult patients"; the UHC stand-in doesn't check age (round-2 review 6.7 #3).
+- [ ] **Aetna's checkpoint-inhibitor list** has rows only for some settings (e.g. metastatic NSCLC, no colorectal row) and doesn't name Keytruda Qlex. The Qlex criteria carry a caution; a later list may add rows the files don't know about.
 
 ## Known risks
 
