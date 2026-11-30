@@ -61,8 +61,8 @@ Decided in the design phase (`docs/02-design.md`, approved 2026-11-29). The stac
 - **Embeddings:** a local open-source model
 
 These commands are **planned**. Build task 1 creates them, and this section must be updated if any change:
-- Install: `uv sync` (in `backend/`) · `npm install` (in `frontend/`) · `docker compose up -d db`
-- Run locally: `docker compose up -d db` · `uv run alembic upgrade head` · `uv run uvicorn app.main:app --reload` · `uv run python -m app.worker` · `npm run dev`
+- Install: `uv sync` (in `backend/`) · `npm install` (in `frontend/`) · `docker compose up -d --wait db`
+- Run locally: `docker compose up -d --wait db` · `uv run alembic upgrade head` · `uv run uvicorn app.main:app --reload` · `uv run python -m app.worker` · `npm run dev`
 - Unit tests: `uv run pytest` (backend) · `npm test` (frontend)
 - Lint/typecheck: `uv run ruff check . && uv run mypy app` · `npm run lint && npm run typecheck`
 - End-to-end smoke test: `npx playwright test` (in `frontend/`)
