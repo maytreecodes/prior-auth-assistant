@@ -675,3 +675,18 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 - Green: backend **937 passed**, ruff, format and `mypy --strict` clean; frontend **48 passed**, ESLint and `tsc` clean; **`npm run e2e`: 8/8 passed** (three runs, fresh database each time, about 47 s).
 **Production note:** a real smoke test runs against a staging environment with its own seeded test data, on every deploy; recorded responses would be refreshed from the model in use.
 
+### 2026-11-30 11:15 UTC — 03-build — Task 15: README, production readiness and demo script (new PR)
+**Maitri asked/decided:** her standing orders from 2026-11-30 (new PRs after Task 12).
+**Claude did:** on the new branch `feat/15-docs` (from `feat/14-e2e`):
+- `docs/demo-script.md` (new): the 5 demo cases, each with the clicks, what's on screen and the point it makes, plus an opening line, closing points and "if something goes wrong".
+- `docs/05-production-readiness.md`: new rows for policy retrieval, the recorded smoke-test model, golden-set evals, citation chunks (PDF headings) and the edited migrations; a "Simplifications" section (resubmit, drift by code, template drafts in recorded mode, free-model speed); risks added during the build (wrong-section citation fallback, string-matched eval metrics, the activity log on one disk).
+- `README.md`: the current status (Tasks 1–15 built, the PR merge order), the build decisions Maitri made, the full subagent list, the golden set and the demo script in the repo guide, and the one-time dev-database reset.
+**Claude proposed, Maitri changed/rejected:** none.
+**Verification:**
+- Red (`test-author`, test staged): `tests/test_docs_links.py`: 1 failed: the production-readiness doc didn't name `MockPolicyRetriever` (added). No broken links.
+- `reviewer`: no blockers. Should-fix, all fixed: the demo script claimed the screen shows "switch to Mvasi" and "provider_unavailable" (neither is shown; now it describes only what's on screen, plus a spoken line); `npm run e2e` was presented as a way to demo (it isn't); a stale README line; the policy-download step came after the sync (moved before it); no glossary for a domain newcomer (added); the clean-clone gap is now in REVIEW_QUEUE 2i. Nits fixed: reset wording, `docker compose down -v`, PR #24 named, the seeded case ID given. Logged: the care-team note doesn't name the preferred product.
+- `tech-lead` task gate: CHANGES REQUIRED, 4 items, fixed: demo case 5 runs only once (the script now warns, and the troubleshooting says to reset the database); the README setup was still Maitri's personal checklist (now a newcomer's: Node 24 LTS install, `ollama pull qwen3:4b` as optional, no Claude-specific steps); the run block was split into one-time setup and three terminals; the production doc named a nonexistent `MockEhr`. Advisories taken: the duplicate download note removed; Case 3's amber Reviewer's note explained; the migrations row moved to Known risks. Not done: a reverse check that each `Mock*` named in the doc exists.
+- Green: **951 passed**.
+- README checklist: every script it names exists. A clean-clone run wasn't possible here (the policy source files are gitignored and must be downloaded from `data/sources.md`, as the README says).
+**Production note:** none (documentation).
+
