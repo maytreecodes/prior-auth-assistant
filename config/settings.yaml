@@ -55,3 +55,10 @@ worker:
   poll_seconds: 1.0
   max_attempts: 3  # then the case goes to NEEDS_HUMAN_REVIEW, never stuck in CHECKING
   stale_after_seconds: 600  # a 'running' job older than this belongs to a dead worker: reclaim it
+
+# Demo users for the "Acting as" picker (design D9). No login in the prototype; every human
+# action records the chosen user. Production: SSO + role-based access.
+demo_users:
+  - {id: maitri, name: Maitri, role: coordinator}
+  - {id: sam-coordinator, name: Sam Rivera, role: coordinator}
+  - {id: dr-okafor, name: Dr. Okafor, role: oncologist}

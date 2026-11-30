@@ -264,3 +264,82 @@ def load_case(engine: Engine, case_id: str) -> dict[str, Any]:
                 ).mappings()
             ]
     return {**dict(case), "drugs": drugs}
+
+
+def list_cases(engine: Engine, status: str | None = None) -> list[dict[str, Any]]:
+    """The work queue: newest first, with each case's products."""
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT c.id, c.status, c.payer, c.plan_id, c.confidence_level,"
+                " c.confidence_score, c.used_unreviewed_criteria, c.created_at, c.updated_at,"
+                " COALESCE(array_agg(d.product ORDER BY d.id) FILTER (WHERE d.id IS NOT NULL),"
+                " '{}') AS products"
+                " FROM cases c LEFT JOIN case_drugs d ON d.case_id = c.id"
+                " WHERE (CAST(:status AS text) IS NULL OR c.status = :status)"
+                " GROUP BY c.id ORDER BY c.created_at DESC, c.id"
+            ),
+            {"status": status},
+        ).mappings()
+        return [dict(r) for r in rows]
+
+
+def case_exists(engine: Engine, case_id: str) -> bool:
+    with engine.connect() as conn:
+        found = conn.execute(text("SELECT 1 FROM cases WHERE id = :id"), {"id": case_id}).first()
+    return found is not None
+
+
+def load_audit(engine: Engine, case_id: str) -> dict[str, list[dict[str, Any]]]:
+    with engine.connect() as conn:
+        transitions = conn.execute(
+            text(
+                "SELECT from_status, to_status, actor, reason, at FROM case_transitions"
+                " WHERE case_id = :id ORDER BY id"
+            ),
+            {"id": case_id},
+        ).mappings()
+        steps = conn.execute(
+            text(
+                "SELECT node, inputs, output, provider, model, prompt_id, prompt_version,"
+                " raw_output, validation, confidence, score, latency_ms, retrieved_chunk_ids, at"
+                " FROM agent_steps WHERE case_id = :id ORDER BY id"
+            ),
+            {"id": case_id},
+        ).mappings()
+        return {
+            "transitions": [dict(t) for t in transitions],
+            "steps": [dict(s) for s in steps],
+            "human_actions": [],  # Task 10
+        }
+
+
+def load_outbox(engine: Engine, case_id: str) -> list[dict[str, Any]]:
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT id, kind, recipient, drug_id, subject, body, status, generated_by, sent_by,"
+                " sent_at, created_at FROM outbox WHERE case_id = :id ORDER BY id"
+            ),
+            {"id": case_id},
+        ).mappings()
+        return [dict(r) for r in rows]
+
+
+def coverage_matrix(engine: Engine) -> list[dict[str, Any]]:
+    """Payer × plan × drug → policy document, version, retrieved date, criteria review state."""
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT p.payer_id, pc.plan_id, pc.drug_id, d.id AS document_id, d.title,"
+                " d.version,"
+                " d.url, d.retrieved, d.status AS document_status, cs.status AS criteria_status,"
+                " cs.reviewed_by, cs.reviewed_on"
+                " FROM policy_coverage pc"
+                " JOIN plans p ON p.id = pc.plan_id"
+                " JOIN policy_documents d ON d.id = pc.document_id"
+                " LEFT JOIN criteria_sets cs ON cs.id = pc.document_id || '--' || pc.drug_id"
+                " ORDER BY pc.plan_id, pc.drug_id"
+            )
+        ).mappings()
+        return [dict(r) for r in rows]

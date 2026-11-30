@@ -115,6 +115,14 @@ class WorkerSettings(BaseModel):
     stale_after_seconds: float = Field(default=600.0, gt=0)
 
 
+class DemoUser(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(pattern=r"^[a-z0-9\-]+$")
+    name: str
+    role: Literal["coordinator", "oncologist", "nurse", "admin"]
+
+
 class Settings(BaseModel):
     # Unknown keys are errors, so a misspelt flag can't silently fall back to its default.
     model_config = ConfigDict(extra="forbid")
@@ -134,6 +142,7 @@ class Settings(BaseModel):
     embeddings: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
     retrieval: RetrievalSettings = Field(default_factory=RetrievalSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
+    demo_users: tuple[DemoUser, ...] = ()
 
     def api_key(self, env_name: str) -> SecretStr | None:
         field = API_KEY_FIELDS.get(env_name)
