@@ -1,0 +1,140 @@
+"""Typed settings: `config/settings.yaml` for behaviour, environment variables for secrets.
+
+Precedence: real environment variables > the local `.env` file > `settings.yaml` > defaults.
+"""
+
+import os
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any, Self
+
+import yaml
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    StrictBool,
+    ValidationError,
+    model_validator,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_SETTINGS_PATH = REPO_ROOT / "config" / "settings.yaml"
+DEFAULT_DOTENV_PATH = REPO_ROOT / ".env"
+DEFAULT_DATABASE_URL = "postgresql+psycopg://priorauth:priorauth@localhost:5432/priorauth"
+
+_TRUE = {"true", "1"}
+_FALSE = {"false", "0", ""}
+
+
+class ConfigError(Exception):
+    """Configuration is missing or invalid. The message never contains secret values."""
+
+
+class Thresholds(BaseModel):
+    """Numeric-score cut-offs for High / Medium confidence (design §9)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    high: float = Field(ge=0.0, le=1.0)
+    medium: float = Field(ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.high < self.medium:
+            raise ValueError("confidence.high must be >= confidence.medium")
+        return self
+
+
+class Settings(BaseModel):
+    # Unknown keys are errors, so a misspelt flag can't silently fall back to its default.
+    model_config = ConfigDict(extra="forbid")
+
+    database_url: str = Field(default=DEFAULT_DATABASE_URL, repr=False, exclude=True)
+    nvidia_api_key: SecretStr | None = Field(default=None, exclude=True)
+    openrouter_api_key: SecretStr | None = Field(default=None, exclude=True)
+    ollama_base_url: str = "http://localhost:11434/v1"
+
+    # Strict: YAML "yes"/"on"/1 are rejected rather than read as true.
+    demo_allow_unreviewed_criteria: StrictBool = False
+    auto_submit: StrictBool = False
+    expose_logs_api: StrictBool = True
+    log_file: Path = REPO_ROOT / "logs" / "app.jsonl"
+    confidence: Thresholds
+
+
+def _parse_bool(name: str, raw: str) -> bool:
+    value = raw.strip().lower()
+    if value in _TRUE:
+        return True
+    if value in _FALSE:
+        return False
+    raise ConfigError(f"{name} must be true/false or 1/0")
+
+
+def _read_dotenv(path: Path) -> dict[str, str]:
+    if not path.is_file():
+        return {}
+    values: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key, _, value = stripped.partition("=")
+        values[key.strip()] = value.strip().strip('"').strip("'")
+    return values
+
+
+def _read_yaml(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        raise ConfigError(f"settings file not found: {path}")
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError:
+        raise ConfigError(f"settings file is not valid YAML: {path}") from None
+    if not isinstance(data, dict):
+        raise ConfigError(f"settings file is empty or not a mapping: {path}")
+    return data
+
+
+def load_settings(
+    path: Path | None = None,
+    env: Mapping[str, str] | None = None,
+    dotenv_path: Path | None = None,
+) -> Settings:
+    """Load settings. With `env=None` the process environment and the repo's `.env` are used;
+    with an explicit `env` (tests), only `dotenv_path` is read, never the developer's own `.env`.
+    """
+    values = _read_yaml(path or DEFAULT_SETTINGS_PATH)
+    if env is None:
+        merged_env = _read_dotenv(dotenv_path or DEFAULT_DOTENV_PATH)
+        merged_env.update(os.environ)
+    else:
+        merged_env = _read_dotenv(dotenv_path) if dotenv_path else {}
+        merged_env.update(env)
+
+    if "DATABASE_URL" in merged_env:
+        values["database_url"] = merged_env["DATABASE_URL"]
+    if "OLLAMA_BASE_URL" in merged_env:
+        values["ollama_base_url"] = merged_env["OLLAMA_BASE_URL"]
+    for key, field in (
+        ("NVIDIA_API_KEY", "nvidia_api_key"),
+        ("OPENROUTER_API_KEY", "openrouter_api_key"),
+    ):
+        if merged_env.get(key):
+            values[field] = merged_env[key]
+    if "DEMO_ALLOW_UNREVIEWED_CRITERIA" in merged_env:
+        values["demo_allow_unreviewed_criteria"] = _parse_bool(
+            "DEMO_ALLOW_UNREVIEWED_CRITERIA", merged_env["DEMO_ALLOW_UNREVIEWED_CRITERIA"]
+        )
+
+    if "log_file" in values:
+        log_file = Path(values["log_file"])
+        values["log_file"] = log_file if log_file.is_absolute() else REPO_ROOT / log_file
+
+    try:
+        return Settings(**values)
+    except ValidationError as exc:
+        fields = ", ".join(".".join(str(p) for p in err["loc"]) for err in exc.errors())
+        raise ConfigError(f"invalid settings: {fields}") from None

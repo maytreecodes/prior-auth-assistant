@@ -1,0 +1,16 @@
+# Behaviour settings (design §14). Secrets never go here: they come from environment variables / .env.
+
+# Demo switch (design D14). Keep false in this committed file. Maitri turns it on only in her local .env.
+demo_allow_unreviewed_criteria: false
+
+# Human approval is always required in v1 (CLAUDE.md). The auto-submit path is not built.
+auto_submit: false
+
+# GET /logs is a dev/demo convenience (design §14). Off in production.
+expose_logs_api: true
+log_file: logs/app.jsonl
+
+# Confidence thresholds on the 0-1 numeric score (design §9).
+confidence:
+  high: 0.85
+  medium: 0.6

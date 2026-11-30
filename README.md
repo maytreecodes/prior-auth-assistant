@@ -139,4 +139,16 @@ I'll then verify each piece (versions, Docker, Ollama, and that both API keys wo
 
 ## Running the app
 
-Not yet. Run, test and eval commands will be added here during the build.
+The backend skeleton exists (Task 1). The workflow, UI and evals arrive in later tasks.
+
+```powershell
+docker compose up -d db                      # Postgres + pgvector, localhost only
+cd backend
+uv sync                                      # install pinned dependencies
+uv run alembic upgrade head                  # create/upgrade the schema
+uv run uvicorn app.main:app --reload         # API on http://localhost:8000 (try /health, /logs)
+```
+
+**Checks (run before every commit; CI runs the same):** `powershell -File scripts/check.ps1` on Windows, or `bash scripts/check.sh`. They run ruff, mypy and pytest. Integration tests use a separate `priorauth_test` database and need `docker compose up -d db`.
+
+**Config:** behaviour lives in [config/settings.yaml](config/settings.yaml); secrets and the demo switch go in your local `.env` (see `.env.example`).
