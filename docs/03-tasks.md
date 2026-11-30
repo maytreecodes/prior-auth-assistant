@@ -898,7 +898,7 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 
 ## Task 19 — Speed cascade: fast pass, careful re-check where it matters (`feat/21-speed-cascade`)
 
-*Added 2026-11-30 at Maitri's request ("go ahead and build Task 19, the speed cascade"). It turns the proposal of the same name in the to-do list below into a full task. The rules A–C and the details below are Claude's proposal, built on her go-ahead.*
+*Added 2026-11-30 at Maitri's request ("go ahead and build Task 19, the speed cascade"). It turns the proposal of the same name in the to-do list below into a full task. The rules A–C and the details below were Claude's proposal, built on her go-ahead; Maitri confirmed rules A–C on 2026-11-30 ("risk rules A-C confirmed").*
 
 **User story:** As a **PA coordinator**, I want a case checked in seconds rather than minutes, **without** losing the careful judgement on the answers that are easy to get wrong, so that the queue keeps up with orders and a fast answer is never a wrong "Ready".
 

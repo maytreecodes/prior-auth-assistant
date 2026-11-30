@@ -830,3 +830,10 @@ The reviewer confirmed no test-author test changed after staging.
 **Claude proposed, Maitri changed/rejected:** she accepted the recommendation in 2p.
 **Verification:** backend 1074 passed; ruff and mypy clean; the edited slides were rendered in PowerPoint and checked.
 **Production note:** a configuration change only. The running worker must be restarted to use it.
+
+### 2026-11-30 19:41 UTC — 04-testing — Task 19: risk rules A–C confirmed
+**Maitri asked/decided:** "risk rules A-C confirmed, update the PR #36 before I merge".
+**Claude did:** recorded her confirmation in `docs/03-tasks.md` (Task 19 header) and marked REVIEW_QUEUE 2p resolved. Updated the PR #36 description: the rules are no longer labelled as awaiting her confirmation.
+**Claude proposed, Maitri changed/rejected:** she accepted rules A–C as proposed, with no changes.
+**Verification:** documentation only; the docs link tests pass.
+**Production note:** none.
