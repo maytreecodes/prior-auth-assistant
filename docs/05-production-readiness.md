@@ -20,6 +20,8 @@ This is a living document. It was seeded from [01-prd.md §11](01-prd.md#11-prod
 | Identity | "Acting as" demo picker, no login | SSO + role-based access (coordinator, care team, admin) |
 | Observability | Structured JSON logs with case ID, audit tables | Central log store, OpenTelemetry tracing, alerting, eval dashboards |
 | Secrets | Local `.env` (gitignored) | Secrets manager / vault, key rotation |
+| Unreviewed-criteria demo switch | `DEMO_ALLOW_UNREVIEWED_CRITERIA` (default false; banner; handoff blocked) | **Remove entirely.** Production must only ever use criteria that passed a review workflow. |
+| CI | GitHub Actions: lint, typecheck, unit tests with `FakeLlm` | Same, plus scheduled golden-set evals against the production model, and deployment gates |
 
 ## Production work list
 

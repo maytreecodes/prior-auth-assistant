@@ -18,7 +18,13 @@ Every public document the agent relies on. The files themselves are in `data/pol
 |---|---|
 | Aetna CPB 0890 as HTML | Text source of record, replacing the image-only PDF |
 | FDA labels (DailyMed) for pembrolizumab and bevacizumab | The NCCN stand-in for UHC (PRD FR-4a) |
-| Synthea 100-patient FHIR R4 sample: https://synthetichealth.github.io/synthea-sample-data/downloads/latest/synthea_sample_data_fhir_latest.zip | Base synthetic patients ("free from cost, privacy, and security restrictions") |
+| ~~Synthea 100-patient FHIR R4 sample~~ | **Downloaded**: see the synthetic data table below |
+
+## Synthetic data
+
+| Dataset | Local file (gitignored) | Version / date | URL | Retrieved | SHA-256 |
+|---|---|---|---|---|---|
+| Synthea 100-patient FHIR R4 sample ("free from cost, privacy, and security restrictions") | `data/patients/raw/synthea_sample_data_fhir_latest.zip` (114 files) | "Latest Version of Synthea", files dated 2026-11-25 | https://synthetichealth.github.io/synthea-sample-data/downloads/latest/synthea_sample_data_fhir_latest.zip | 2026-11-29 (Claude) | `171d47ce7583069da5b86d2b9c9511d02c6c2dd8d368c8caddf91e7c82779c89` |
 
 ## Notes
 

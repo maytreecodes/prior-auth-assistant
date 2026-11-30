@@ -245,3 +245,58 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 **Verification:** Docs only.
 
 **Production note:** No change. See `docs/05-production-readiness.md`.
+
+### 2026-11-29 16:42 — 03-build — Setup verified, downloads, guardrails and the PR process before the unattended build
+
+**Maitri asked/decided:**
+- **Setup:** did all of it herself (uv + Python, WSL2 + Docker Desktop with the 4 GB `.wslconfig` cap, Ollama, NVIDIA NIM and OpenRouter keys in `.env`). No restart was needed after `wsl --install`.
+- Asked how the build could run while she's away, with updates and urgent reviews from her phone. Turned on **Remote Control**.
+- Asked what she could do herself to make the setup run smoothly, then "Continue the downloads".
+- **PRs:** asked Claude to push branches and open PRs broken down by features. Installed and logged in to `gh` with the `workflow` scope. Accepted that PRs show under her account, labelled "Opened by Claude Code on Maitri's behalf". Said yes to CI and yes to the permission settings.
+- Asked Claude to "make sure claude.md has all the safety checks in place so claude doesnt go rouge".
+- **Answers:**
+  - **1b**: a demo switch for unreviewed criteria
+  - **2 ok**: about 3 live golden-set runs
+  - **3 yes**: push notifications
+  - **4 no**: no claude.ai status page
+- Asked for the journal and repo to be updated with everything finalized, whether the frontend-design plugin is needed, and which open apps to close.
+
+**Claude did:**
+- **Verified setup** without printing secrets:
+  - tool versions: uv 0.13.10, Python 3.12.16, Node 24.18, Docker 29.9.3 (4 GB / 4 CPU cap confirmed, hello-world ran), Ollama 0.40.19, gh 2.106 (`maytreecodes`, scopes include `workflow`)
+  - `.env` is present and gitignored; both keys are set (checked by length and prefix only)
+  - a NIM chat request returned HTTP 200; OpenRouter's key endpoint returned `is_free_tier=true`
+  - PRs #3 and #4 are merged
+- **Downloads** (Maitri's OK):
+  - `pgvector/pgvector:pg17`
+  - the Synthea 100-patient FHIR R4 sample (114 files, gitignored, SHA-256 in `data/sources.md`)
+  - the fastembed `BAAI/bge-small-en-v1.5` model (tested: 384 dimensions)
+  - Playwright 1.65.1 + Chromium
+  - Ollama `qwen3:4b` (tested: about 28 s for one word, and it leaks reasoning)
+  - the main Python packages into the uv cache (versions pinned in 02-design §15)
+- Recorded that NIM's `nemotron-3.5-lightning` returns reasoning inside the reply, so the adapter must strip it.
+- **CLAUDE.md** (Maitri asked; the later edits were approved through permission prompts):
+  - a new **"Git and pull requests"** section: stacked `feat/*` PRs; Claude never pushes to main, force-pushes, merges, approves, comments or deletes branches
+  - a new **"Guardrails for unattended work"** section: scope, never-without-approval actions, secrets and data, live-AI limits, when-stuck procedure, trail per task
+  - the **demo-switch exception**
+  - the CI line in "Stack and commands"
+- **`.claude/settings.json`**: allow / ask / deny permission rules added, with the existing journal hooks kept. Tested: a `git push origin main --dry-run` was **denied**. Because of the deny rules, settings and hooks can now only be changed by Maitri.
+- Updated:
+  - `docs/02-design.md`: D13 (stacked PRs + CI) and D14 (demo switch), observed model behaviour, pinned versions, CI, build task 0
+  - `README.md`: status, delivery process, safety, setup done
+  - `docs/05-production-readiness.md`: demo switch must be removed; CI row
+  - `data/sources.md`: the Synthea dataset
+  - `.env.example`: `DEMO_ALLOW_UNREVIEWED_CRITERIA=false`
+- New: `docs/REVIEW_QUEUE.md`.
+- Updated Claude memory: Claude now pushes `feat/*` and opens PRs; only Maitri merges.
+- **Laptop:** listed open apps by memory (about 2 GB free of 11.7 GB) and suggested closing Chrome (about 1.9 GB), GitHub Desktop, Snipping Tool and Settings, while keeping VS Code, Docker Desktop and Claude.
+- **frontend-design plugin:** advised it isn't required (shadcn/ui plus Playwright screenshots for visual checks). It stays an optional item in the review queue.
+
+**Claude proposed, Maitri changed/rejected:**
+- Claude recommended keeping the strict criteria rule (1a). **Maitri chose the demo switch (1b).** Claude added two safeguards to the switch as **Proposals**: it is off by default, and handoff is blocked for any case that used unreviewed criteria.
+- Claude offered a claude.ai status page. Maitri declined (4 no).
+- Claude's initial plan was local commits only. Maitri asked for pushed, feature-by-feature PRs.
+
+**Verification:** Settings JSON validated (39 allow, 8 ask, 38 deny rules). The deny rule on pushing to main was confirmed by a blocked dry run. Docs only; no application code yet.
+
+**Production note:** Free LLM tiers and the demo switch are prototype-only. See `docs/05-production-readiness.md`.
