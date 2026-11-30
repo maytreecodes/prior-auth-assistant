@@ -34,6 +34,19 @@ This is a living document. It was seeded from [01-prd.md §11](01-prd.md#11-prod
 - [ ] Hosting: managed Postgres, containerised API and worker, secrets vault
 - [ ] Monitoring: tracing, alerting, scheduled golden-set evals
 
+## Criteria coverage gaps (accepted for the prototype, Maitri's criteria review 2026-11-30)
+
+These are known limits of the committed criteria files. Each one sends the case to a person, or leaves a rule unchecked, rather than giving a wrong automatic answer.
+
+- [ ] **Reauthorization rules aren't evaluated.** The files record `continuation` criteria, such as Aetna CPB 0890 III.B's "up to 24 months of continuous use" cap, but the workflow checks only initial PA requests. Production needs continuation logic and a treatment-start-date evidence tag.
+- [ ] **Aetna CPB 0890 NSCLC routes not extracted:** II.U.1.a (single agent, PD-L1 positive), II.U.1.b (maintenance), II.U.1.d (squamous), II.U.2 (before surgery) and II.U.3 (after surgery), plus the matching Keytruda Qlex sections. These orders match no indication and go to human review.
+- [ ] **Aetna CPB 0685 continuation II.A.2** (bevacizumab with erlotinib) isn't recorded.
+- [ ] **UHC "FDA-authorized test"** for MSI-H/dMMR colorectal cancer isn't checked. The agent asks for the result, not for the test used.
+- [ ] **UHC preferred-product rule for patients already on therapy.** The policy covers only members new to therapy. The agent applies the rule to everyone and shows a caution so the coordinator checks. Production needs a PA specialist's rule.
+- [ ] **Preferred-drug lists change.** Aetna's preferred products come from the October 2026 Commercial Clinical Program Summary, a separate document from the clinical policy bulletins (CPBs). Policy-change monitoring has to watch both.
+- [ ] **UHC's under-19 rule** ("will cover all chemotherapy agents for individuals under the age of 19") isn't extracted. All synthetic patients are adults.
+- [ ] **Products with no specific HCPCS code** (e.g. Avzivi) aren't matched automatically.
+
 ## Known risks
 
 See [01-prd.md §14](01-prd.md#14-risks-and-challenges-a-revenue-cycle-expert-would-raise) and [02-design.md §18](02-design.md#18-risks).

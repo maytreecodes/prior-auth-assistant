@@ -9,24 +9,16 @@ _None right now._
 ## 🟡 When you're back
 
 1. **Review and merge the PR stack bottom-up** (`feat/00-guardrails` first), using "Create a merge commit". Squash merging breaks the stack.
-2. **Criteria sign-off (PR 4, `feat/04-criteria`). This is the biggest review item.**
-   - **The files:** four criteria files in `data/criteria/`, one per policy × drug:
-     - `aetna-cpb-0890--pembrolizumab.yaml`
-     - `aetna-cpb-0685--bevacizumab.yaml`
-     - `uhc-oncology-medication--bevacizumab.yaml`
-     - `uhc-oncology-medication--pembrolizumab.yaml`
-   - **Already checked automatically:** every quote is verified **word for word** against the policy text, and the sync refuses any file that fails, even with the demo switch on.
-   - **What only you can check:** that each criterion is the **right** one, in scope, and attached to the right indication.
-   - **The open questions** are listed at the bottom of each file, about 4–6 per file. These need your decision:
-     - The Aetna labels (e.g. II.U.1.c) are derived from the HTML list nesting. Confirm them on the live page.
-     - Keytruda Qlex (J9277) has slightly different wording in its own section. Does it need its own file?
-     - UHC's preferred-product table lost its columns when the text was extracted, so "Mvasi is preferred" is read from column order. Confirm it against the PDF, page 2.
-     - The Avastin FDA label names carboplatin + paclitaxel for lung cancer, not pemetrexed.
-   - **When you're satisfied:** set `reviewed_by: maitri` and `reviewed_on: <date>` in each file. Until then, real cases stop at *Needs human review*, unless you turn on the demo switch (`DEMO_ALLOW_UNREVIEWED_CRITERIA=true` in your `.env`), which shows a red banner and blocks handoff.
-   - **To re-check after editing:** run `cd backend; uv run python ../scripts/check_criteria.py`.
-   - **One edit I made after the analyst:** in three files, "or" lists in `evidence_needed` now use `|`, e.g. `"biomarker:MSI|biomarker:MMR|biomarker:POLE"` means any one of these. No policy text was changed.
-   - **Known limit:** quotes are checked against the whole document, not the cited section. The driver-mutation sentence appears four times in CPB 0890, so a wrong section label wouldn't be caught. Please check the `section` labels as you review.
-   - **File naming:** the files are named `<document>--<drug>.yaml`, because one UHC policy covers both drugs. `.claude/agents/policy-analyst.md` still says `<payer>-<policy-id>.yaml`. Proposal: update that line. I haven't edited it, since agent files need your approval.
+2. **Criteria sign-off (PR #9, `feat/04-criteria`), round 2.** Your round-1 decisions are applied (2026-11-30).
+   - **Six files now:** the four from round 1, plus `aetna-cpb-0890--pembrolizumab-qlex.yaml` and `uhc-oncology-medication--pembrolizumab-qlex.yaml`. Keytruda Qlex (J9277) is its own drug, `pembrolizumab-qlex`.
+   - **New:** Aetna's preferred bevacizumab products (Mvasi, Alymsys) come from the Aetna Commercial Clinical Program Summary (October 2026). An Aetna Avastin, Zirabev, Vegzelma or Jobevne order now needs a trial of Mvasi or Alymsys.
+   - **Your next step:** fill "Your decision" in `docs/criteria-review.md` §6 (25 questions; the 18 source checks are all Confirmed). Then sign off each file (`reviewed_by`, `reviewed_on`) and update the AC6 test in the same commit.
+   - **To re-check after editing:** `cd backend; uv run python ../scripts/check_criteria.py`.
+   - **Known limit:** quotes are checked against the whole document, not the cited section. Please check the `section` labels as you review.
+2a. **Follow-ups for later PRs from the round-2 changes (no action needed from you yet).** I'll apply these when we review each PR:
+   - **Tasks 7/8 (PRs #12, #13):** fetch a criterion's own `document`; `human_review_if` shown in the chart → Unknown (human review); show `caution` with the result; apply Aetna's new product rules; take each citation's version and URL from the cited document.
+   - **Registry sync:** also check that an `fda_label_ref` points at a real FDA label (today only `document:` is checked).
+   - **Tasks 6/14:** regimen drug IDs come from the HCPCS lookup, so a Qlex order is `pembrolizumab-qlex`. A Keytruda → Qlex switch must stay a "product code changed" drift (G6), not a "drug added", at both payers.
 3. **Optional:** install the frontend-design plugin (`/plugin`) for a UI polish pass.
 4. **PR 01 (`feat/01-skeleton`), small things to confirm:**
    - Four helper packages were added beyond the pinned list in the design (`uvicorn`, `pyyaml`, `httpx`, `types-pyyaml`). They're needed to run the planned commands and read the YAML config.

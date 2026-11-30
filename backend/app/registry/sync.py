@@ -3,8 +3,9 @@
 The files stay the source of truth in the prototype. This refuses:
 - a document whose local file hash doesn't match `data/sources.md` (status `hash_mismatch`)
 - a document with no register row (`not_registered`) or no local file (`missing`)
-- a criteria file that fails the schema, or whose quotes (including FDA-label quotes) are not
-  verbatim in the hash-verified source — even with the demo switch on
+- a criteria file that fails the schema, or whose quotes (including FDA-label quotes and
+  `human_review_if`) are not verbatim in the hash-verified document they cite, or that cites
+  (`document:`) anything but its own payer's policy or drug list — even with the demo switch on
 - a criteria file without `reviewed_by` + `reviewed_on` — unless Maitri's demo switch is on,
   in which case it is loaded and flagged `unreviewed` (design D14)
 Running it twice gives the same rows.
@@ -32,7 +33,7 @@ from app.db.models import (
     PolicyDocument,
 )
 from app.domain.criteria import CriteriaSet as CriteriaDocument
-from app.domain.criteria import criteria_set_id, quote_found, review_state, unverified_quotes
+from app.domain.criteria import criteria_set_id, review_state, unverified_quotes
 from app.ingest.parsers import parse_document
 from app.logging_setup import get_logger
 from app.registry.catalog import Catalog
@@ -180,24 +181,15 @@ class _DocumentTexts:
         return self._cache[document_id]
 
 
-def _quotes_verified(criteria: CriteriaDocument, texts: _DocumentTexts) -> bool:
-    policy_text = texts.text(criteria.policy_id)
-    if policy_text is None or unverified_quotes(criteria, policy_text):
-        return False
-    for criterion in criteria.all_criteria():
-        ref = criterion.fda_label_ref
-        if ref is None:
-            continue
-        label_text = texts.text(ref.document)
-        if label_text is None or not quote_found(ref.text, label_text):
-            return False
-    return True
-
-
 def _criteria_status(
-    data: dict[str, Any], doc_status: dict[str, str], texts: _DocumentTexts, demo: bool
+    data: dict[str, Any],
+    doc_status: dict[str, str],
+    texts: _DocumentTexts,
+    catalog: Catalog,
+    demo: bool,
 ) -> str:
-    """Order matters: a criterion that isn't verbatim is refused even with the demo switch."""
+    """Order matters: a criterion that isn't verbatim, or that cites a document it may not
+    (another payer's, or an FDA label as policy), is refused even with the demo switch."""
     policy_id = data.get("policy_id")
     if policy_id not in doc_status:
         return "refused_unknown_document"
@@ -207,8 +199,22 @@ def _criteria_status(
         criteria = CriteriaDocument.model_validate(data)
     except ValidationError:
         return "refused_invalid"
-    if not _quotes_verified(criteria, texts):
+    failed = unverified_quotes(criteria, texts.text)
+    if failed:
+        log.warning(
+            "criteria_quotes_not_found",
+            criteria_set=criteria_set_id(criteria.policy_id, criteria.drug),
+            quotes=sorted({f"{q.criterion_id} ({q.field}) in {q.document_id}" for q in failed}),
+        )
         return "refused_quote_not_found"
+    uncitable = catalog.uncitable_documents(criteria)
+    if uncitable:
+        log.warning(
+            "criteria_uncitable_documents",
+            criteria_set=criteria_set_id(criteria.policy_id, criteria.drug),
+            documents=uncitable,
+        )
+        return "refused_invalid_citation"
     state = review_state(criteria.reviewed_by, criteria.reviewed_on)
     if state == "reviewed":
         return "active"
@@ -229,6 +235,7 @@ def _sync_criteria(
     session: Session,
     doc_status: dict[str, str],
     texts: _DocumentTexts,
+    catalog: Catalog,
     criteria_dir: Path,
     demo: bool,
 ) -> dict[str, str]:
@@ -246,7 +253,7 @@ def _sync_criteria(
             statuses[f"{set_id} ({path.name})"] = "refused_duplicate"
             log.warning("criteria_refused", file=path.name, status="refused_duplicate")
             continue
-        status = _criteria_status(data, doc_status, texts, demo)
+        status = _criteria_status(data, doc_status, texts, catalog, demo)
         statuses[set_id] = status
         if status.startswith("refused"):
             log.warning("criteria_refused", criteria_set=set_id, status=status)
@@ -302,7 +309,7 @@ def sync_registry(
         _drop_chunks_of_non_current_documents(session)
         texts = _DocumentTexts(catalog, report.documents, policies_dir)
         report.criteria = _sync_criteria(
-            session, report.documents, texts, criteria_dir, demo_allow_unreviewed_criteria
+            session, report.documents, texts, catalog, criteria_dir, demo_allow_unreviewed_criteria
         )
     log.info("registry_synced", documents=report.documents, criteria=report.criteria)
     return report

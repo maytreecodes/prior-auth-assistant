@@ -1,0 +1,61 @@
+policy_id: uhc-oncology-medication
+payer: uhc
+plan_types: [commercial]
+drug: pembrolizumab-qlex
+hcpcs: [J9277]
+policy_version: "2026D0030AR, effective 09/01/2026"
+as_of: 2026-11-29
+source_url: https://www.uhcprovider.com/content/dam/provider/docs/public/policies/comm-medical-drug/oncology-medication-clinical-coverage-policy.pdf
+reviewed_by: null
+reviewed_on: null
+
+indications:
+  - id: nsclc-nonsquamous-pemetrexed-platinum
+    label: "Metastatic nonsquamous NSCLC with pemetrexed and platinum (NCCN Compendium; Keytruda Qlex FDA label stand-in 1.2)"
+    applies_when:
+      cancer: nsclc
+      histology: nonsquamous
+      regimen_all: [pemetrexed]
+      regimen_any: [[carboplatin, cisplatin]]
+    criteria:
+      - id: DSC-nsclc
+        text: "UnitedHealthcare recognizes indications and uses of injectable oncology medications, including therapeutic radiopharmaceuticals, listed in the NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus of 1, 2A, and 2B as proven and medically necessary, and Categories of Evidence and Consensus of 3 as unproven and not medically necessary. When there is no NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus, coverage determinations shall be based upon FDA labelling."
+        section: "Coverage Rationale > Diagnosis-Specific Criteria > Injectable Oncology Medications"
+        page: 4
+        evidence_needed: [diagnosis, histology, stage, regimen, line_of_therapy, biomarker:EGFR, biomarker:ALK]
+        defers_to: nccn
+        fda_label_ref:
+          document: fda-label-pembrolizumab-qlex
+          section: "1.2 Non-Small Cell Lung Cancer"
+          text: "KEYTRUDA QLEX, in combination with pemetrexed and platinum chemotherapy, is indicated for the first-line treatment of adult patients with metastatic nonsquamous non-small cell lung cancer (NSCLC), with no EGFR or ALK genomic tumor aberrations."
+
+  - id: crc-msi-h-dmmr
+    label: "Unresectable or metastatic MSI-H / dMMR colorectal cancer (NCCN Compendium; Keytruda Qlex FDA label stand-in 1.7)"
+    applies_when:
+      cancer: crc
+    criteria:
+      - id: DSC-crc
+        text: "UnitedHealthcare recognizes indications and uses of injectable oncology medications, including therapeutic radiopharmaceuticals, listed in the NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus of 1, 2A, and 2B as proven and medically necessary, and Categories of Evidence and Consensus of 3 as unproven and not medically necessary. When there is no NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus, coverage determinations shall be based upon FDA labelling."
+        section: "Coverage Rationale > Diagnosis-Specific Criteria > Injectable Oncology Medications"
+        page: 4
+        evidence_needed: [diagnosis, stage, "biomarker:MSI|biomarker:MMR"]
+        defers_to: nccn
+        fda_label_ref:
+          document: fda-label-pembrolizumab-qlex
+          section: "1.7 Microsatellite Instability-High or Mismatch Repair Deficient Colorectal Cancer"
+          text: "KEYTRUDA QLEX is indicated for the treatment of adult patients with unresectable or metastatic MSI-H or dMMR colorectal cancer (CRC) as determined by an FDA-authorized test"
+
+exclusions: []
+
+product_criteria: []
+
+continuation: []
+
+open_questions:
+  - "Both in-scope indications of the Keytruda file are on the Keytruda Qlex label, so both are kept. The section numbers differ: NSCLC is 1.2 in both labels, and MSI-H/dMMR colorectal cancer is 1.7 on the Qlex label (1.9 on the Keytruda label)."
+  - "Both Keytruda Qlex label sentences say 'adult patients'; the Keytruda sentences do not. No age evidence tag was added (synthetic patients are adults). Confirm whether an age check is wanted."
+  - "Decided 2026-11-30 (review 3.4 #3): the page 4/5 Applicable Codes list has J9271 but not J9277. J9277 is still kept, because Keytruda Qlex is named in the Oncology Products table (page 3) and page 4 says the code list 'is provided for reference purposes only and may not be all inclusive'."
+  - "Decided 2026-11-30: the criterion IDs (DSC-nsclc, DSC-crc) are assigned by the extractor; the PDF's paragraphs are unnumbered."
+  - "Decided 2026-11-30: no product_criteria. In the Oncology Products table (page 3), Keytruda Qlex is listed with Keytruda as preferred over Opdivo + Yervoy for PD-L1 ≥ 50% NSCLC monotherapy, and non-preferred only for nasopharyngeal and cutaneous squamous cell cancers (out of scope)."
+  - "Decided 2026-11-30 (applied as for the Keytruda file): the NSCLC indication is limited (applies_when) to the setting of the quoted KEYTRUDA QLEX 1.2 sentence: first-line, metastatic, nonsquamous, with pemetrexed and platinum, no EGFR or ALK aberrations. Other NSCLC settings go to human review."
+  - "Decided 2026-11-30: 'UnitedHealthcare will cover all chemotherapy agents for individuals under the age of 19 years for oncology indications.' (page 4) is not extracted."

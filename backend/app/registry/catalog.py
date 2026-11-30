@@ -12,6 +12,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.config import REPO_ROOT
+from app.domain.criteria import CriteriaSet
 
 DEFAULT_CATALOG_PATH = REPO_ROOT / "config" / "payers.yaml"
 HCPCS_PATTERN = re.compile(r"^[A-Z]\d{4}$")
@@ -65,7 +66,7 @@ class Drug(_Strict):
 class Document(_Strict):
     id: str
     file: str
-    doc_type: Literal["criteria_policy", "pa_list", "cms_page", "fda_label"]
+    doc_type: Literal["criteria_policy", "pa_list", "cms_page", "fda_label", "preferred_drug_list"]
     format: Literal["html", "pdf", "spl_xml"]
     payer: str | None = None
     exclude_sections: tuple[str, ...] = ()
@@ -102,6 +103,21 @@ class Catalog(_Strict):
 
     def document(self, document_id: str) -> Document:
         return next(d for d in self.documents if d.id == document_id)
+
+    def citable_by(self, document_id: str, payer: str) -> bool:
+        """A criterion's `document` must be the same payer's own policy or preferred-drug list,
+        never an FDA label (those are `fda_label_ref` stand-ins) or another payer's document."""
+        doc = next((d for d in self.documents if d.id == document_id), None)
+        return (
+            doc is not None
+            and doc.payer == payer
+            and doc.doc_type in ("criteria_policy", "preferred_drug_list")
+        )
+
+    def uncitable_documents(self, criteria: CriteriaSet) -> list[str]:
+        """The `document:` ids in a criteria file that it may not cite (see `citable_by`)."""
+        cited = {c.document for c in criteria.all_criteria() if c.document}
+        return sorted(d for d in cited if not self.citable_by(d, criteria.payer))
 
     def drug_for_code(self, code: str) -> Drug | None:
         normalised = code.strip().upper()

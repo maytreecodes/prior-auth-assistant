@@ -1,0 +1,66 @@
+policy_id: aetna-cpb-0890
+payer: aetna
+plan_types: [commercial]
+drug: pembrolizumab-qlex
+hcpcs: [J9277]
+policy_version: "Effective 11/07/2014; last review 10/27/2026; next review 07/22/2027"
+as_of: 2026-11-29
+source_url: https://www.aetna.com/cpb/medical/data/800_899/0890.html
+reviewed_by: null
+reviewed_on: null
+
+indications:
+  - id: nsclc-nonsquamous-pemetrexed-platinum
+    label: "Recurrent, advanced or metastatic nonsquamous NSCLC, with pemetrexed and carboplatin or cisplatin"
+    applies_when:
+      cancer: nsclc
+      histology: nonsquamous
+      regimen_all: [pemetrexed]
+      regimen_any: [[carboplatin, cisplatin]]
+    criteria:
+      - id: II.B.1-stage
+        text: "For treatment of recurrent, advanced, or metastatic NSCLC"
+        section: "Policy > Pembrolizumab and Berahyaluronidase alfa-pmph (Keytruda Qlex) > Criteria for Initial Approval, II.B.1"
+        evidence_needed: [diagnosis, stage]
+      - id: II.B.1-drivers
+        text: "…metastatic NSCLC when there are no EGFR exon 19 deletions or exon 21 L858R mutations, or ALK, RET or ROS1 gene fusions (unless testing is not feasible due to insufficient tissue)…"
+        section: "Policy > Pembrolizumab and Berahyaluronidase alfa-pmph (Keytruda Qlex) > Criteria for Initial Approval, II.B.1"
+        evidence_needed: [biomarker:EGFR, biomarker:ALK, biomarker:RET, biomarker:ROS1]
+        human_review_if: "unless testing is not feasible due to insufficient tissue"
+      - id: II.B.1.c
+        text: "The requested medication will be used in combination with pemetrexed and either carboplatin or cisplatin for nonsquamous cell histology"
+        section: "Policy > Pembrolizumab and Berahyaluronidase alfa-pmph (Keytruda Qlex) > Criteria for Initial Approval, II.B.1.c"
+        evidence_needed: [histology, regimen]
+
+  - id: crc-msi-h-dmmr-single-agent
+    label: "Colorectal cancer, MSI-H / dMMR (or POLE/POLD1 ultra-hypermutated), single agent"
+    applies_when:
+      cancer: crc
+      single_agent: true
+    criteria:
+      - id: II.H
+        text: "Colorectal Cancer - as a single agent for the treatment of colorectal cancer, including appendiceal neoplasms and carcinoma, for microsatellite instability-high (MSI-H), mismatch repair deficient (dMMR), or polymerase epsilon/delta (POLE/POLD1) tumors with ultra-hypermutated phenotype (TMB greater than 50 mut/Mb)"
+        section: "Policy > Pembrolizumab and Berahyaluronidase alfa-pmph (Keytruda Qlex) > Criteria for Initial Approval, II.H"
+        evidence_needed: [diagnosis, regimen, "biomarker:MSI|biomarker:MMR|biomarker:POLE"]
+
+exclusions:
+  - id: I.B
+    text: "Members who have experienced disease progression while on programmed death receptor-1 (PD-1) or PD-L1 inhibitor therapy."
+    section: "Policy > Pembrolizumab and Berahyaluronidase alfa-pmph (Keytruda Qlex) > Exclusions, I.B"
+    evidence_needed: [prior_therapy, disease_progression]
+
+product_criteria: []
+
+continuation:
+  - id: III.B
+    text: "NSCLC, HNSCC, MSI-H or dMMR Cancers, Gastric Cancer… for continued treatment (up to 24 months of continuous use) in members requesting reauthorization for NSCLC, HNSCC, MSI-H or dMMR cancers… who have not experienced disease progression or unacceptable toxicity"
+    section: "Policy > Pembrolizumab and Berahyaluronidase alfa-pmph (Keytruda Qlex) > Continuation of Therapy, III.B"
+    evidence_needed: [prior_therapy, disease_progression, toxicity]
+
+open_questions:
+  - "Criterion labels (I.B, II.B.1, II.B.1.c, II.H, III.B) are not in the parsed text. They were derived the same way as for the Keytruda sections: the Keytruda Qlex heading (h3) is followed by its own <ol>, so numbering restarts. Its items are I Exclusions, II Criteria for Initial Approval, III Continuation of Therapy (OL LI upper-roman, OL OL LI upper-alpha, OL OL OL LI decimal, OL OL OL OL LI lower-alpha). Exclusions: A pediatric TMB-H CNS cancers, B disease progression on PD-1/PD-L1. Initial approval: A Cutaneous Melanoma, B Non-small Cell Lung Cancer (NSCLC), whose first sub-item 1 has sub-points a (single agent, PD-L1 positive), b (maintenance), c (pemetrexed with carboplatin or cisplatin, nonsquamous), d (squamous); Colorectal Cancer is the 8th item, H. Continuation: A adjuvant, B 'NSCLC, HNSCC, MSI-H or dMMR Cancers…'. Please confirm against the rendered page."
+  - "II.B.1-stage and II.B.1.c are word for word the same as the Keytruda sections II.U.1 and II.U.1.c, so the verbatim check cannot show which section they were taken from. The Qlex section labels come from the HTML structure above. The other quotes in this file appear only in the Qlex sections (I.B ends at 'inhibitor therapy.' with no melanoma carve-out; II.B.1 reads 'L858R mutations, or ALK'; II.H reads 'mismatch repair deficient (dMMR)' and '(TMB greater than 50 mut/Mb)'; III.B starts 'NSCLC, HNSCC, MSI-H or dMMR Cancers')."
+  - "Preferred products: the Aetna Commercial Clinical Program Summary (October 2026) medication table row (page 9) reads 'Keytruda Qlex Oncology J9277 Y See Immune Checkpoint Inhibitors Drug List'. But Keytruda Qlex is not named anywhere in that Immune Checkpoint Inhibitors Drug List (page 20). For 'Non-Small Cell Lung Cancer - Metastatic' the list names Keytruda IV as preferred (read from the PDF text coordinates: Keytruda IV, Libtayo, Tecentriq and Tecentriq Hybreza in the Preferred column; Imfinizi, Imjudo, Opdivo, Opdivo Qvantig and Yervoy in the NonPreferred column). It has no colorectal row. Whether Keytruda Qlex is preferred, non-preferred or not subject to the list cannot be determined from the document, so no product_criteria were recorded."
+  - "In-scope NSCLC routes not extracted: II.B.1.a (single agent for PD-L1 positive disease), II.B.1.d (carboplatin with paclitaxel or albumin-bound paclitaxel, squamous), II.B.2 (neoadjuvant) and II.B.3 (adjuvant). Orders in these settings match no indication and go to human review."
+  - "Decided 2026-11-30 (for the Keytruda sections, applied here the same way): II.B.1.b (maintenance) is not extracted, so a maintenance order goes to human review."
+  - "Decided 2026-11-30 (for the Keytruda sections, applied here the same way): the 24-month cap in continuation III.B is recorded but not evaluated."
