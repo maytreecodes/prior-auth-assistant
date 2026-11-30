@@ -1,0 +1,66 @@
+policy_id: aetna-cpb-0890
+payer: aetna
+plan_types: [commercial]
+drug: pembrolizumab
+hcpcs: [J9271]
+policy_version: "Effective 11/07/2014; last review 10/27/2026; next review 07/22/2027"
+as_of: 2026-11-29
+source_url: https://www.aetna.com/cpb/medical/data/800_899/0890.html
+reviewed_by: maitri
+reviewed_on: 2026-11-30
+
+indications:
+  - id: nsclc-nonsquamous-pemetrexed-platinum
+    label: "Recurrent, advanced or metastatic nonsquamous NSCLC, with pemetrexed and carboplatin or cisplatin"
+    applies_when:
+      cancer: nsclc
+      histology: nonsquamous
+      regimen_all: [pemetrexed]
+      regimen_any: [[carboplatin, cisplatin]]
+    criteria:
+      - id: II.U.1-stage
+        text: "For treatment of recurrent, advanced, or metastatic NSCLC"
+        section: "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1"
+        evidence_needed: [diagnosis, stage]
+      - id: II.U.1-drivers
+        text: "…when there are no EGFR exon 19 deletions or exon 21 L858R mutations or ALK, RET or ROS1 gene fusions (unless testing is not feasible due to insufficient tissue)…"
+        section: "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1"
+        evidence_needed: [biomarker:EGFR, biomarker:ALK, biomarker:RET, biomarker:ROS1]
+        human_review_if: "unless testing is not feasible due to insufficient tissue"
+      - id: II.U.1.c
+        text: "The requested medication will be used in combination with pemetrexed and either carboplatin or cisplatin for nonsquamous cell histology"
+        section: "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1.c"
+        evidence_needed: [histology, regimen]
+
+  - id: crc-msi-h-dmmr-single-agent
+    label: "Colorectal cancer, MSI-H / dMMR (or POLE/POLD1 ultra-hypermutated), single agent"
+    applies_when:
+      cancer: crc
+      single_agent: true
+    criteria:
+      - id: II.H
+        text: "Colorectal cancer - as a single agent for the treatment of colorectal cancer, including appendiceal neoplasms and carcinoma, for microsatellite instability-high (MSI-H), mismatch repair deficient, (dMMR), or polymerase epsilon/delta (POLE/POLD1) tumors with ultra-hypermutated phenotype (tumor mutational burden [TMB] greater than 50 mutations/megabase [mut/Mb])"
+        section: "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.H"
+        evidence_needed: [diagnosis, regimen, "biomarker:MSI|biomarker:MMR|biomarker:POLE"]
+
+exclusions:
+  - id: I.B
+    text: "Members who have experienced disease progression while on programmed death receptor-1 (PD-1) or PD-L1 inhibitor therapy (other than when used for metastatic or unresectable melanoma in combination with ipilimumab or lenvatinib as subsequent therapy or in combination with trametinib/dabrafenib for re-induction)"
+    section: "Policy > Pembrolizumab (Keytruda) > Exclusions, I.B"
+    evidence_needed: [prior_therapy, disease_progression]
+
+product_criteria: []
+
+continuation:
+  - id: III.B
+    text: "Non-small cell lung cancer (NSCLC), head and neck squamous cell cancer (HNSCC)… microsatellite instability-high (MSI-H) or mismatch repair deficient (dMMR) cancers… for continued treatment (up to 24 months of continuous use) in members requesting reauthorization for NSCLC… MSI-H or dMMR cancers… who have not experienced disease progression or unacceptable toxicity"
+    section: "Policy > Continuation of Therapy, III.B"
+    evidence_needed: [prior_therapy, disease_progression, toxicity]
+
+open_questions:
+  - "This file covers Keytruda IV (J9271) only. Keytruda Qlex (J9277) has its own file, aetna-cpb-0890--pembrolizumab-qlex.yaml, which cites the Qlex sections of this CPB."
+  - "Preferred products: CPB 0890 'Brand Selection' refers to the Aetna Commercial Clinical Program Summary (October 2026). Its medication table row (page 9) reads 'Keytruda IV Oncology J9271 Y See Immune Checkpoint Inhibitors Drug List'. In the Immune Checkpoint Inhibitors Drug List (page 20) the row parsed as 'Non-Small Cell Lung Cancer - Metastatic Imfinizi Imjudo Opdivo Opdivo Qvantig Ye r v o y Keytruda IV Libtayo Tecentriq Tecentriq Hybreza' has Keytruda IV in the 'Preferred Product(s)' column. The cells are vertically centred, so the columns were read from the PDF text coordinates: Imfinizi, Imjudo, Opdivo, Opdivo Qvantig and Yervoy sit at x≈278 (NonPreferred), Keytruda IV, Libtayo, Tecentriq and Tecentriq Hybreza at x≈404 (Preferred). The table has no colorectal row. So no product_criteria were recorded. Please confirm the column reading on PDF page 20."
+  - "The ICI table row is 'Non-Small Cell Lung Cancer - Metastatic'. The NSCLC indication here also covers 'recurrent, advanced' disease that is not metastatic. The table does not say which product is preferred for those cases, or for colorectal cancer (no row). It states only that 'The preferred drug may vary based on the specific cancer being treated.'"
+  - "In-scope NSCLC routes not extracted: II.U.1.a (single agent for PD-L1 positive disease), II.U.1.d (carboplatin with paclitaxel or albumin-bound paclitaxel, squamous), II.U.2 (neoadjuvant) and II.U.3 (adjuvant). Orders in these settings match no indication and go to human review (criteria review §4, finding 1)."
+  - "Decided 2026-11-30: II.U.1.b (maintenance, single agent or with pemetrexed) is not extracted, so a maintenance order goes to human review."
+  - "Decided 2026-11-30: the 24-month cap in continuation III.B is recorded but not evaluated (the workflow handles initial PA requests only)."

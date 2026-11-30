@@ -9,7 +9,11 @@ _None right now._
 ## 🟡 When you're back
 
 1. **Review and merge the PR stack bottom-up** (`feat/00-guardrails` first), using "Create a merge commit". Squash merging breaks the stack.
-2. **Criteria sign-off (PR 4, `feat/04-criteria`).** Check each extracted criterion in `data/criteria/*.yaml` against its policy. When satisfied, set `reviewed_by: maitri` and `reviewed_on: <date>` in each file. Until then, real cases stop at *Needs human review*, unless you turn on the demo switch (`DEMO_ALLOW_UNREVIEWED_CRITERIA=true` in your `.env`), which shows a red banner and blocks handoff.
+2. **PR #9 (`feat/04-criteria`) is ready to merge.** You signed off all six criteria files on 2026-11-30, and the real registry sync loads all six as `active`. What's left is your usual review and merge.
+2a. **Follow-ups for later PRs from the round-2 changes (no action needed from you yet).** I'll apply these when we review each PR:
+   - **Tasks 7/8 (PRs #12, #13):** fetch a criterion's own `document`; `human_review_if` shown in the chart → Unknown (human review); show `caution` with the result; apply Aetna's new product rules; take each citation's version and URL from the cited document.
+   - **Registry sync:** also check that an `fda_label_ref` points at a real FDA label (today only `document:` is checked).
+   - **Tasks 6/14:** regimen drug IDs come from the HCPCS lookup, so a Qlex order is `pembrolizumab-qlex`. A Keytruda → Qlex switch must stay a "product code changed" drift (G6), not a "drug added", at both payers.
 3. **Optional:** install the frontend-design plugin (`/plugin`) for a UI polish pass.
 4. **PR 01 (`feat/01-skeleton`), small things to confirm:**
    - Four helper packages were added beyond the pinned list in the design (`uvicorn`, `pyyaml`, `httpx`, `types-pyyaml`). They're needed to run the planned commands and read the YAML config.

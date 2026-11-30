@@ -236,9 +236,13 @@ A task is done only when **all** of these are true:
   - indications carry `applies_when`
   - the UHC diagnosis criterion carries `defers_to: nccn` and an `fda_label_ref` to a committed FDA-label excerpt
   - `FileCriteriaStore` loads them and picks the matching indication
+  - **Added from Maitri's criteria review (2026-11-30, `docs/criteria-review.md`):**
+    - Keytruda Qlex (J9277) is its own catalog drug, `pembrolizumab-qlex`, with its own criteria files: Aetna's cite the Qlex sections of CPB 0890; UHC's NCCN stand-in cites the Keytruda Qlex FDA label (packet 3.2 #2, option b)
+    - the Aetna Commercial Clinical Program Summary is a new source, and Aetna's preferred-product rules are extracted from it into `product_criteria` (packet 3.1 #5 and 3.2 #4; this pulls FR-19 forward from Task 16)
+    - three optional criterion fields: `document` (the criterion quotes a document other than the file's policy), `human_review_if` (a verbatim policy exception that sends the criterion to human review; packet 3.2 #3) and `caution` (a reviewer's note shown with the result; packet 3.3 #3)
 - **Out:**
   - **Maitri's review itself**, which is her action, not part of this task's code
-  - evaluating patients against the criteria (Task 8)
+  - evaluating patients against the criteria (Task 8), including acting on `human_review_if` and `caution` and fetching a criterion's `document` (Tasks 7 and 8)
 
 **Acceptance criteria**
 1. **Schema enforced.** *Given* a criteria file, *when* it loads, *then* every criterion has `id`, `text`, `section` and `evidence_needed`. A missing field or a duplicate criterion ID rejects the file.
@@ -247,16 +251,26 @@ A task is done only when **all** of these are true:
 4. **Right indication or none.** *Given* a patient's cancer, histology and regimen, *when* the store selects an indication, *then* the matching one is picked; for example, NSCLC non-squamous + pemetrexed/platinum → the combination indication. No match → `NoMatchingIndication`, which becomes Unknown, not a guess.
 5. **NCCN stand-in wired.** *Given* the UHC diagnosis criterion, *then* it has `defers_to: nccn` and an `fda_label_ref` that resolves to a committed FDA-label excerpt.
 6. **Ready for sign-off.** *Given* the extracted files, *when* the PR opens, *then* `reviewed_by` and `reviewed_on` are null, and the PR asks Maitri to review each criterion. Claude never sets them.
+7. **One file per product family.** *Given* J9277, *when* the catalog resolves it, *then* the drug is `pembrolizumab-qlex`, not `pembrolizumab`. Aetna and UHC each have a `--pembrolizumab-qlex` criteria file listing only J9277, and the `--pembrolizumab` files no longer list J9277.
+8. **Criterion cites its own document.** *Given* a criterion with `document`, *when* its quotes are verified, *then* they are checked against that document, not the file's policy. Without `document`, the file's `policy_id` is used. A `document` the catalog doesn't know refuses the file in the registry sync (`refused_quote_not_found`) and fails `scripts/check_criteria.py`.
+9. **Human-review exception is a real quote.** *Given* `human_review_if`, *when* quotes are verified, *then* it must be verbatim in the criterion's document, like `text`. An empty value rejects the file.
+10. **Caution note.** *Given* `caution`, *then* it is a non-empty string carried on the loaded criterion. It is not a policy quote and is not quote-checked.
+11. **Aetna preferred products recorded.** *Given* the Aetna bevacizumab file, *then* its `product_criteria` cite the Program Summary (`document`) and name Mvasi (Q5107) and Alymsys (Q5126) as preferred for the non-preferred products the summary lists.
 
 **Test cases**
 - AC1: missing field → rejected; duplicate ID → rejected
-- AC2: automated verbatim check over every criterion in every file
+- AC2: automated verbatim check over every criterion in every file. The policy source files are gitignored, so this check runs in the registry sync (which refuses a file whose quotes don't match) and in `scripts/check_criteria.py` on a machine that has the policies, not in CI (Maitri's decision, 2026-11-29, PR #9 review).
 - AC3: null → refused; demo switch → tagged; `reviewed_on` missing → refused
 - AC4: NSCLC non-squamous combination picked; no match → `NoMatchingIndication`
 - AC5: UHC `fda_label_ref` resolves to a committed excerpt
-- AC6: a test asserts committed files have `reviewed_by: null`
+- AC6: a test asserts committed files have `reviewed_by: null`. Maitri updates that test in her sign-off commit.
+- AC7: J9277 → `pembrolizumab-qlex`; J9271 → `pembrolizumab`; each `--pembrolizumab-qlex` file lists only J9277; no `--pembrolizumab` file lists J9277; a coverage row exists for both payers
+- AC8: `document` given → checked against it (quote only in that document passes, quote only in the policy fails); omitted → the policy; unknown document → refused in sync
+- AC9: `human_review_if` verbatim → passes; paraphrased → `refused_quote_not_found`; empty string → schema rejects
+- AC10: `caution` loads; empty string → schema rejects; a `caution` that isn't in the policy doesn't fail the quote check
+- AC11: Aetna bevacizumab `product_criteria` cite `aetna-clinical-program-summary` and prefer Q5107 and Q5126
 
-**Done when:** the criteria files for all four policy × drug pairs are committed, pass the verbatim check and are waiting for Maitri's sign-off. Until she signs, the system refuses them (or, with her demo switch on, uses them and flags every result).
+**Done when:** the criteria files for all six policy × drug pairs are committed, pass the verbatim check and are waiting for Maitri's sign-off. Until she signs, the system refuses them (or, with her demo switch on, uses them and flags every result).
 
 **Depends on:** Task 3.
 
@@ -792,8 +806,7 @@ Each item below becomes its own task, with its own test list and PR, if it is st
    - **AC:** every sentence carries the citation IDs it relies on; a sentence with no valid citation is dropped; the draft is unsent until approved; it is attached only at hand-off.
 2. **CMS Coverage API (FR-17).** As a **PA coordinator**, I want Medicare coverage context from the real CMS Coverage API, so that the "No PA required" answer for traditional Medicare carries live coverage context.
    - **AC:** a CMS response is cited; when the API is unavailable, the answer falls back to the plan rule.
-3. **Aetna preferred biosimilar (FR-19).** As a **PA coordinator**, I want Aetna's preferred-biosimilar rule applied, so that a non-preferred bevacizumab product at Aetna is flagged with the preferred alternative.
-   - **AC:** the rule is cited from the Aetna Commercial Clinical Program Summary; the preferred product is named as the alternative.
+3. **Aetna preferred biosimilar (FR-19).** *Moved into Task 4 by Maitri, 2026-11-30 (criteria review).* The rules are extracted there; Task 8 applies them like UHC's.
 4. **Cigna backup (FR-18).** As a **PA coordinator**, I want a second commercial policy that states its oncology criteria directly, so that the UHC → NCCN gap has a payer comparison without the stand-in.
    - **AC:** the criteria are extracted and reviewed like Task 4, and a scenario runs end to end.
 

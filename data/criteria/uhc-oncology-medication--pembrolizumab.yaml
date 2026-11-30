@@ -1,0 +1,59 @@
+policy_id: uhc-oncology-medication
+payer: uhc
+plan_types: [commercial]
+drug: pembrolizumab
+hcpcs: [J9271]
+policy_version: "2026D0030AR, effective 09/01/2026"
+as_of: 2026-11-29
+source_url: https://www.uhcprovider.com/content/dam/provider/docs/public/policies/comm-medical-drug/oncology-medication-clinical-coverage-policy.pdf
+reviewed_by: maitri
+reviewed_on: 2026-11-30
+
+indications:
+  - id: nsclc-nonsquamous-pemetrexed-platinum
+    label: "Metastatic nonsquamous NSCLC with pemetrexed and platinum (NCCN Compendium; FDA label stand-in 1.2)"
+    applies_when:
+      cancer: nsclc
+      histology: nonsquamous
+      regimen_all: [pemetrexed]
+      regimen_any: [[carboplatin, cisplatin]]
+    criteria:
+      - id: DSC-nsclc
+        text: "UnitedHealthcare recognizes indications and uses of injectable oncology medications, including therapeutic radiopharmaceuticals, listed in the NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus of 1, 2A, and 2B as proven and medically necessary, and Categories of Evidence and Consensus of 3 as unproven and not medically necessary. When there is no NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus, coverage determinations shall be based upon FDA labelling."
+        section: "Coverage Rationale > Diagnosis-Specific Criteria > Injectable Oncology Medications"
+        page: 4
+        evidence_needed: [diagnosis, histology, stage, regimen, line_of_therapy, biomarker:EGFR, biomarker:ALK]
+        defers_to: nccn
+        fda_label_ref:
+          document: fda-label-pembrolizumab
+          section: "1.2 Non-Small Cell Lung Cancer"
+          text: "KEYTRUDA, in combination with pemetrexed and platinum chemotherapy, is indicated for the first-line treatment of patients with metastatic nonsquamous non-small cell lung cancer (NSCLC), with no EGFR or ALK genomic tumor aberrations."
+
+  - id: crc-msi-h-dmmr
+    label: "Unresectable or metastatic MSI-H / dMMR colorectal cancer (NCCN Compendium; FDA label stand-in 1.9)"
+    applies_when:
+      cancer: crc
+    criteria:
+      - id: DSC-crc
+        text: "UnitedHealthcare recognizes indications and uses of injectable oncology medications, including therapeutic radiopharmaceuticals, listed in the NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus of 1, 2A, and 2B as proven and medically necessary, and Categories of Evidence and Consensus of 3 as unproven and not medically necessary. When there is no NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus, coverage determinations shall be based upon FDA labelling."
+        section: "Coverage Rationale > Diagnosis-Specific Criteria > Injectable Oncology Medications"
+        page: 4
+        evidence_needed: [diagnosis, stage, "biomarker:MSI|biomarker:MMR"]
+        defers_to: nccn
+        fda_label_ref:
+          document: fda-label-pembrolizumab
+          section: "1.9 Microsatellite Instability-High or Mismatch Repair Deficient Colorectal Cancer"
+          text: "KEYTRUDA is indicated for the treatment of patients with unresectable or metastatic MSI-H or dMMR colorectal cancer (CRC) as determined by an FDA-authorized test"
+
+exclusions: []
+
+product_criteria: []
+
+continuation: []
+
+open_questions:
+  - "This file covers Keytruda IV (J9271) only. Keytruda Qlex (J9277) has its own file, uhc-oncology-medication--pembrolizumab-qlex.yaml, whose NCCN stand-in cites the Keytruda Qlex FDA label."
+  - "Decided 2026-11-30: the criterion IDs (DSC-nsclc, DSC-crc) are assigned by the extractor; the PDF's paragraphs are unnumbered."
+  - "Decided 2026-11-30: no product_criteria. For the in-scope cancers the Oncology Products table (page 3) names no preferred alternative to Keytruda. It lists Keytruda as preferred over Opdivo + Yervoy for PD-L1 ≥ 50% NSCLC monotherapy, and non-preferred only for nasopharyngeal and cutaneous squamous cell cancers."
+  - "Decided 2026-11-30: the NSCLC indication is limited (applies_when) to the setting of the quoted KEYTRUDA 1.2 sentence: first-line, metastatic, nonsquamous, with pemetrexed and platinum, no EGFR or ALK aberrations. Other NSCLC settings (squamous, single-agent PD-L1, neoadjuvant or adjuvant) go to human review. The FDA sentence names EGFR and ALK only, while Aetna also requires RET and ROS1."
+  - "Decided 2026-11-30: 'UnitedHealthcare will cover all chemotherapy agents for individuals under the age of 19 years for oncology indications.' (page 4) is not extracted; synthetic patients are adults."

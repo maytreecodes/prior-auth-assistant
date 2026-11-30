@@ -1,0 +1,72 @@
+policy_id: uhc-oncology-medication
+payer: uhc
+plan_types: [commercial]
+drug: bevacizumab
+hcpcs: [J9035, Q5107, Q5118, Q5126, Q5129, Q5160]
+policy_version: "2026D0030AR, effective 09/01/2026"
+as_of: 2026-11-29
+source_url: https://www.uhcprovider.com/content/dam/provider/docs/public/policies/comm-medical-drug/oncology-medication-clinical-coverage-policy.pdf
+reviewed_by: maitri
+reviewed_on: 2026-11-30
+
+indications:
+  - id: crc
+    label: "Colorectal cancer (NCCN Compendium; FDA label stand-in 1.1)"
+    applies_when:
+      cancer: crc
+    criteria:
+      - id: DSC-crc
+        text: "UnitedHealthcare recognizes indications and uses of injectable oncology medications, including therapeutic radiopharmaceuticals, listed in the NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus of 1, 2A, and 2B as proven and medically necessary, and Categories of Evidence and Consensus of 3 as unproven and not medically necessary. When there is no NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus, coverage determinations shall be based upon FDA labelling."
+        section: "Coverage Rationale > Diagnosis-Specific Criteria > Injectable Oncology Medications"
+        page: 4
+        evidence_needed: [diagnosis, stage, regimen, line_of_therapy]
+        defers_to: nccn
+        fda_label_ref:
+          document: fda-label-bevacizumab
+          section: "1.1 Metastatic Colorectal Cancer"
+          text: "Avastin, in combination with intravenous fluorouracil-based chemotherapy, is indicated for the first-or second-line treatment of patients with metastatic colorectal cancer (mCRC). Avastin, in combination with fluoropyrimidine-irinotecan- or fluoropyrimidine-oxaliplatin-based chemotherapy, is indicated for the second-line treatment of patients with mCRC who have progressed on a first-line bevacizumab product-containing regimen."
+
+  - id: nsclc-nonsquamous
+    label: "Non-squamous NSCLC (NCCN Compendium; FDA label stand-in 1.2)"
+    applies_when:
+      cancer: nsclc
+      histology: nonsquamous
+    criteria:
+      - id: DSC-nsclc
+        text: "UnitedHealthcare recognizes indications and uses of injectable oncology medications, including therapeutic radiopharmaceuticals, listed in the NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus of 1, 2A, and 2B as proven and medically necessary, and Categories of Evidence and Consensus of 3 as unproven and not medically necessary. When there is no NCCN Drugs and Biologics Compendium with Categories of Evidence and Consensus, coverage determinations shall be based upon FDA labelling."
+        section: "Coverage Rationale > Diagnosis-Specific Criteria > Injectable Oncology Medications"
+        page: 4
+        evidence_needed: [diagnosis, histology, stage, regimen, line_of_therapy]
+        defers_to: nccn
+        fda_label_ref:
+          document: fda-label-bevacizumab
+          section: "1.2 First-Line Non-Squamous Non–Small Cell Lung Cancer"
+          text: "Avastin, in combination with carboplatin and paclitaxel, is indicated for the first-line treatment of patients with unresectable, locally advanced, recurrent or metastatic non–squamous non–small cell lung cancer (NSCLC)."
+
+exclusions: []
+
+product_criteria:
+  - id: PPC-intolerance
+    text: "History of intolerance or contraindication to one of the UnitedHealthcare's preferred oncology products"
+    section: "Coverage Rationale > Preferred Product Criteria"
+    page: 2
+    evidence_needed: ["intolerance:preferred_product|contraindication:preferred_product"]
+    applies_to_products: [J9035, Q5118, Q5126, Q5129, Q5160]
+    preferred_products: [Q5107]
+    caution: "The policy states this rule for members new to therapy and gives no rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result."
+  - id: PPC-attestation
+    text: "Physician attests that, in their clinical opinion, the same intolerance, contraindication, or adverse event would not be expected to occur with the respective non-preferred product"
+    section: "Coverage Rationale > Preferred Product Criteria"
+    page: 2
+    evidence_needed: [prescriber_attestation]
+    applies_to_products: [J9035, Q5118, Q5126, Q5129, Q5160]
+    preferred_products: [Q5107]
+    caution: "The policy states this rule for members new to therapy and gives no rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result."
+
+continuation: []
+
+open_questions:
+  - "Decided 2026-11-30: the criterion IDs (DSC-crc, DSC-nsclc, PPC-intolerance, PPC-attestation) are assigned by the extractor; the PDF's paragraphs and bullets are unnumbered."
+  - "Decided 2026-11-30: the preferred-product rules apply to every non-preferred order, new or established. Each carries a caution, because page 2 says only 'Members new to therapy will be required to utilize the UnitedHealthcare preferred oncology product unless they meet the criteria in this section.'"
+  - "Decided 2026-11-30: Avzivi (bevacizumab-tnjn) is not named in the policy and has no HCPCS code here, so it is left out. Page 4 treats unnamed FDA-approved products as non-preferred."
+  - "Decided 2026-11-30 (PRD FR-4a): the AVASTIN 1.2 label sentence names carboplatin and paclitaxel only. A regimen the quoted label sentence does not name (e.g. carboplatin + pemetrexed + bevacizumab) is Unknown (human review), not 'Met (FDA-label stand-in)'."
