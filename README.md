@@ -6,7 +6,7 @@ CoverMyMeds/FastAuth already handles PA submission at US Oncology. This agent do
 
 ## Project status
 
-**Current phase:** `03-build`. Tasks 1–15 are built (2026-11-30), as a stack of PRs waiting for Maitri's review: Tasks 1–7 are merged into `main`; Tasks 8–15 are open PRs #13, #14, #15, #16, #18, #25, #26 and the Task 15 docs PR, to merge in that order. PR #24 (the `tech-lead` PR-style rule) is separate and goes straight into `main`. **Next:** Maitri reviews and merges the stack, then approves the build; then `04-testing`.
+**Current phase:** `03-build`. Tasks 1–15 are built (2026-11-30), as a stack of PRs waiting for Maitri's review: Tasks 1–7 are merged into `main`; Tasks 8–15 are open PRs #13, #14, #15, #16, #18, #25, #26 and #27, followed by #28 (the beginner's guide), to merge in that order. PR #24 (the `tech-lead` PR-style rule) is separate and goes straight into `main`. **Next:** Maitri reviews and merges the stack, then approves the build; then `04-testing`.
 
 **How the build is delivered:** as a **stack of feature PRs**, `feat/00-guardrails` → `main`, then `feat/01-skeleton` → `feat/00-…`, and so on.
 - Each PR is opened by Claude Code on Maitri's behalf, with tests written first, the `reviewer` subagent's findings, and CI results.
@@ -135,6 +135,7 @@ That's all. Continue with "Running the app" below.
 - [.claude/agents/](.claude/agents/): the subagents: `test-author` (writes failing tests first), `reviewer` (reviews each task), `tech-lead` (quality gate), `policy-analyst` (extracts criteria), `criteria-checker` (prepares Maitri's criteria review) and `evaluator` (test report, phase 04)
 - [evals/golden/](evals/golden/): the golden cases G01–G15 and their expected outcomes; results of live runs are in [evals/results/](evals/results/)
 - [docs/demo-script.md](docs/demo-script.md): how to present the 5 demo cases
+- [docs/beginners-guide.md](docs/beginners-guide.md): running, debugging and changing the project without AI, for a newcomer to Python, React, RAG and LLMs
 
 ## Running the app
 
