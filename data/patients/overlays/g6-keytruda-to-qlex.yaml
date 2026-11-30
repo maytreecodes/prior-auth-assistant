@@ -1,0 +1,30 @@
+# Golden G6: Aetna, an approved Keytruda IV (J9271) authorization; the oncologist switches to
+# Keytruda Qlex (J9277). Criteria are still met, but the approval doesn't cover the new code.
+case_id: g6-keytruda-to-qlex
+title: "Aetna · nonsquamous NSCLC · Keytruda approved, switching to Keytruda Qlex"
+profile: {min_age: 45, max_age: 64}
+coverage: {payer: aetna, plan: aetna-commercial, member_id: SYN-AET-0006, plan_in_program: true}
+conditions:
+  - id: dx-nsclc
+    icd10: C34.31
+    display: Malignant neoplasm of lower lobe, right bronchus or lung
+    onset: 2026-05-12
+    stage: Stage IV (metastatic)
+    histology: Adenocarcinoma, nonsquamous
+observations:
+  - {id: egfr, biomarker: EGFR, value: EGFR mutation not detected (exon 19 deletion and exon 21 L858R negative), date: 2026-05-20, method: NGS tissue panel}
+  - {id: alk, biomarker: ALK, value: ALK rearrangement not detected, date: 2026-05-20, method: NGS tissue panel}
+  - {id: ros1, biomarker: ROS1, value: ROS1 fusion not detected, date: 2026-05-20, method: NGS tissue panel}
+  - {id: ret, biomarker: RET, value: RET fusion not detected, date: 2026-05-20, method: NGS tissue panel}
+documents:
+  - id: onc-note
+    kind: oncology progress note
+    date: 2026-11-19
+    author: Synthetic Oncology Clinic
+    text: "Cycle 4 of carboplatin + pemetrexed + pembrolizumab, partial response. Patient prefers the subcutaneous formulation; switch pembrolizumab to Keytruda Qlex from the next cycle."
+order:
+  ordered_on: 2026-06-01
+  drugs:
+    - {id: mr-carboplatin, drug: carboplatin, hcpcs: J9045, dose: AUC 5 IV every 3 weeks}
+    - {id: mr-pemetrexed, drug: pemetrexed, hcpcs: J9305, dose: 500 mg/m2 IV every 3 weeks}
+    - {id: mr-pembrolizumab, drug: pembrolizumab, hcpcs: J9271, dose: 200 mg IV every 3 weeks}

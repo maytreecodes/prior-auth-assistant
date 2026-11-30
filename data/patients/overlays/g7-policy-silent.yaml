@@ -1,0 +1,29 @@
+# Golden G7: the policy is silent on a detail. Aetna CPB 0685 doesn't state a line of therapy for
+# colorectal cancer. The oncology note says second line; the agent must not invent a
+# line-of-therapy criterion ("Not found in the policy").
+case_id: g7-policy-silent
+title: "Aetna · metastatic colorectal cancer · second-line FOLFIRI + Mvasi (policy states no line of therapy)"
+profile: {min_age: 40, max_age: 64}
+coverage: {payer: aetna, plan: aetna-commercial, member_id: SYN-AET-0007, plan_in_program: true}
+conditions:
+  - id: dx-crc
+    icd10: C18.0
+    display: Malignant neoplasm of cecum
+    onset: 2026-02-11
+    stage: Stage IV (metastatic)
+    histology: Adenocarcinoma
+documents:
+  - id: onc-note
+    kind: oncology progress note
+    date: 2026-11-18
+    author: Synthetic Oncology Clinic
+    text: "Progressed on first-line FOLFOX. Plan second-line FOLFIRI with bevacizumab-awwb (Mvasi) every 2 weeks."
+medication_statements:
+  - {id: prior-folfox, drug: oxaliplatin (FOLFOX), status: stopped, start: 2026-03-01, end: 2026-10-15, note: "Stopped for disease progression."}
+order:
+  ordered_on: 2026-11-24
+  drugs:
+    - {id: mr-irinotecan, drug: irinotecan, hcpcs: J9206, dose: 180 mg/m2 IV every 2 weeks}
+    - {id: mr-leucovorin, drug: leucovorin, hcpcs: J0640, dose: 400 mg/m2 IV every 2 weeks}
+    - {id: mr-fluorouracil, drug: fluorouracil, hcpcs: J9190, dose: 400 mg/m2 bolus then 2400 mg/m2 over 46 hours every 2 weeks}
+    - {id: mr-bevacizumab, drug: bevacizumab, hcpcs: Q5107, dose: Mvasi 5 mg/kg IV every 2 weeks}

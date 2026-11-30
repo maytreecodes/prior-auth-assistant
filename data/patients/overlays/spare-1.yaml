@@ -1,0 +1,6 @@
+# A spare patient for "Custom order" in the Simulate EHR order dialog (design §13.1): Aetna
+# coverage and no cancer history, so a random order realistically lands in Needs docs / review.
+case_id: spare-1
+title: "Aetna · no oncology history (for custom orders)"
+profile: {min_age: 40, max_age: 64}
+coverage: {payer: aetna, plan: aetna-commercial, member_id: SYN-AET-0099, plan_in_program: true}

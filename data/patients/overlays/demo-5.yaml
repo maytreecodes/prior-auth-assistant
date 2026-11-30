@@ -1,0 +1,27 @@
+# Demo case 5: Drift. UHC commercial, metastatic CRC. A seeded approval (Task 11) covers
+# FOLFOX + Mvasi. The order shown here is that approved regimen; the simulated regimen change to
+# FOLFIRI + Mvasi adds irinotecan, which UHC says needs new authorization.
+case_id: demo-5
+title: "UHC · metastatic colorectal cancer · FOLFOX + Mvasi (approved) → FOLFIRI + Mvasi"
+profile: {min_age: 40, max_age: 64}
+coverage: {payer: uhc, plan: uhc-commercial, member_id: SYN-UHC-0005, plan_in_program: true}
+conditions:
+  - id: dx-crc
+    icd10: C20
+    display: Malignant neoplasm of rectum
+    onset: 2026-06-03
+    stage: Stage IV (metastatic)
+    histology: Adenocarcinoma
+documents:
+  - id: progress-note
+    kind: oncology progress note
+    date: 2026-11-21
+    author: Synthetic Oncology Clinic
+    text: "Cycle 8 of FOLFOX + Mvasi. Grade 2 oxaliplatin neuropathy. Plan to switch to FOLFIRI + Mvasi from next cycle."
+order:
+  ordered_on: 2026-08-01
+  drugs:
+    - {id: mr-oxaliplatin, drug: oxaliplatin, hcpcs: J9263, dose: 85 mg/m2 IV every 2 weeks}
+    - {id: mr-leucovorin, drug: leucovorin, hcpcs: J0640, dose: 400 mg/m2 IV every 2 weeks}
+    - {id: mr-fluorouracil, drug: fluorouracil, hcpcs: J9190, dose: 400 mg/m2 bolus then 2400 mg/m2 over 46 hours every 2 weeks}
+    - {id: mr-bevacizumab, drug: bevacizumab, hcpcs: Q5107, dose: Mvasi 5 mg/kg IV every 2 weeks}

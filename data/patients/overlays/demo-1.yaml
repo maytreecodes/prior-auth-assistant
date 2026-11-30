@@ -1,0 +1,36 @@
+# Demo case 1 (PRD §6): Ready for review. Aetna commercial, metastatic nonsquamous NSCLC,
+# carboplatin + pemetrexed + pembrolizumab, no driver mutations documented. Also golden G1/G13.
+case_id: demo-1
+title: "Aetna · metastatic nonsquamous NSCLC · carboplatin + pemetrexed + pembrolizumab"
+profile: {min_age: 45, max_age: 64}
+coverage: {payer: aetna, plan: aetna-commercial, member_id: SYN-AET-0001, plan_in_program: true}
+conditions:
+  - id: dx-nsclc
+    icd10: C34.11
+    display: Malignant neoplasm of upper lobe, right bronchus or lung
+    onset: 2026-09-22
+    stage: Stage IV (metastatic)
+    histology: Adenocarcinoma, nonsquamous
+observations:
+  - {id: egfr, biomarker: EGFR, value: EGFR mutation not detected (exon 19 deletion and exon 21 L858R negative), date: 2026-10-06, method: NGS tissue panel}
+  - {id: alk, biomarker: ALK, value: ALK rearrangement not detected, date: 2026-10-06, method: NGS tissue panel}
+  - {id: ros1, biomarker: ROS1, value: ROS1 fusion not detected, date: 2026-10-06, method: NGS tissue panel}
+  - {id: ret, biomarker: RET, value: RET fusion not detected, date: 2026-10-06, method: NGS tissue panel}
+  - {id: pdl1, biomarker: PD-L1, value: PD-L1 tumor proportion score 30%, date: 2026-10-06}
+documents:
+  - id: path-report
+    kind: pathology report
+    date: 2026-09-30
+    author: Synthetic Pathology Group
+    text: "Right upper lobe core biopsy: adenocarcinoma of lung, nonsquamous histology. Specimen adequate for molecular testing."
+  - id: onc-note
+    kind: oncology consult note
+    date: 2026-11-26
+    author: Synthetic Oncology Clinic
+    text: "Metastatic nonsquamous NSCLC with liver and bone metastases. NGS negative for EGFR, ALK, ROS1 and RET. No prior systemic therapy. Plan: carboplatin AUC 5, pemetrexed 500 mg/m2 and pembrolizumab 200 mg every 3 weeks for 4 cycles, then maintenance."
+order:
+  ordered_on: 2026-11-28
+  drugs:
+    - {id: mr-carboplatin, drug: carboplatin, hcpcs: J9045, dose: AUC 5 IV day 1 every 3 weeks}
+    - {id: mr-pemetrexed, drug: pemetrexed, hcpcs: J9305, dose: 500 mg/m2 IV day 1 every 3 weeks}
+    - {id: mr-pembrolizumab, drug: pembrolizumab, hcpcs: J9271, dose: 200 mg IV day 1 every 3 weeks}

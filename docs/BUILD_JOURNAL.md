@@ -385,6 +385,21 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 - `reviewer`: 10 findings, all fixed — (must) **my test pinned a wrong answer**: J0641 levoleucovorin "no PA" at UHC, but the page lists it (now every named code is encoded); Q-prefix rule over-claimed High; miscellaneous codes unmodelled; effective dates (Pemfexy 07/01/2026, Jobevne 10/01/2026); codes not checked against their quote; missing port + runtime ignored refused lists; Medicare quote didn't show the program list; Aetna default confidence; unsupported plans and more sync tests.
 **Production note:** production gets PA requirements from payer APIs (Da Vinci CRD) or a clearinghouse, with change monitoring; the member's benefit document still overrides (FR-12 note).
 
+### 2026-11-29 18:51 — 03-build — Task 6: synthetic patients (Synthea + scripted overlays)
+**Maitri asked/decided:** Synthea FHIR patients plus a scripted overlay per case, kept in the repo, ~2-hour time box (FR-16, D11: ~15 trimmed patients committed, raw download gitignored).
+**Claude did:** on `feat/06-patients` (time box started 18:40, finished in ~70 minutes — no fallback to hand-written FHIR needed):
+- `app/patients/select.py`: candidates from the zip (adults, alive, no cancer history; sorted by id, ages fixed to 2026-11-29 so the selection never drifts); trims each to the Patient (no contact details) + up to 4 active non-sensitive disorders.
+- `app/patients/build.py`: overlay schema and FHIR R4 mapping — Coverage (plan, member id, plan-in-program and plan-type extensions), Condition (ICD-10-CM, stage, mCODE histology extension), biomarker Observations, notes as DocumentReference (base64 text), prior-therapy MedicationStatement, treatment-plan MedicationRequests with HCPCS; every resource tagged `synthetic`; shape validation; deterministic build that removes orphans and rejects duplicate cases/patients.
+- `app/ports/chart.py`, `MockChart` (path-safe), `MockEligibility` (refuses coverage it can't read rather than guessing).
+- `scripts/build_patients.py` (`--select` from the zip; plain run rebuilds from committed files). 15 overlays: demo 1–5, G6–G12, G14, G15, one spare. Committed: `data/patients/base/` (128 KB) and `data/patients/build/` (248 KB).
+**Claude proposed, Maitri changed/rejected:** Proposals: synthetic clinical content (notes, biomarker wording) written by Claude for each scenario; social findings and sensitive Synthea histories (abuse, sepsis) dropped from the kept comorbidities.
+**Verification:**
+- Red: `ModuleNotFoundError` (`app.patients`, `app.adapters.chart`); after review 10 new tests failed first.
+- Green: 395 passed, ruff + `mypy --strict` clean. 15 of 81 eligible Synthea patients selected in ~6 s; a CI test rebuilds from the committed inputs and compares byte-for-byte; scenario-fidelity tests pin the evidence each case needs.
+- `reviewer`: no must-fix; ICD-10/HCPCS codes all valid for their sites; build deterministic. Fixed: Coverage without a plan-type flag defaulted to "commercial" (now refused); orphaned bundles and duplicate cases; G6 note said "maintenance" (criteria file has no maintenance indication) — reworded to the induction regimen; G7 prior FOLFOX `completed` → `stopped`; sensitive comorbidities; ID check (`fullmatch`, case-insensitive "index"); ICD-10 codes with letters after the dot; coding systems.
+- **Correction, owned:** the reviewer flagged that I edited a past entry's timestamp. I had written the Task 5 heading as 19:12 before checking the clock (the commit was at ~18:39) and the Task 4 heading as 18:51 (actually ~18:29; that edit went in with the Task 5 commit). I reverted the Task 5 edit; the Task 4 one is already pushed. From now on I take the time from `date` before writing a heading.
+**Production note:** production reads charts from the EHR's FHIR R4 API (mCODE profiles) and eligibility via X12 270/271; no synthetic tag would exist, so PHI handling (BAA, access control, no free-tier LLMs) applies.
+
 ### 2026-11-30 01:04 — 03-build — Task 4 round 2: Maitri's criteria decisions applied (AC7–AC11)
 **Maitri asked/decided:** filled "Your decision" in `docs/criteria-review.md` for all 25 questions. Where she differed from the recommendation, she decided in chat: Keytruda Qlex gets its own criteria (option b), keyed as a **new catalog drug `pembrolizumab-qlex`**; add the **Aetna Commercial Clinical Program Summary** as a source, built **now in PR #9** (FR-19 pulled forward from Task 16); add the optional criterion fields **`human_review_if`** and **`caution`**; Aetna's preferred-product rules cite the summary through a per-criterion **`document`** field.
 **Claude did:** on `feat/04-criteria`:
@@ -411,3 +426,14 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 **Claude proposed, Maitri changed/rejected:** none. She accepted each recommendation.
 **Verification:** 330 passed; `scripts/check.sh` passes locally. `check_criteria.py`: every quote verbatim, all six files signed off. Real `sync_registry.py`: all documents `current`, and **all six criteria sets `active`**.
 **Production note:** sign-off is a YAML field plus a test here. Production needs a criteria review tool with per-version sign-off, reviewer identity from SSO and re-review on any change.
+
+### 2026-11-30 06:55 — 03-build — PRs #9 and #10 merged; stack brought up to date
+**Maitri asked/decided:** merged PR #9 (criteria) and PR #10 (PA requirement lists). Accepted the three PA-list readings from PR #10 as built ("1 yes"). Asked Claude to merge `main` into each remaining stack branch one PR at a time ("2 yes"). When a deny rule blocked Claude from restoring the hook-written activity log after a branch switch, she chose to restore it herself with a script Claude wrote.
+**Claude did:**
+- Checked PR #10 against the Task 4 changes. No code change was needed: PA decisions are keyed by HCPCS code, so J9277 (Keytruda Qlex) was already its own rule, and Task 5's acceptance criteria are unchanged.
+- Merged `main` into `feat/05-pa-requirements` (b872b05) and `feat/06-patients` (164cb3d), keeping both sides of every conflict. Removed the activity log from both branches' index.
+- Checked Task 6 against the Qlex follow-up: the G6 overlay stores only the original J9271 order, so the follow-up applies to Task 14 only.
+- `docs/REVIEW_QUEUE.md`: moved the PR #9 and PR #10 items to Resolved; narrowed the Qlex follow-up to Task 14.
+**Claude proposed, Maitri changed/rejected:** Claude recommended doing the merge in the scratchpad worktree, which never touches the real log. Maitri chose to restore the log herself.
+**Verification:** `feat/05`: 397 passed; real sync has all three PA lists and all six criteria sets `active`; CI green on PR #10. `feat/06`: 452 passed; ruff and `mypy --strict` clean.
+**Production note:** none. This is repository housekeeping.

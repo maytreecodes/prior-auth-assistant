@@ -1,0 +1,18 @@
+# Golden G10: unsupported drug (nivolumab is out of scope) → Needs human review.
+case_id: g10-unsupported-drug
+title: "Aetna · nonsquamous NSCLC · nivolumab (unsupported drug) + chemotherapy"
+profile: {min_age: 45, max_age: 64}
+coverage: {payer: aetna, plan: aetna-commercial, member_id: SYN-AET-0010, plan_in_program: true}
+conditions:
+  - id: dx-nsclc
+    icd10: C34.11
+    display: Malignant neoplasm of upper lobe, right bronchus or lung
+    onset: 2026-10-05
+    stage: Stage IV (metastatic)
+    histology: Adenocarcinoma, nonsquamous
+order:
+  ordered_on: 2026-11-27
+  drugs:
+    - {id: mr-carboplatin, drug: carboplatin, hcpcs: J9045, dose: AUC 5 IV every 3 weeks}
+    - {id: mr-pemetrexed, drug: pemetrexed, hcpcs: J9305, dose: 500 mg/m2 IV every 3 weeks}
+    - {id: mr-nivolumab, drug: nivolumab, hcpcs: J9299, dose: 360 mg IV every 3 weeks}

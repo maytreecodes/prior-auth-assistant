@@ -1,0 +1,20 @@
+# Demo case 4: No PA required. Traditional Medicare, colorectal cancer, FOLFOX + a bevacizumab
+# biosimilar (Zirabev). No CMS PA program covers these drugs (citation of absence).
+case_id: demo-4
+title: "Traditional Medicare · metastatic colorectal cancer · FOLFOX + Zirabev"
+profile: {min_age: 66, max_age: 85}
+coverage: {payer: cms, plan: medicare-traditional, plan_type: traditional_medicare, member_id: SYN-MCR-0004, plan_in_program: false}
+conditions:
+  - id: dx-crc
+    icd10: C18.4
+    display: Malignant neoplasm of transverse colon
+    onset: 2026-09-10
+    stage: Stage IV (metastatic)
+    histology: Adenocarcinoma
+order:
+  ordered_on: 2026-11-25
+  drugs:
+    - {id: mr-oxaliplatin, drug: oxaliplatin, hcpcs: J9263, dose: 85 mg/m2 IV every 2 weeks}
+    - {id: mr-leucovorin, drug: leucovorin, hcpcs: J0640, dose: 400 mg/m2 IV every 2 weeks}
+    - {id: mr-fluorouracil, drug: fluorouracil, hcpcs: J9190, dose: 400 mg/m2 bolus then 2400 mg/m2 over 46 hours every 2 weeks}
+    - {id: mr-bevacizumab, drug: bevacizumab, hcpcs: Q5118, dose: Zirabev 5 mg/kg IV every 2 weeks}

@@ -1,0 +1,24 @@
+# Golden G15: Aetna regimen with a branded backbone drug (Pemfexy, J9304) → PA is needed for
+# Pemfexy (precertification required for commercial members from July 1, 2026).
+case_id: g15-branded-backbone
+title: "Aetna · nonsquamous NSCLC · carboplatin + Pemfexy (branded pemetrexed) + pembrolizumab"
+profile: {min_age: 45, max_age: 64}
+coverage: {payer: aetna, plan: aetna-commercial, member_id: SYN-AET-0015, plan_in_program: true}
+conditions:
+  - id: dx-nsclc
+    icd10: C34.11
+    display: Malignant neoplasm of upper lobe, right bronchus or lung
+    onset: 2026-09-29
+    stage: Stage IV (metastatic)
+    histology: Adenocarcinoma, nonsquamous
+observations:
+  - {id: egfr, biomarker: EGFR, value: EGFR mutation not detected (exon 19 deletion and exon 21 L858R negative), date: 2026-10-10, method: NGS tissue panel}
+  - {id: alk, biomarker: ALK, value: ALK rearrangement not detected, date: 2026-10-10, method: NGS tissue panel}
+  - {id: ros1, biomarker: ROS1, value: ROS1 fusion not detected, date: 2026-10-10, method: NGS tissue panel}
+  - {id: ret, biomarker: RET, value: RET fusion not detected, date: 2026-10-10, method: NGS tissue panel}
+order:
+  ordered_on: 2026-11-28
+  drugs:
+    - {id: mr-carboplatin, drug: carboplatin, hcpcs: J9045, dose: AUC 5 IV every 3 weeks}
+    - {id: mr-pemetrexed, drug: pemetrexed, hcpcs: J9304, dose: Pemfexy 500 mg/m2 IV every 3 weeks}
+    - {id: mr-pembrolizumab, drug: pembrolizumab, hcpcs: J9271, dose: 200 mg IV every 3 weeks}
