@@ -189,6 +189,7 @@ cd backend
 uv run pytest -q                              # unit + integration tests (Docker Postgres must be up)
 uv run ruff check . ; uv run mypy app evals   # lint and types
 uv run python -m evals.run --provider nim     # golden set G01–G15 against a live model (uses your API key)
+uv run python -m evals.run --provider nim --cascade  # the same with the speed cascade on (Task 19)
 cd ../frontend
 npm test ; npm run lint ; npm run typecheck   # UI unit tests, lint, types
 npx playwright install chromium               # first time only

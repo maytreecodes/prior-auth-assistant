@@ -761,3 +761,79 @@ The reviewer confirmed no test-author test changed after staging.
 **Claude proposed, Maitri changed/rejected:** both tasks are Claude's proposals, awaiting her go.
 **Verification:** documentation only; the docs link tests pass. The `reviewer` and `tech-lead` weren't run (docs only).
 **Production note:** none.
+
+### 2026-11-30 19:20 UTC — 04-testing — Task 19: speed cascade
+**Maitri asked/decided:** "go ahead and build Task 19, the speed cascade". She is presenting it at the interview tomorrow. She did not choose the risk rules or the ACs: those are Claude's, written into `docs/03-tasks.md` (Task 19) from the approved proposal.
+**Claude did:**
+- Wrote the full Task 19 (8 ACs, test cases) in `docs/03-tasks.md` and marked the to-do proposal as promoted.
+- `test-author` wrote 6 test files first:
+  - red run: 4 files failed at import, because `app.domain.cascade`, `CascadeSettings` and `build_fast_chain` didn't exist yet
+  - the workflow/eval files: 40 of 43 failed on the missing `fast_llm_backend`, `cascade` and `reasoning_effort`
+  - 3 guards passed
+  - the existing 955 tests still passed
+- Built:
+  - `app/domain/cascade.py`: pure rules A, B and C, plus the never-list
+  - `CascadeSettings` (`llm.cascade`, off in `config/settings.yaml`)
+  - `build_chain(reasoning_effort=)` and `build_fast_chain`, with one shared rate limiter per provider
+  - `WorkflowDeps.fast_llm_backend`, wired in `build_deps` (not in recorded mode)
+  - `evaluate.py`: a fast pass, then parallel careful re-checks of one criterion each. Calls run on worker threads, and audit steps are recorded on the main thread in criterion order. A failed re-check is Unknown and never falls back to the fast answer. Confidence comes from the kept calls.
+  - `evals/run.py`: `--cascade`, payload fields `cascade` and `fast_reasoning_effort`, and the new notes added to `NOT_A_REJECTION`
+  - README eval command; `docs/05-production-readiness.md` risks
+- Two tests adapted to the real interface, without weakening them:
+  - quoted `"yes"`/`"on"`, because bare yes/on are YAML booleans (same as `tests/test_config.py`)
+  - the careful-prompt test takes the chart block with `rsplit`, because the instructions also say `<chart>`
+**Claude proposed, Maitri changed/rejected:** the cascade stays off by default until Maitri decides (REVIEW_QUEUE 2p; recommendation: turn it on).
+- `reviewer`: no must-fix.
+- Fixed from its findings:
+  - one rate limiter per provider shared by both chains
+  - stable order for the "dropped" notes
+  - no audit step for a drug with no criteria
+  - no careful pass after a refused prompt
+  - the stale to-do entry
+  - a comment on the cascade-off audit shape
+- Not done:
+  - Keeping Ollama's `none` setting on the fast pass. Tried and reverted, because it changes AC3. Logged in 05 instead, with "a careful re-check answered by Ollama has thinking off".
+  - Hashing invented ids in logs: a pre-existing pattern, ids are capped at 100 characters.
+**Verification:**
+- Backend: 1074 passed (955 + 119 new); ruff and mypy clean.
+- Live golden run with `--cascade` (run 1 of this session): path **15/15**, Met cited 15/15, invented 0, criteria statuses 14/15 (G08), Unknown 3/4 (G08), PA 42/45 (G10).
+- Time: mean 47 s, median 8 s, max 237 s; thinking on was mean 89 s.
+- G12 and G02 were both right. `evals/results/golden-nim-cascade-20261130-191707.json`; details in `docs/04-test-report.md`.
+**Production note:**
+- A careful re-check is only as careful as the provider that answers it.
+- Production needs a careful model that always reasons, and an alert when a re-check is answered by a non-reasoning fallback.
+- Slow cases are bounded by their slowest re-check: three took over 2 minutes on the free model.
+- **Task 19 `tech-lead` gate (2026-11-30):**
+  - **Round 1, CHANGES REQUIRED.** Two required findings:
+    - The PR description: the red-run guard tests weren't mentioned, a required section was missing, the rules weren't labelled as Claude's proposal, and problems were left out.
+    - The dense AC6 confidence logic needed a documented helper.
+  - **What was fixed:**
+    - `_cascade` helper.
+    - Advisories applied: one `SelfRating`, `MET`/`CriterionStatus` reused, `citations.biomarker_code` made public for Rule B, a `careful_recheck_failed` log, a cascade line in 02-design §10, and the base-commit note in the test report.
+    - Not applied: REVIEW_QUEUE 2o, because open PR #35 edits that line. 2p covers it.
+  - **Round 2:** APPROVE once the PR description was trimmed to its text (done).
+  - **Checks:** 1074 passed; ruff and mypy clean.
+
+### 2026-11-30 20:00 UTC — 04-testing — Task 19: cascade on by default; deck v3 updated
+**Maitri asked/decided:** "yes turn it on by default and update the deck v3". She said v3 had been created by a parallel agent, to update that one, and closed it in PowerPoint before the save.
+**Claude did:**
+- `config/settings.yaml`: `llm.cascade.enabled: true`, with the reason in a comment.
+- The two Task 19 tests that pinned the committed default to off now pin it to on:
+  - `test_ac1_committed_settings_turn_the_cascade_on`
+  - `test_ac1_committed_settings_build_the_fast_chain`
+  - Both encoded "off until Maitri decides" (AC8), and she decided. The code default (`CascadeSettings.enabled = False`) is unchanged and still tested.
+- Recorded the decision in `docs/03-tasks.md` (under AC8), 02-design §10, the 04 test report, 05 and REVIEW_QUEUE 2p. Rules A–C are still awaiting her confirmation.
+- Deck `Prior-Auth-Assistant-Interview-v3.pptx` (outside the repo):
+  - Slide 15 shows the golden-set result: 15/15 right, 47 s a case, against 12/15 and 89 s. Its speaker note's placeholder was replaced with the results.
+  - Slide 13's test count went from 1,042 to 1,161 (1,074 backend + 79 frontend + 8 e2e), on the slide and in its note.
+  - Edited with python-pptx; the file was unchanged since it was read, and validation passed.
+**Claude proposed, Maitri changed/rejected:** she accepted the recommendation in 2p.
+**Verification:** backend 1074 passed; ruff and mypy clean; the edited slides were rendered in PowerPoint and checked.
+**Production note:** a configuration change only. The running worker must be restarted to use it.
+
+### 2026-11-30 19:41 UTC — 04-testing — Task 19: risk rules A–C confirmed
+**Maitri asked/decided:** "risk rules A-C confirmed, update the PR #36 before I merge".
+**Claude did:** recorded her confirmation in `docs/03-tasks.md` (Task 19 header) and marked REVIEW_QUEUE 2p resolved. Updated the PR #36 description: the rules are no longer labelled as awaiting her confirmation.
+**Claude proposed, Maitri changed/rejected:** she accepted rules A–C as proposed, with no changes.
+**Verification:** documentation only; the docs link tests pass.
+**Production note:** none.

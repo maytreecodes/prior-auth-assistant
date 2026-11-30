@@ -190,3 +190,42 @@ Written by main-session Claude. Maitri asked whether processing could be faster,
 - G05 failed as in the 16:46 run (DSC-crc Unknown).
 
 **Conclusion:** turning thinking off makes the model about 15 times faster but less careful on exactly the subtle calls this product depends on (pending versus not met, exclusions). The setting was removed; `config/settings.yaml` is as committed. A middle setting (`reasoning_effort: low`) is untested (REVIEW_QUEUE 2m).
+
+## 2026-11-30 19:05 UTC — Task 19: the speed cascade (live run, AC8)
+
+Written by main-session Claude, from the run's own output. Maitri asked to build Task 19 ("go ahead and build Task 19, the speed cascade").
+
+**What ran:**
+- `uv run python -m evals.run --provider nim --cascade`
+- Model: NIM `nvidia/nemotron-3.5-lightning-30b-a3b`, the same for both passes. Prompt `criterion_eval v3`, timeout 150 s.
+- Fast pass: `reasoning_effort: none`. Careful re-checks: the model's own setting (thinking on), up to 4 at a time.
+- Results: `evals/results/golden-nim-cascade-20261130-191707.json`.
+- The committed config still has the cascade **off**. Only the `--cascade` flag turned it on for this run.
+- The results file records `commit: b019746`, the base commit: the run used the Task 19 code before it was committed. Later review fixes only refactored that code and added logs; all tests still pass.
+
+| Metric | Thinking on (16:46) | Thinking off (17:21) | **Cascade (19:05)** |
+|---|---|---|---|
+| Correct path | 12/15 (fails G01, G05, G13) | 12/15 (fails G02, G05, G12) | **15/15** |
+| G12 (exclusion applies) / G02 (needs documents) | right / right | **wrong / wrong** | **right / right** |
+| Met with valid citations | 15/15 | 15/15 | 15/15 |
+| No rejected or missing citations | — | — | 15/15 |
+| Invented criteria | 0 | 0 | 0 |
+| Correct Unknown | 3/4 (G08) | 3/4 (G08) | 3/4 (G08) |
+| PA needed (per drug) | 42/45 (G10) | 42/45 (G10) | 42/45 (G10) |
+| Criteria statuses | 11/15 | 11/15 | **14/15** (G08) |
+| Seconds per case | mean 89, max 150 | mean 6, max 9 | **mean 47, median 8, max 237** |
+
+**Per case (seconds):**
+- **8 s or less:** G01, G04, G07, G09, G10, G13, G14, G15. Nothing was flagged risky, or the case stopped before the AI step.
+- **20–70 s:** G03 (23), G06 (22), G11 (60), G02 (68). Some answers were re-checked.
+- **Over 2 minutes:** G05 (131), G12 (130), G08 (237).
+
+**What it shows:**
+- **Rules A and B worked on the two cases that broke with thinking off.** G12 came out *Not met* and G02 *Needs documents*, as expected.
+- **G01 and G13 no longer time out.** Their fast answers needed no re-check.
+- **G08 and G10 are the open expectation questions (REVIEW_QUEUE 2f)**, unchanged from the earlier runs.
+- **The slowest cases are re-checks of long prompts** on the free model. G08 (conflicting EGFR results) took 237 s, longer than one call's 150 s timeout, because a case waits for its slowest re-check after the fast pass.
+
+**One run only.** A free hosted model's answers and speed vary from run to run, as G05 showed earlier. Rerun the golden set before relying on these exact numbers.
+
+**Decision (REVIEW_QUEUE 2p):** Maitri turned the cascade on by default ("yes turn it on by default", 2026-11-30); `config/settings.yaml` now has `llm.cascade.enabled: true`.

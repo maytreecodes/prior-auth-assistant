@@ -2,12 +2,15 @@
 verify_citations → score_confidence). The model judges; code verifies, adjusts and routes."""
 
 import time
-from dataclasses import dataclass, field
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from app.adapters.llm.structured import StructuredLlm
+from app.domain.cascade import RiskInput, Rule, SelfRating, risky
 from app.domain.citations import (
     citing_chunks,
     verify_chart_citation,
@@ -34,7 +37,7 @@ from app.domain.results import (
 from app.domain.routing import DrugInputs, Outcome, drug_outcome
 from app.logging_setup import get_logger
 from app.ports.chart import FhirBundle
-from app.ports.llm import LlmSuccess
+from app.ports.llm import ChatBackend, LlmSuccess
 from app.ports.policy import PolicyChunk, PolicyDocumentInfo, PolicyRetriever
 from app.prompts import PromptError, load_prompt
 from app.workflow.chart_view import case_facts, render_chart
@@ -345,43 +348,31 @@ def evaluate_target_drug(
         i.criterion.id: sources.chunks_for(i.text, i.source_doc, i.section, i.criterion.id)
         for i in items
     }
-    chunk_ids = _chunk_ids(items, item_chunks)
-    verdicts, parse_failure, retry, self_rating, note = _ask_model(
-        deps, case_id, drug, indication, items, bundle, chunk_ids
+    ctx = _Context(deps, case_id, drug, indication, bundle, sources, item_chunks)
+    cascade = deps.fast_llm_backend is not None
+    first = _call_model(
+        ctx, deps.fast_llm_backend or deps.llm_backend, items, "fast" if cascade else None
     )
-    if note:
-        result.notes.append(note)
+    if items:  # as before: a drug with no criteria to ask about records no model step
+        deps.recorder.step(case_id, first.step)
+    if first.note:
+        result.notes.append(first.note)
 
+    final: dict[str, VerifiedResult] = {}
     for item in items:
         cid = item.criterion.id
         result.kinds[cid], result.texts[cid] = item.kind, item.text
-        verdict = verdicts.pop(cid, None)
-        if not item_chunks[cid]:
-            # The reviewed text isn't in the ingested document, so nothing the model says about
-            # it can be checked, even a verdict with no quote (missing evidence, absence).
-            result.results.append(
-                _unknown(item, f"criterion text not found in the chunks of {item.source_doc}")
-            )
-            continue
-        if verdict is None:
-            result.results.append(
-                _unknown(item, "parse failure" if parse_failure else "the model gave no result")
-            )
-            continue
-        verified = verify_criterion_result(
-            _to_result(verdict, item, sources, item_chunks[cid]),
-            bundle,
-            item.text,
-            item.criterion.evidence_groups,
-            not_met_by_absence=item.kind in ("exclusion", "product"),
-            document_chunks=sources.chunks(item.source_doc),
-            human_review_if=item.criterion.human_review_if,
-            caution=item.criterion.caution,
-        )
-        result.results.append(_adjust_stand_in(verified) if item.stand_in else verified)
-    for extra in verdicts:
-        result.notes.append(f"dropped a result for {extra!r}: not a criterion in the reviewed list")
-        log.warning("invented_criterion_dropped", case_id=case_id, criterion_id=extra)
+        missing = "parse failure" if first.failed else "the model gave no result"
+        final[cid] = _verify_item(ctx, item, first.verdicts.get(cid), missing)
+    _drop_invented(result, case_id, first.verdicts, {i.criterion.id for i in items})
+
+    kept, parse_failure = [first], first.failed
+    # A refused prompt (chart text with a data delimiter) would be refused again for each re-check.
+    if cascade and first.step.validation != "prompt_refused":
+        kept, parse_failure = _cascade(ctx, result, items, first, final)
+    result.results += [final[i.criterion.id] for i in items]
+    retry = any(c.retried for c in kept)
+    self_rating = _lowest(c.self_rating for c in kept)
 
     markers = {
         tag.split(":", 1)[1]
@@ -430,80 +421,236 @@ def _bare_id(criterion_id: str) -> str:
     return criterion_id.strip().strip("[]").strip()
 
 
-def _ask_model(
-    deps: WorkflowDeps,
-    case_id: str,
-    drug: OrderedDrug,
-    indication: Indication,
+_RATING_ORDER: dict[SelfRating, int] = {"low": 0, "medium": 1, "high": 2}
+
+
+@dataclass(frozen=True)
+class _Context:
+    """What every model call and verification for one target drug shares."""
+
+    deps: WorkflowDeps
+    case_id: str
+    drug: OrderedDrug
+    indication: Indication
+    bundle: FhirBundle
+    sources: _Sources
+    item_chunks: dict[str, tuple[str, ...]]
+
+
+@dataclass(frozen=True)
+class _Call:
+    """One model call's answers. `step` is recorded by the caller, in a fixed order, so calls can
+    run on worker threads without touching the recorder."""
+
+    verdicts: dict[str, LlmVerdict]
+    failed: bool  # no usable answer: prompt refused, provider error or parse failure
+    retried: bool
+    self_rating: SelfRating | None
+    note: str | None
+    step: StepRecord
+
+
+def _call_model(
+    ctx: _Context,
+    backend: ChatBackend,
     items: list[_Item],
-    bundle: FhirBundle,
-    chunk_ids: tuple[str, ...],
-) -> tuple[dict[str, LlmVerdict], bool, bool, Literal["high", "medium", "low"] | None, str | None]:
-    """One call per drug, covering all its criteria. Returns verdicts by id, parse failure,
-    whether a retry was needed, the model's self-rating, and a note when it couldn't ask."""
+    pass_name: str | None,
+    rule: Rule | None = None,
+) -> _Call:
+    """One call covering `items`. Never raises. `pass_name` (cascade only) and `rule` (careful
+    pass only) go in the audit step's inputs."""
+    drug = ctx.drug
+    chunk_ids = _chunk_ids(items, ctx.item_chunks)
+    criteria = [i.criterion.id for i in items]
+    inputs: dict[str, object] = {"drug": drug.drug_id, "hcpcs": drug.hcpcs}
+    if pass_name is not None:
+        inputs |= {"criteria": criteria, "pass": pass_name}
+        if rule is not None:
+            inputs["rule"] = rule
+    step = StepRecord(
+        node="evaluate_criteria",
+        inputs=inputs,
+        prompt_id=PROMPT_ID,
+        prompt_version=PROMPT_VERSION,
+        retrieved_chunk_ids=chunk_ids,
+    )
     if not items:
-        return {}, False, False, None, None
+        return _Call({}, False, False, None, None, step)
     try:
         prompt = load_prompt(PROMPT_ID, PROMPT_VERSION).render(
             drug=f"{drug.product} ({drug.drug_id}, {drug.hcpcs})",
-            indication=indication.label,
+            indication=ctx.indication.label,
             criteria=_criteria_block(items),
-            chart=render_chart(bundle),
+            chart=render_chart(ctx.bundle),
         )
     except PromptError as exc:  # e.g. chart text containing a data delimiter (injection)
-        deps.recorder.step(
-            case_id,
-            StepRecord(
-                node="evaluate_criteria",
-                inputs={"drug": drug.drug_id, "hcpcs": drug.hcpcs},
-                prompt_id=PROMPT_ID,
-                prompt_version=PROMPT_VERSION,
-                validation="prompt_refused",
-                retrieved_chunk_ids=chunk_ids,
-            ),
-        )
-        return {}, True, False, None, f"not sent to the model: {exc}"
+        refused = replace(step, validation="prompt_refused")
+        return _Call({}, True, False, None, f"not sent to the model: {exc}", refused)
     started = time.monotonic()
-    outcome = StructuredLlm(deps.llm_backend).complete(prompt, LlmEvaluation)
+    outcome = StructuredLlm(backend).complete(prompt, LlmEvaluation)
     latency = int((time.monotonic() - started) * 1000)
     if isinstance(outcome, LlmSuccess):
         # Models sometimes echo the list formatting ("[II.U.1-stage]"); match on the bare id.
         verdicts = {_bare_id(v.criterion_id): v for v in outcome.value.results}
-        deps.recorder.step(
-            case_id,
-            StepRecord(
-                node="evaluate_criteria",
-                inputs={
-                    "drug": drug.drug_id,
-                    "hcpcs": drug.hcpcs,
-                    "criteria": [i.criterion.id for i in items],
-                },
-                output=outcome.value.model_dump(),
-                provider=outcome.provider,
-                model=outcome.model,
-                prompt_id=PROMPT_ID,
-                prompt_version=PROMPT_VERSION,
-                raw_output=outcome.raw_outputs[-1],
-                validation="ok" if outcome.attempts == 1 else "ok_after_retry",
-                latency_ms=latency,
-                retrieved_chunk_ids=chunk_ids,
-            ),
-        )
-        return verdicts, False, outcome.attempts > 1, outcome.value.self_confidence, None
-    deps.recorder.step(
-        case_id,
-        StepRecord(
-            node="evaluate_criteria",
-            inputs={"drug": drug.drug_id, "hcpcs": drug.hcpcs},
+        done = replace(
+            step,
+            # With the cascade off, only a successful call lists its criteria (the audit shape
+            # before Task 19); with it on, every step does.
+            inputs={**inputs, "criteria": criteria},
+            output=outcome.value.model_dump(),
             provider=outcome.provider,
             model=outcome.model,
-            prompt_id=PROMPT_ID,
-            prompt_version=PROMPT_VERSION,
-            raw_output="\n---\n".join(outcome.raw_outputs) or None,
-            validation=outcome.kind,
+            raw_output=outcome.raw_outputs[-1],
+            validation="ok" if outcome.attempts == 1 else "ok_after_retry",
             latency_ms=latency,
-            output={"reason": outcome.reason},
-            retrieved_chunk_ids=chunk_ids,
+        )
+        retried = outcome.attempts > 1
+        return _Call(verdicts, False, retried, outcome.value.self_confidence, None, done)
+    failed = replace(
+        step,
+        provider=outcome.provider,
+        model=outcome.model,
+        raw_output="\n---\n".join(outcome.raw_outputs) or None,
+        validation=outcome.kind,
+        latency_ms=latency,
+        output={"reason": outcome.reason},
+    )
+    return _Call({}, True, False, None, None, failed)
+
+
+def _verify_item(
+    ctx: _Context, item: _Item, verdict: LlmVerdict | None, missing_note: str
+) -> VerifiedResult:
+    """One criterion's answer, checked by code (FR-4/FR-5)."""
+    chunks = ctx.item_chunks[item.criterion.id]
+    if not chunks:
+        # The reviewed text isn't in the ingested document, so nothing the model says about
+        # it can be checked, even a verdict with no quote (missing evidence, absence).
+        return _unknown(item, f"criterion text not found in the chunks of {item.source_doc}")
+    if verdict is None:
+        return _unknown(item, missing_note)
+    verified = verify_criterion_result(
+        _to_result(verdict, item, ctx.sources, chunks),
+        ctx.bundle,
+        item.text,
+        item.criterion.evidence_groups,
+        not_met_by_absence=item.kind in ("exclusion", "product"),
+        document_chunks=ctx.sources.chunks(item.source_doc),
+        human_review_if=item.criterion.human_review_if,
+        caution=item.criterion.caution,
+    )
+    return _adjust_stand_in(verified) if item.stand_in else verified
+
+
+def _drop_invented(
+    result: DrugResult, case_id: str, verdicts: dict[str, LlmVerdict], asked: set[str]
+) -> None:
+    """Answers for ids that aren't reviewed criteria of this drug are invented: drop and note."""
+    for extra in [k for k in verdicts if k not in asked]:  # the model's order, stable
+        result.notes.append(f"dropped a result for {extra!r}: not a criterion in the reviewed list")
+        log.warning("invented_criterion_dropped", case_id=case_id, criterion_id=extra)
+
+
+def _risk_input(
+    item: _Item, verified: VerifiedResult, item_chunks: dict[str, tuple[str, ...]], first: _Call
+) -> RiskInput:
+    verdict = first.verdicts.get(item.criterion.id)
+    return RiskInput(
+        criterion_id=item.criterion.id,
+        kind=item.kind,
+        status=verified.status,
+        evidence_groups=item.criterion.evidence_groups,
+        in_policy_chunks=bool(item_chunks[item.criterion.id]),
+        exception_reported=bool(
+            verdict and verdict.exception_applies and item.criterion.human_review_if
         ),
     )
-    return {}, True, False, None, None
+
+
+def _cascade(
+    ctx: _Context,
+    result: DrugResult,
+    items: list[_Item],
+    first: _Call,
+    final: dict[str, VerifiedResult],
+) -> tuple[list[_Call], bool]:
+    """Task 19: code picks the risky fast answers and the careful pass replaces them in `final`.
+
+    Returns (kept calls, parse failure), the AC6 rule for confidence and routing:
+    - Confidence (retries, self-rating) uses only the calls whose answers were kept. The fast
+      call counts only if some criterion still holds its answer. A criterion whose text isn't in
+      the policy chunks never does: it is Unknown whatever the model said.
+    - A fast parse failure counts only if a criterion that could be answered (its text is in the
+      chunks) got no careful answer. A careful answer that then fails its citation check is
+      Unknown on its own, so it still repairs the parse failure.
+    """
+    risk = risky(
+        [_risk_input(i, final[i.criterion.id], ctx.item_chunks, first) for i in items],
+        ctx.bundle,
+        fast_self_rating=first.self_rating,
+    )
+    repaired = _careful_pass(ctx, result, items, risk, final)
+    answered = {cid for cid, _ in repaired}
+    answerable = {i.criterion.id for i in items if ctx.item_chunks[i.criterion.id]}
+    fast_used = any(cid not in risk and cid in first.verdicts for cid in answerable)
+    kept = ([first] if fast_used else []) + [call for _, call in repaired]
+    return kept, first.failed and bool(answerable - answered)
+
+
+def _careful_pass(
+    ctx: _Context,
+    result: DrugResult,
+    items: list[_Item],
+    risk: dict[str, Rule],
+    final: dict[str, VerifiedResult],
+) -> list[tuple[str, _Call]]:
+    """Re-check each risky criterion alone on the normal chain (thinking on), in parallel. The
+    careful answer replaces the fast one in `final`; a failed re-check is Unknown, never the fast
+    answer. Returns the re-checks whose answers were kept, in criterion order."""
+    risky_items = [i for i in items if i.criterion.id in risk]
+    if not risky_items:
+        return []
+    workers = min(ctx.deps.settings.llm.cascade.max_parallel, len(risky_items))
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="careful") as pool:
+        futures = [
+            pool.submit(
+                _call_model, ctx, ctx.deps.llm_backend, [i], "careful", risk[i.criterion.id]
+            )
+            for i in risky_items
+        ]
+        calls = [f.result() for f in futures]  # criterion order, whatever order they finished
+    kept = []
+    for item, call in zip(risky_items, calls, strict=True):
+        cid = item.criterion.id
+        ctx.deps.recorder.step(ctx.case_id, call.step)
+        verdict = call.verdicts.get(cid)
+        if call.failed:
+            reason = call.step.validation or "error"
+            final[cid] = _unknown(item, f"careful re-check failed: {reason}")
+            log.warning(
+                "careful_recheck_failed", case_id=ctx.case_id, criterion_id=cid, validation=reason
+            )
+        elif verdict is None:
+            final[cid] = _unknown(item, "careful re-check gave no result")
+        else:
+            final[cid] = _verify_item(ctx, item, verdict, "careful re-check gave no result")
+            kept.append((cid, call))
+        # An answer for another reviewed criterion is out of scope here: ignored, not invented.
+        _drop_invented(result, ctx.case_id, call.verdicts, {i.criterion.id for i in items})
+    log.info(
+        "cascade_rechecked",
+        case_id=ctx.case_id,
+        drug=ctx.drug.drug_id,
+        rechecked=len(risky_items),
+        kept=len(kept),
+        rules={rule: list(risk.values()).count(rule) for rule in sorted(set(risk.values()))},
+    )
+    return kept
+
+
+def _lowest(ratings: Iterable[SelfRating | None]) -> SelfRating | None:
+    lowest: SelfRating | None = None
+    for rating in ratings:
+        if rating is not None and (lowest is None or _RATING_ORDER[rating] < _RATING_ORDER[lowest]):
+            lowest = rating
+    return lowest

@@ -29,7 +29,7 @@ from typing import Any
 from sqlalchemy import Engine, create_engine
 
 from app.adapters.chart.mock import DEFAULT_BUILD_DIR, MockChart
-from app.adapters.llm.factory import BuiltChain, build_chain
+from app.adapters.llm.factory import BuiltChain, build_chain, build_fast_chain
 from app.api.simulation import order_from_bundle
 from app.config import REPO_ROOT, Settings, load_settings
 from app.db.case_store import accept_event_in
@@ -60,6 +60,8 @@ NOT_A_REJECTION = (
     "policy exception may apply",
     "criterion text not found in the chunks",
     "FDA label stand-in doesn't support it",
+    "careful re-check failed",
+    "careful re-check gave no result",
 )
 
 
@@ -70,10 +72,18 @@ def check_chain(chain: BuiltChain) -> BuiltChain:
     return chain
 
 
-def _deps(settings: Settings, engine: Engine, chain: BuiltChain) -> WorkflowDeps:
+def _deps(
+    settings: Settings, engine: Engine, chain: BuiltChain, fast_chain: BuiltChain | None = None
+) -> WorkflowDeps:
     """The app's own wiring (registry checks included), with the chosen provider and an in-memory
-    recorder, so the eval measures what ships and never writes to the database."""
-    return replace(build_deps(settings, engine), llm_backend=chain, recorder=InMemoryRecorder())
+    recorder, so the eval measures what ships and never writes to the database. The cascade runs
+    only with a `fast_chain` (the --cascade flag), whatever the config says."""
+    return replace(
+        build_deps(settings, engine),
+        llm_backend=chain,
+        recorder=InMemoryRecorder(),
+        fast_llm_backend=fast_chain,
+    )
 
 
 @cache
@@ -221,9 +231,14 @@ def results_payload(
     models: list[str],
     prompt_version: str,
     commit: str | None,
+    *,
+    cascade: bool = False,
+    fast_reasoning_effort: str | None = None,
 ) -> dict[str, Any]:
     return {
         "provider": provider,
+        "cascade": cascade,
+        "fast_reasoning_effort": fast_reasoning_effort,
         "models": models,
         "prompt_version": prompt_version,
         "commit": commit,
@@ -259,18 +274,23 @@ def main(argv: list[str] | None = None) -> Path:
     parser = argparse.ArgumentParser(description="Score the golden set against a live LLM.")
     parser.add_argument("--provider", choices=PROVIDERS, required=True)
     parser.add_argument("--only", nargs="*", help="golden ids to run, e.g. G01 G05")
+    parser.add_argument(
+        "--cascade", action="store_true", help="run with the speed cascade on (Task 19)"
+    )
     args = parser.parse_args(argv)
     chosen = select_cases(load_golden(), args.only)
     settings = load_settings()
     engine = create_engine(settings.database_url)
     chain = check_chain(build_chain(settings, only=[args.provider]))
-    deps = _deps(settings, engine, chain)
+    fast = build_fast_chain(settings, only=[args.provider]) if args.cascade else None
+    deps = _deps(settings, engine, chain, fast)
     outcomes, errors = run_all(chosen, lambda case: run_one(case, deps, engine))
     card = score(chosen, outcomes)
     _print(card, args.provider, errors)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    out = RESULTS_DIR / f"golden-{args.provider}-{stamp}.json"
+    label = f"{args.provider}-cascade" if args.cascade else args.provider
+    out = RESULTS_DIR / f"golden-{label}-{stamp}.json"
     payload = results_payload(
         args.provider,
         chosen,
@@ -280,9 +300,11 @@ def main(argv: list[str] | None = None) -> Path:
         chain.models,
         f"{PROMPT_ID} v{PROMPT_VERSION}",
         _commit(),
+        cascade=args.cascade,
+        fast_reasoning_effort=settings.llm.cascade.fast_reasoning_effort if args.cascade else None,
     )
     out.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
-    print(f"Saved {out.relative_to(REPO_ROOT)}")
+    print(f"Saved {out.relative_to(REPO_ROOT) if out.is_relative_to(REPO_ROOT) else out}")
     return out
 
 

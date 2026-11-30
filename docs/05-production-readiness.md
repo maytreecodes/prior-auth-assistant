@@ -68,4 +68,9 @@ See [01-prd.md §14](01-prd.md#14-risks-and-challenges-a-revenue-cycle-expert-wo
 - **Quotes are checked against the cited chunks and the reviewed criterion text**, not a whole-document search. A policy that repeats the same wording in two sections (Aetna's Keytruda IV and Qlex sections) can still be cited from the wrong section when the criterion's own section doesn't hold the text (Maitri's decision: fewer Unknowns).
 - **The evaluator's "invented" and "rejected citation" counts** read free-text notes written by the app; a wording change in the app can shift a metric without anyone noticing (REVIEW_QUEUE follow-up).
 - **Edited migrations:** two unmerged migrations (0004, 0005) were edited in place during the build, so a local database that already ran them needs a one-time reset. Production migrations must be append-only.
+- **Speed cascade (Task 19, `llm.cascade`, on by default since 2026-11-30):**
+  - **The careful pass is only as careful as the provider that answers it.** If NIM and OpenRouter fail over to Ollama, which is set to `reasoning_effort: none`, a re-check runs with thinking off but still replaces the fast answer. The audit step shows the provider, but nothing flags it.
+  - **`fast_reasoning_effort: low` would turn thinking on for Ollama.** Today it is `none`.
+  - **Production:** pick a careful model that always reasons, and alert when a careful step is answered by a non-reasoning provider.
+  - **Shared limits:** the fast and careful passes share each provider's rate limiter. Up to `max_parallel` re-checks run at once, so a burst can still hit a free tier's limit and fail over.
 - **The activity log** (the hook-written record of prompts and edits) lives only on the developer's disk; 68 lines were lost on 2026-11-30 by a branch switch. Production audit data belongs in an append-only store.
