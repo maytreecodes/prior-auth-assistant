@@ -21,5 +21,6 @@ if (Test-Path "frontend/package.json") {
     Invoke-Step "frontend" @("npm", "run", "lint")
     Invoke-Step "frontend" @("npm", "run", "typecheck")
     Invoke-Step "frontend" @("npm", "test")
+    Invoke-Step "frontend" @("npm", "run", "build")
 }
 Write-Host "All checks passed."

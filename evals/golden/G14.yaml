@@ -1,0 +1,26 @@
+id: G14
+title: "UHC CRC, FOLFOX + Mvasi (preferred)"
+kind: order
+scenario: g14-uhc-mvasi
+tests_unknown: false
+expected:
+  status: READY_FOR_REVIEW
+  drugs:
+    - hcpcs: J9263
+      pa_required: true
+    - hcpcs: J0640
+      pa_required: true
+    - hcpcs: J9190
+      pa_required: true
+    - hcpcs: Q5107  # Mvasi
+      pa_required: true
+      criteria:
+        DSC-crc: met_fda_stand_in
+        PPC-intolerance: met
+        PPC-attestation: met
+notes: >-
+  PRD §9 G14: PA required for the whole regimen; preferred criterion met; diagnosis criterion
+  "Met (FDA-label stand-in)", so Ready for review with the NCCN checkbox required (FR-4a). Mvasi
+  (Q5107) is UHC's preferred product (preferred_products in
+  data/criteria/uhc-oncology-medication--bevacizumab.yaml), so both preferred-product rules are met
+  by code. PA: J9000-J9999 range, J0640 by code, the Q-code rule.

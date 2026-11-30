@@ -1,0 +1,26 @@
+# Seeded approvals: test data so the drift cases run on their own (PRD §6 demo case 5,
+# golden G6). Loaded by `scripts/seed_demo.py` (or `app.db.seeds.load_seed_approvals`).
+# Each is an approved PA case for the scenario's synthetic patient, marked as seeded.
+approvals:
+  - scenario: demo-5
+    payer: uhc
+    plan: uhc-commercial
+    approved_on: 2026-08-05
+    drugs:
+      - {hcpcs: J9263, product: oxaliplatin}
+      - {hcpcs: J0640, product: leucovorin}
+      - {hcpcs: J9190, product: fluorouracil}
+      - {hcpcs: Q5107, product: Mvasi}
+  - scenario: g6-keytruda-to-qlex
+    payer: aetna
+    plan: aetna-commercial
+    approved_on: 2026-06-05
+    drugs:
+      - {hcpcs: J9045, product: carboplatin}
+      - {hcpcs: J9305, product: pemetrexed}
+      - {hcpcs: J9271, product: Keytruda}
+
+# "Simulate regimen change" presets (design §13.1): applied to the approved regimen.
+regimen_changes:
+  demo-5: {remove: [J9263], add: [J9206]}  # FOLFOX + Mvasi → FOLFIRI + Mvasi
+  g6-keytruda-to-qlex: {remove: [J9271], add: [J9277]}  # Keytruda IV → Keytruda Qlex

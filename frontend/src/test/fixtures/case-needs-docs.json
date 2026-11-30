@@ -1,0 +1,108 @@
+{
+  "id": "case-6f7ff7191021",
+  "event_id": "evt-demo-2",
+  "patient_id": "2163d940-1786-5e9d-0b7b-7ceaa8dec213",
+  "status": "NEEDS_DOCS",
+  "payer": "aetna",
+  "plan_id": "aetna-commercial",
+  "member_id": "SYN-AET-0002",
+  "plan_in_program": true,
+  "ordered_on": "2026-11-27",
+  "confidence_level": "low",
+  "confidence_score": 0.0,
+  "reasons": [],
+  "used_unreviewed_criteria": false,
+  "unconfirmed_stand_ins": 0,
+  "created_at": "2026-11-29T12:00:00+00:00",
+  "updated_at": "2026-11-29T12:00:00+00:00",
+  "drugs": [
+    {
+      "id": 4,
+      "case_id": "case-6f7ff7191021",
+      "drug_id": "pembrolizumab",
+      "hcpcs": "J9271",
+      "product": "Keytruda",
+      "role": "target",
+      "pa_required": true,
+      "pa_basis": "listed",
+      "pa_confidence": "high",
+      "pa_citation": {
+        "note": null,
+        "page": 31,
+        "quote": "PD1/PDL1 drugs (precertification required for the drug and site of care): \u2026 Keytruda (pembrolizumab, J9271) Keytruda Qlex (pembrolizumab and berahyaluronidase alfa-pmph, J9277)",
+        "section": "Other drugs and medical injectables > PD1/PDL1 drugs",
+        "document_id": "aetna-precert-list"
+      },
+      "bundle": "per_drug",
+      "outcome": "NEEDS_DOCS",
+      "confidence_level": "low",
+      "confidence_score": 0.0,
+      "confidence_reasons": [
+        "1 criterion result(s) not resolved"
+      ],
+      "notes": [],
+      "policy_id": "aetna-cpb-0890",
+      "criteria_sha256": "22f15632f7edb590ec75780ac34a5a140644888dc40f4cc26c11ac856eabe478",
+      "unreviewed_criteria": false,
+      "results": [
+        {
+          "id": 5,
+          "case_drug_id": 4,
+          "criterion_id": "II.H",
+          "kind": "criterion",
+          "criterion_text": "Colorectal cancer - as a single agent for the treatment of colorectal cancer, including appendiceal neoplasms and carcinoma, for microsatellite instability-high (MSI-H), mismatch repair deficient, (dMMR), or polymerase epsilon/delta (POLE/POLD1) tumors with ultra-hypermutated phenotype (tumor mutational burden [TMB] greater than 50 mutations/megabase [mut/Mb])",
+          "status": "missing_evidence",
+          "verified": true,
+          "structured_evidence": false,
+          "policy_citation": {
+            "url": "https://policies.example.test/aetna-cpb-0890",
+            "page": null,
+            "as_of": "2026-11-20",
+            "quote": "Colorectal cancer - as a single agent for the treatment of c",
+            "section": "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.H",
+            "version": "register version of aetna-cpb-0890",
+            "chunk_ids": [
+              "aetna-cpb-0890#chunk-9"
+            ],
+            "document_id": "aetna-cpb-0890"
+          },
+          "chart_citations": [],
+          "reasons": "scripted missing_evidence",
+          "verification_note": "verified",
+          "caution": null,
+          "nccn_confirmed_by": null,
+          "nccn_confirmed_at": null
+        },
+        {
+          "id": 6,
+          "case_drug_id": 4,
+          "criterion_id": "I.B",
+          "kind": "exclusion",
+          "criterion_text": "Members who have experienced disease progression while on programmed death receptor-1 (PD-1) or PD-L1 inhibitor therapy (other than when used for metastatic or unresectable melanoma in combination with ipilimumab or lenvatinib as subsequent therapy or in combination with trametinib/dabrafenib for re-induction)",
+          "status": "not_met",
+          "verified": true,
+          "structured_evidence": false,
+          "policy_citation": {
+            "url": "https://policies.example.test/aetna-cpb-0890",
+            "page": null,
+            "as_of": "2026-11-20",
+            "quote": "Members who have experienced disease progression while on pr",
+            "section": "Policy > Pembrolizumab (Keytruda) > Exclusions, I.B",
+            "version": "register version of aetna-cpb-0890",
+            "chunk_ids": [
+              "aetna-cpb-0890#chunk-10"
+            ],
+            "document_id": "aetna-cpb-0890"
+          },
+          "chart_citations": [],
+          "reasons": "scripted not_met",
+          "verification_note": "exclusion not found in the chart (absence)",
+          "caution": null,
+          "nccn_confirmed_by": null,
+          "nccn_confirmed_at": null
+        }
+      ]
+    }
+  ],
+  "plan_note": "Based on standard plan rules; confirm against the member's benefit document."
+}

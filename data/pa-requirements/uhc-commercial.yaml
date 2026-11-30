@@ -6,6 +6,9 @@ plan: uhc-commercial
 document: uhc-injectable-chemo-pa
 # UHC authorizes the whole regimen together; a drug added later needs new authorization.
 bundle: regimen
+drift_rule:
+  section: "Injectable chemotherapy and related cancer therapies > Prior authorization is NOT required for the following"
+  quote: "Adding a new injectable chemotherapy drug, colony stimulating factor, antiemetic or denosumab to a regimen will require new authorization."
 rules:
   - code_range: [J9000, J9999]
     required: true

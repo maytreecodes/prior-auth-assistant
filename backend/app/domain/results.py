@@ -25,7 +25,8 @@ class PolicyCitation:
     section: str | None = None
     page: int | None = None
     version: str | None = None
-    as_of: str | None = None
+    as_of: str | None = None  # the cited document's retrieval date
+    url: str | None = None
     chunk_ids: tuple[str, ...] = ()  # 1–3 consecutive chunks of one section (design D10)
 
 

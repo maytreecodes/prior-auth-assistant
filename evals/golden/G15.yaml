@@ -1,0 +1,24 @@
+id: G15
+title: "Aetna NSCLC with branded pemetrexed (Pemfexy)"
+kind: order
+scenario: g15-branded-backbone
+tests_unknown: false
+expected:
+  status: NEEDS_HUMAN_REVIEW
+  drugs:
+    - hcpcs: J9045
+      pa_required: false
+    - hcpcs: J9304  # Pemfexy
+      pa_required: true
+    - hcpcs: J9271
+      pa_required: true
+      criteria:
+        II.U.1-stage: met
+        II.U.1-drivers: met
+        II.U.1.c: met
+        I.B: not_met
+notes: >-
+  PRD §9 G15: PA needed for the branded backbone drug. Aetna lists J9304 for commercial members
+  effective 2026-07-01 (order dated 2026-11-28). There is no criteria file for pemetrexed, so the
+  Pemfexy request can't be checked against criteria and the case needs human review.
+  Pembrolizumab is evaluated as in G01 (branded pemetrexed is still pemetrexed for II.U.1.c).

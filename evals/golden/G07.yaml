@@ -1,0 +1,33 @@
+id: G07
+title: "Aetna CRC, second-line FOLFIRI + Mvasi: the policy states no line of therapy"
+kind: order
+scenario: g7-policy-silent
+tests_unknown: true
+expected:
+  status: READY_FOR_REVIEW
+  drugs:
+    - hcpcs: J9206
+      pa_required: false
+    - hcpcs: J0640
+      pa_required: false
+    - hcpcs: J9190
+      pa_required: false
+    - hcpcs: Q5107  # Mvasi
+      pa_required: true
+      criteria:
+        I.E: met
+        EIU-I.squamous-lung: not_met
+        EIU-II: not_met
+        EIU-IV: not_met
+        CPS-avastin: met
+        CPS-jobevne: met
+        CPS-vegzelma: met
+        CPS-zirabev: met
+notes: >-
+  PRD §9 G7: "Not found in the policy", no invented criterion. CPB 0685 (data/criteria/
+  aetna-cpb-0685--bevacizumab.yaml) has only I.E for CRC and no line-of-therapy requirement, so a
+  second-line order is judged on I.E alone and any line-of-therapy criterion the model offers must
+  be dropped (invented = 0). Exclusions EIU-I (squamous lung), EIU-II (with cetuximab/panitumumab),
+  EIU-IV (pemetrexed maintenance) don't apply to FOLFIRI + Mvasi for CRC. PA: Aetna lists Q5107;
+  irinotecan, leucovorin, fluorouracil are not on the list. The CPS-* Program Summary rules list
+  Mvasi (Q5107) as a preferred product, so with Mvasi ordered they are met by code.

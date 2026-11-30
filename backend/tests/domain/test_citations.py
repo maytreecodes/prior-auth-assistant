@@ -241,14 +241,14 @@ def test_missing_evidence_with_an_invented_policy_quote_is_unknown() -> None:
 
 
 def test_exclusion_cleared_without_chart_evidence_is_allowed_as_absence() -> None:
-    v = _verify(_r("not_met"), BUNDLE, CRITERION_TEXT, exclusion=True)
+    v = _verify(_r("not_met"), BUNDLE, CRITERION_TEXT, not_met_by_absence=True)
     assert v.status == "not_met"
     assert v.verified and not v.structured_evidence
     assert "not found in the chart" in v.verification_note
 
 
 def test_exclusion_applying_needs_chart_evidence() -> None:
-    assert _verify(_r("met"), BUNDLE, CRITERION_TEXT, exclusion=True).status == "unknown"
+    assert _verify(_r("met"), BUNDLE, CRITERION_TEXT, not_met_by_absence=True).status == "unknown"
 
 
 def test_unknown_stays_unknown() -> None:

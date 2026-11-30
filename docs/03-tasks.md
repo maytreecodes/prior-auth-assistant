@@ -477,6 +477,13 @@ A task is done only when **all** of these are true:
 6. **Drafts ready, never sent.** *Given* a case routes to Needs documents or Not met, *then* a document request (with the recipient chosen by rule) or a care-team note (with reasons and alternatives: preferred product, peer-to-peer) is saved **unsent** for review. *Given* Ready for review, *then* the case packet is assembled by code from verified facts only.
 7. **Every step audited.** *Given* any node runs, *then* an audit step is stored with its inputs (references, not raw PHI), retrieved chunk IDs, provider, model, prompt ID and version for LLM nodes, output, confidence and score.
 
+**Added 2026-11-30 (Task 7's chunk citations, Maitri's option (i), and the Task 4 criterion fields):**
+
+8. **Citations name real chunks.** *Given* a criterion is evaluated, *when* its citation is built, *then* code (never the model) chooses its chunks with `citing_chunks` from the cited document's chunks in order, fetched through the policy port (`document_chunks(document_id)`), and passes those chunks to the verifier. The `evaluate_criteria` audit step lists them as `retrieved_chunk_ids`. *Given* the document has no chunks (not ingested), *then* the criterion is **Unknown** and the case goes to Needs human review. It never crashes.
+9. **The cited document supplies the citation details.** *Given* a criterion with `document` (e.g. Aetna's preferred-product rules, quoted from the Program Summary), *then* it is cited from that document, not the file's policy. Every citation's document ID, version, URL and retrieval date come from the cited document's source-register row. Its section label comes from the reviewed criterion. Aetna's preferred-product rules work like UHC's: an ordered preferred product meets the rule by code; a non-preferred one is judged by the model.
+10. **Policy exceptions and cautions.** *Given* a criterion with `human_review_if`, *when* the model is asked, *then* the prompt shows the exception and asks whether the chart shows it. A "yes" makes the criterion **Unknown** (human review), with the exception in the reason. *Given* `caution`, *then* it is on the saved result. The prompt is a new version file; the old one stays.
+11. **The criterion's own section is preferred** (Task 7 refinement, found on real data; both rules decided by Maitri, 2026-11-30). *Given* the same wording appears in two sections of a policy (e.g. Aetna CPB 0890's Keytruda IV and Keytruda Qlex sections), *then* `citing_chunks` prefers runs whose chunk heading is the start of the criterion's section, and falls back to the whole document when no own-section run holds the text (PDF headings are unreliable). A citation's section label comes from the reviewed criterion and is never compared with or replaced by a chunk heading (this replaces PR #12's section check); its document is checked against the chunks, and its page is checked when both are known and filled from the first chunk when missing.
+
 **Test cases**
 - AC1: demo cases 1–4 end to end with `FakeLlm`
 - AC2 (integration): duplicate event → one case and one job; two racing workers → each job once
@@ -485,6 +492,10 @@ A task is done only when **all** of these are true:
 - AC5: double parse failure → review; a throwing job → retries → review, never stuck in Checking
 - AC6: drafts saved as `draft` with the right recipient; the packet contains only verified results
 - AC7: every node writes a step with the listed fields; no names or notes in it
+- AC8: demo cases' verified results carry the chunk IDs `citing_chunks` picks; the audit step lists them; a document with no chunks → Unknown → review, no exception, even when the model gives no policy quote (missing evidence, exclusion cleared by absence); a criterion whose text is in none of its document's chunks → Unknown; the model's own section/page are never used
+- AC9: an Aetna preferred-product rule cites `aetna-clinical-program-summary`; ordered Mvasi → met by code with chunk IDs; ordered Zirabev → judged; version, URL and retrieval date match the cited document's register row
+- AC10: prompt v3 shows the exception text only for criteria that have one; model "yes" → Unknown with the exception quoted; "no" or omitted → unchanged; caution saved on the result
+- AC11: same text in two sections → the run in the criterion's own section; no heading matches → first in the document; section label kept from the criterion; page mismatch → Unknown; missing page → filled
 
 **Done when:** an order event placed in the queue is picked up by the worker and becomes a fully evaluated case in the right state, with drafts waiting and a complete audit trail, for every demo case 1–4 and golden cases G7, G9, G10 and G13.
 
@@ -531,6 +542,13 @@ A task is done only when **all** of these are true:
 - AC5: demo scenarios first with expected path; scenario and custom order create events with fresh IDs; unknown scenario → 422
 - AC6: matrix fields
 - AC7: a response scan for key values and secret names
+- AC8: each demo scenario's `cancer` and `expected_path`; a non-demo scenario's `expected_path` is null; a demo overlay without `expected_path` fails the build; the build is still deterministic
+- AC9: case detail shows `caution`, `policy_citation.chunk_ids` and `url`; the audit step shows `retrieved_chunk_ids`; the unreviewed-criteria flag is shown True for a run on unsigned criteria with the demo switch on
+
+**Added 2026-11-30 (PR #14 review against the current task list):**
+
+8. **Scenario cards are complete (AC5 gap).** *Given* the scenario list, *then* each of the 5 demo scenarios includes its `cancer` (the first condition's name) and its `expected_path` in plain words, e.g. "Ready for review". These come from the patient overlay files through the patient build, so the scenario list and the golden cases share one source. A demo overlay without an expected path fails the build.
+9. **Task 8's new fields reach the API.** *Given* a processed case, *then* each criterion result in the case detail includes its `caution` and its policy citation's `chunk_ids` and `url`, and the audit trail's evaluation step includes `retrieved_chunk_ids`.
 
 **Done when:** every screen in PRD §8 can be built on this API, and a case's full history, from the order event to its current state, can be read back through it.
 
@@ -700,6 +718,12 @@ so that **no PA request leaves the practice without a person's approval**, nothi
 9. **Robust.** *Given* the API fails, *then* an error message is shown, not a crash. *Given* a case is Checking, *then* the screen updates by itself until the case settles.
 10. **Coverage page.** *Given* the registry, *then* the Coverage page shows payer × plan × drug with document, version, retrieved date and review state.
 
+**Added 2026-11-30 (PR #18 review against Tasks 8–11 as built):**
+
+11. **Scenario cards show cancer and expected path.** *Given* the Simulate EHR order dialog, *then* each demo scenario card shows its `cancer` and `expected_path` from `/simulation/scenarios` (Task 9 AC8), not only the title.
+12. **Resubmit a pended case.** *Given* a Pended case, *then* the actions panel shows **Resubmit** with a required "Information for the insurer" text box (Task 10 AC8, `POST /cases/{id}/resubmit`); the Resubmit button is disabled while the text is blank or only spaces. Approve is shown only for Ready-for-review cases.
+13. **Cautions shown.** *Given* a criterion result with a `caution`, *then* the case detail shows it next to that result, labelled as the reviewer's note (Task 8 AC10). A result without one shows nothing extra.
+
 **Test cases (Vitest + Testing Library)**
 - AC1: queue fields; empty state
 - AC2: PA needed? with citation; criterion citations with version and as-of date; plan-in-program flag and note
@@ -711,6 +735,9 @@ so that **no PA request leaves the practice without a person's approval**, nothi
 - AC8: the acting user is sent on writes
 - AC9: API error → message; Checking polls until it settles
 - AC10: coverage rows
+- AC11: each demo card shows its cancer and expected path from `/simulation/scenarios`
+- AC12: the information box is required; Resubmit disabled while blank or only spaces; the POST body and acting user; a 409 shown as an alert; Approve not shown on a Pended case, and Resubmit not shown on a Ready one
+- AC13: a caution is shown and labelled as the reviewer's note (also on a Not met result); nothing extra without one
 
 **Done when:** the whole demo (PRD §8) can be run in the browser: simulate an order, watch it settle, review the case and its citations, act on it, and read the audit trail, with every simulation clearly labelled.
 
@@ -776,6 +803,11 @@ so that **no PA request leaves the practice without a person's approval**, nothi
 3. **NCCN gate.** *Given* a UHC stand-in case, *then* approval is blocked until the NCCN box is ticked, and allowed after.
 4. **Hand-off and decision.** *Given* a ready case, *when* it is approved and an insurer decision is simulated, *then* the case reaches the decided state.
 5. **Drift.** *Given* the seeded approval, *when* the regimen change is simulated, *then* drift is shown and a new case appears.
+
+6. **Recorded mode. Proposal (added by Claude 2026-11-30, Task 14; awaiting Maitri):** how design §15's "recorded responses" works. *Given* `PRIOR_AUTH_RECORDED_LLM` names a recordings file, *then* the workflow's model calls are answered by `MockRecordedLlm` from that file, keyed by a hash of the exact prompt (prompt ID and messages), with no network call. A prompt that isn't recorded raises a provider error, so the case fails safe (human review or a template draft), never an invented answer. The recordings are generated by `scripts/record_e2e_llm.py` from the reviewed workflow test scripts (no live calls) and committed.
+7. **Its own database. Proposal (added by Claude 2026-11-30, Task 14; awaiting Maitri).** *Given* `scripts/e2e_setup.py`, *then* it creates and migrates a separate `priorauth_e2e` database in the project's Postgres, loads the registry, ingests the policies and seeds the approvals, so the smoke test never touches the dev database. Running it twice gives the same result.
+
+**Test cases (added):** AC6 unit tests: a recorded prompt returns its reply; an unrecorded prompt raises a non-retryable provider error; the key ignores nothing that changes the prompt; the setting selects recorded mode in `build_deps`. AC7: covered by running the smoke test on a fresh setup.
 
 **Test cases:** one Playwright test per AC, run with `npx playwright test` in `frontend/`.
 

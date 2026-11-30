@@ -3,7 +3,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import system
+from app.adapters.chart.mock import MockChart
+from app.adapters.mocks import MockCoverMyMeds, MockNotifier
+from app.api import actions, cases, events, registry, simulation, system
 from app.config import Settings, load_settings
 from app.db.session import make_engine
 from app.logging_setup import configure_logging, get_logger
@@ -26,7 +28,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Prior-auth assistant (prototype)", lifespan=lifespan)
     app.state.settings = settings
     app.state.engine = make_engine(settings.database_url)
-    app.include_router(system.router)
+    # Ports for the coordinator actions: swap these for real adapters in production.
+    app.state.submitter = MockCoverMyMeds()
+    app.state.notifier = MockNotifier()
+    app.state.chart = MockChart()
+    for module in (system, events, cases, actions, simulation, registry):
+        app.include_router(module.router)
     return app
 
 

@@ -413,6 +413,101 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 - `reviewer`: (must) a chart quote of just "detected" or "EGFR" verified as structured evidence — the model could have turned G11 (EGFR exon 19 positive) into High-confidence Ready for review; (must) a policy quote of "the" verified; (must) PENDED → SUBMITTED had no guard (an agent could resubmit to the payer); plus: blank/"system" actors counted as people, deny-list for "structured", missing-evidence policy quotes unchecked, mixed biomarker values ("detected; T790M not detected"), recipient chosen from any note in the chart, missing G8 end-to-end and exhaustive routing tests. All fixed.
 **Production note:** conflict detection only reads coded Observations, not free-text notes; production needs a richer biomarker model (e.g. mCODE GenomicVariant) and a clinical reviewer for ambiguous results.
 
+### 2026-11-29 19:27 — 03-build — Task 8: LangGraph case workflow, worker, jobs and idempotency
+**Maitri asked/decided:** workflow, not an autonomous agent (D2); LangGraph for orchestration only, LangSmith off, case tables are the record (D3); Postgres job table + one worker (D8); human approval for every handoff.
+**Claude did:** on `feat/08-workflow` (LangGraph 1.2.24 added):
+- `app/workflow/`: graph `load_chart → eligibility → split_regimen → pa_requirements → evaluate_criteria → drafts → finalize`, any data problem halts to NEEDS_HUMAN_REVIEW with the reason; `evaluate.py` (one LLM call per drug for all its criteria; ids normalised; invented ids dropped, noted and logged; stand-ins → "Met (FDA-label stand-in)"; preferred product met by rule with a verified code citation; strict verification; conflicts; confidence; routing); `drafts.py` (document request / care-team note, recipient by rule, template fallback); `chart_view.py` (chart rendered one field per line so quotes are verifiable); `factory.py` (runtime trusts only sync-approved criteria hashes and active PA lists).
+- `app/db/case_store.py` (idempotent `accept_event`, audit recorder, results saved in one transaction with the final status), `app/worker/` (`python -m app.worker`; `SKIP LOCKED`; retries; stale jobs reclaimed; interrupted jobs re-queued; after `max_attempts` → NEEDS_HUMAN_REVIEW). Migration `0004`. Prompts `criterion_eval.v1`/`v2`, `doc_request.v1`, `care_team_note.v1`.
+**Claude proposed, Maitri changed/rejected:** Proposals: **no LangGraph checkpointer** (case tables are the record; a crashed job re-runs) — design §2/§11/§15 still mention it, see review queue; one call per drug; UHC backbone drugs decided with the regimen's target drug; exclusions and preferred-product rules cleared by absence.
+**Verification:**
+- Red: workflow and case-flow tests failed (`app.workflow` missing; then 7 new tests after review).
+- Green: 523 passed, ruff + `mypy --strict` clean. FakeLlm cases: demo 1–4 reach Ready / Needs docs / Not met / No PA; G7, G8, G9, G10, G11, G12, G14, G15; G13 one case per event (incl. 5 racing threads); two workers never take the same job; parse failure, unreviewed criteria, hostile `</chart>` text all fail safe.
+- **Live (NIM, test harness with the unreviewed criteria, no DB):** first run, every criterion came back Unknown — the model echoed "[II.U.1-stage]" with brackets (fixed: ids normalised) and, on G11, wrote resource "Condition" with no id (fixed: prompt v2 adds a worked example). After the fixes: demo-1 **READY_FOR_REVIEW**, demo-2 **NEEDS_DOCS**, G11 **NOT_MET** — all correct. **~75–88 s per case, over the PRD's ~60 s target** (the model's latency).
+- `reviewer`: (must) the final status was committed before the results, so a failed save could leave a "Ready" case with no evidence; (must) a killed worker left its job `running` and the case stuck in CHECKING; plus hostile `</chart>` took 3 retries to fail safe, a crash mid-run duplicated drafts, the preferred-product citation wasn't verified, a human-review case could report High confidence, member id in the audit inputs, invented ids not logged. All fixed with tests.
+**Production note:** per-case latency on free models is ~80 s; production needs a faster model or parallel per-drug calls, and a real queue at volume.
+
+### 2026-11-29 19:33 — 03-build — Task 9: REST API and audit trail
+**Maitri asked/decided:** the API of design §12 (incl. the simulation flow §13.1, coverage registry and logs endpoints from her PR #3 comments), "Acting as" picker with demo users (D9).
+**Claude did:** on `feat/09-api`: `app/api/` — `POST /events/ehr-order` (202 new / 200 duplicate with the same case, G13), `GET /cases` (queue, status filter), `GET /cases/{id}` (+ the FR-12 plan note), `/cases/{id}/audit` (transitions + agent steps with provider/model/prompt version; human actions arrive in Task 10), `/cases/{id}/outbox`, `GET /simulation/scenarios` (demo cases first), `POST /simulation/ehr-order` (scenario or custom order → a real event with a fresh id through the same intake), `GET /registry/coverage`, `GET /users`; acting-user dependency (401 missing, 403 unknown). `demo_users` in `config/settings.yaml`.
+**Claude proposed, Maitri changed/rejected:** Proposals: simulated scenarios keep their scripted order date (effective-dated PA rules then match the golden set); custom orders use today (UTC); CORS will be avoided with a Vite `/api` proxy in Task 12.
+**Verification:**
+- Red: all API tests errored (config rejected the new `demo_users` key, then the routes didn't exist); after review 5 new tests failed first.
+- Green: 557 passed, ruff + `mypy --strict` clean.
+- `reviewer`: (must) an empty or over-long custom HCPCS code returned 500 (now 422 at the boundary); scenario order date vs effective-dated rules; malformed chart orders crashed; GETs are unauthenticated and the audit returns raw model output (recorded in `docs/05-production-readiness.md`); CORS for Task 12; simulation not logged; dead import; missing tests. All fixed or recorded.
+**Production note:** reads need RBAC too, and raw model output should be visible only to privileged roles.
+
+### 2026-11-29 19:45 — 03-build — Task 10: coordinator actions (NCCN box, handoff, simulated decision, outbox)
+**Maitri asked/decided:** human approval for every handoff and every outgoing message; the NCCN confirmation checkbox recorded in the audit trail (FR-4a); a clearly labelled simulated insurer decision (FR-9); document requests reviewed and sent by the coordinator (FR-10).
+**Claude did:** on `feat/10-actions`: `app/db/actions.py` + `app/api/actions.py` — `POST /cases/{id}/nccn-confirmations`, `/approve-handoff`, `/simulate-decision`, `/docs-received`, `/resolve`, `POST /outbox/{id}/send`; each in one transaction with the case row locked, through the state machine, writing a `human_actions` row. `app/domain/packet.py` (pure): the CoverMyMeds packet from verified results, with only the diagnoses the evidence cites; `handoff_problems` refuses handoff unless every PA-required drug's criteria are met and verified. Ports `PaSubmission` / `Notifier` with `MockCoverMyMeds` / `MockNotifier` on the app state. Migration `0005` (`human_actions`, `submissions`, `approvals`). Test harness gets a temp copy of the criteria marked reviewed **in tmp only** (committed criteria stay unreviewed).
+**Claude proposed, Maitri changed/rejected:** Proposals: a coordinator's "resolve to Ready" does not override verification — handoff still needs every result met and verified; a draft is sendable only while its case is still in the state that produced it; approvals record the whole regimen's codes (for drift, Task 11).
+**Verification:**
+- Red: 15 action tests failed (no routes/tables); after review 3 more failed first.
+- Green: 579 passed, ruff + `mypy --strict` clean. Incl. NCCN box blocks handoff until ticked (G14), unreviewed criteria block it (D14), double clicks and 4 simultaneous approvals submit once, pended → resubmitted by a person, approvals recorded, drafts sent once via the port, docs received → re-run settles without duplicate drafts.
+- `reviewer`: (must) resolve-to-Ready then handoff sent a packet without the unverified results (G9 would have sent an empty packet) → refused now; packet bypassed the chart port and copied every diagnosis; packet not a domain function; send_draft didn't lock/check the case; mocks built inside routes; missing tests. All fixed; the in-transaction submission is recorded in `docs/05-production-readiness.md`.
+**Production note:** the real CoverMyMeds handoff needs an idempotency key and an outbox pattern; decisions come from its status feed, not a button.
+
+### 2026-11-29 19:49 — 03-build — Task 11: drift detection and seeded approvals
+**Maitri asked/decided:** drift moved to UHC (FOLFOX + Mvasi → FOLFIRI + Mvasi), citing UHC's new-authorization rule, with a seeded approval so it runs on its own; Keytruda → Keytruda Qlex kept as golden case G6 (PRD FR-14, demo case 5).
+**Claude did:** on `feat/11-drift`: `app/domain/drift.py` (pure: added code that needs PA under the plan → drift; removed only / same regimen → not); UHC's sentence "Adding a new injectable chemotherapy drug … to a regimen will require new authorization." added as `drift_rule` to `data/pa-requirements/uhc-commercial.yaml` (verified verbatim by the sync — the real sync still reports the list `active`); `app/workflow/drift_check.py` (regimen-change events: plan changed since the approval → drift; covered changes and mismatched `replaces_case_id` stop the new case in review; audited step); `data/seeds/approvals.yaml` + `app/db/seeds.py` + `scripts/seed_demo.py` (seeded APPROVED cases marked actor/source "seed"); `POST /simulation/regimen-change` (presets bound to their scenario, or a code list).
+**Claude proposed, Maitri changed/rejected:** Proposals (in the review queue): stopping a drug is not drift; a regimen change that the approval still covers stops in Needs human review with "covered by existing approval" (never a second hand-off-able request); a plan change since the approval is drift.
+**Verification:**
+- Red: `ModuleNotFoundError` (`app.domain.drift`, `app.db.seeds`); after review 6 new tests failed first.
+- Green: 598 passed, ruff + `mypy --strict` clean. Demo case 5: approved case → DRIFT_DETECTED with UHC's quote, coordinator alert, new FOLFIRI + Mvasi case evaluated → Ready for review; G6 J9271 → J9277 drift with the new case still meeting criteria; seed idempotent.
+- `reviewer`: (must) an unchanged regimen produced a second hand-off-able case; (must) drift judged against the approval's plan, not the patient's current plan; mismatched `replaces_case_id` silently ignored; no audit step for the drift check; seeds asserted PA for generic drugs; preset usable on any case; missing tests. All fixed with tests.
+- Correction, owned: my Task 10 heading says 19:45; the commit was at 19:42 (I wrote the heading before reading the clock again). Not edited, per the journal rule.
+**Production note:** production drift needs the payer's actual authorization (units, dates, sites) from the CoverMyMeds status feed, not just codes; and policy-specific rules per payer.
+
+### 2026-11-29 22:11 — 03-build — Task 12: UI (queue, case detail, actions, simulation, coverage)
+**Maitri asked/decided:** "go": continue the stacked build. The stack (React + TS + Vite + Tailwind + shadcn/ui + TanStack Query) and the screens come from design §13 and PRD §8.
+**Claude did:** on `feat/12-ui`:
+- **Frontend:** `frontend/`, scaffolded by hand with exact pinned versions. TypeScript is 5.9 rather than 7, because typescript-eslint supports at most 6.0.
+- **shadcn/ui components:** generated by the shadcn CLI, which wrote them into a literal `./@` folder and installed an unrelated npm package `cn`. I removed `cn`, moved the files and fixed the imports.
+- **Screens:**
+  - work queue (polls while any case is working)
+  - case detail: per-drug "PA needed?" with the PA-list citation; criteria with policy section, version, as-of date and chart evidence; NCCN boxes on FDA-label stand-ins; the plan-in-program flag and note; actions by status
+  - Outbox, Audit trail and Logs tabs
+  - "Acting as" picker
+  - Simulate EHR order dialog (demo scenarios, custom order, Resend last event)
+  - Simulate regimen change and simulated insurer decision, each labelled "Simulation"
+  - Coverage page
+  - red demo-switch banner
+- **Vite `/api` proxy** to 127.0.0.1:8000, so no CORS is needed.
+- **Backend:**
+  - `/simulation/scenarios` now says which scenarios have a prepared regimen change (`regimen_change`).
+  - `backend/tests/integration/test_ui_contract.py` records the UI fixtures from the real API (with `RECORD_UI_FIXTURES=1`) and otherwise fails if a response's shape drifts from them.
+- **Checks:** the check scripts also run the frontend build. CI already runs the frontend once `package-lock.json` exists.
+- **Screenshots:** in `docs/screenshots/task-12/`, taken from the real API on the dev DB (synthetic patients). The browser was Playwright run from the scratchpad; no repo dependency was added.
+
+**Claude proposed, Maitri changed/rejected:** these are Proposals, listed in REVIEW_QUEUE item 10:
+- custom order without a payer choice
+- no "expected path" on scenario cards yet
+- PENDED shows a note instead of a resubmit button
+- a hash route instead of a router library
+
+**Verification:**
+- **Red:** Vitest failed with "Failed to resolve import @/App". After review, 11 new tests failed first, plus 1 backend test (KeyError `regimen_change`).
+- **Green:** backend 601 passed; frontend 39 passed; ESLint, `tsc` and `vite build` clean.
+- **Live run:** seeded approvals, then demo-1 and demo-2 sent through the UI's API path. The worker ran them with no LLM calls, and both stopped in *Needs human review*, because the criteria files are unreviewed and the demo switch is off. The fail-safe works as designed.
+- **`reviewer` findings, all fixed with tests:**
+  - (must) PENDED showed decision buttons that the backend always refuses
+  - (must) the FR-12 plan-in-program flag wasn't shown
+  - the CoverMyMeds reference disappeared after the hand-off; it now comes from the audit trail
+  - the Approve button didn't mirror `handoff_problems`
+  - the regimen-change preset was guessed from any matching patient
+  - tabs didn't refresh when a case settled
+  - the "Simulation" label test filtered instead of asserting
+  - unused Tooltip
+  - a stale remembered user broke writes
+  - raw outcome enums were shown
+  - coverage links weren't checked to be `http(s)`
+  - the test overrode the recorded plan note
+  - the contract test's limits weren't documented
+- **Recorded as gaps rather than fixed:**
+  - payer names and regimens are hard-coded in the UI
+  - the contract test imports private helpers from other test modules
+
+**Production note:** "Acting as" stands in for SSO and role-based access. The Logs tab relies on `expose_logs_api`, which is off in production. The UI never calls a real EHR, payer or email system; every outside action goes through the mocked ports.
+
 ### 2026-11-30 01:04 — 03-build — Task 4 round 2: Maitri's criteria decisions applied (AC7–AC11)
 **Maitri asked/decided:** filled "Your decision" in `docs/criteria-review.md` for all 25 questions. Where she differed from the recommendation, she decided in chat: Keytruda Qlex gets its own criteria (option b), keyed as a **new catalog drug `pembrolizumab-qlex`**; add the **Aetna Commercial Clinical Program Summary** as a source, built **now in PR #9** (FR-19 pulled forward from Task 16); add the optional criterion fields **`human_review_if`** and **`caution`**; Aetna's preferred-product rules cite the summary through a per-criterion **`document`** field.
 **Claude did:** on `feat/04-criteria`:
@@ -481,3 +576,143 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 **Claude proposed, Maitri changed/rejected:** proposal: CLAUDE.md still says "about 250 words" for PR descriptions; Maitri may want to align it (Claude may not edit CLAUDE.md).
 **Verification:** documentation and agent text only; no code change.
 **Production note:** an evidence log kept only on one developer's disk is fragile. Production audit logs belong in an append-only store with retention, not a working-tree file.
+
+### 2026-11-30 10:40 — 03-build — Task 8 round 2: workflow uses chunk citations; exceptions, cautions, cited documents (PR #13)
+**Maitri asked/decided:** "start on #13". When the `main` merge left 18 tests failing (the workflow didn't pass the now-required policy chunks), she chose to commit the merge and the wiring together ("Merge + wiring together"). Two rules, both decided by her: a citation's section label comes from the reviewed criteria file, not from chunk headings ("Use the reviewed label"); when the criterion's own section exists but lacks the text, search the whole document ("Search the whole document"). At bedtime she gave standing instructions for the rest of the build (memory note `overnight-plan-2026-11-30`).
+**Claude did:** on `feat/08-workflow`:
+- Before checking the branch out, untracked the activity log with a commit made without a checkout (9133fe7), so the log on disk wasn't touched. Merged `main`, re-applying feat/08's rename (`exclusion` → `not_met_by_absence`) onto Task 7's new verifier and keeping both journal and queue sides.
+- `docs/03-tasks.md` Task 8 AC8–AC11; design D10 updated.
+- Policy port `document_chunks` / `document_info` (`PolicyDocumentInfo`); `MockPolicyRetriever`; `PgPolicyRetriever` implements both and accepts no embedder (the worker never searches). `WorkflowDeps.retriever` required; production wiring in `factory.py`.
+- `evaluate.py`: per-drug `_Sources`; code chooses each citation's chunks (`citing_chunks(section=…)`); version, URL and retrieval date from the register row; a criterion's own `document`; prompt v3 with `exception_applies`; `human_review_if` and `caution` passed to the verifier; rules decided by code go through `verify_policy_citation`; a criterion whose text is in no chunk is Unknown, whatever the verdict; `retrieved_chunk_ids` on the audit step.
+- `citations.py` (AC11): own-section preference on a heading boundary; the section label is no longer compared or replaced; document checked; page checked only when both are known, and filled when missing. `PolicyCitation.url`. `criterion_results.caution`, added to the unmerged migration 0004.
+**Claude proposed, Maitri changed/rejected:** Claude recommended "Unknown" when the own section lacks the text; Maitri chose to search the whole document (fewer Unknowns; a wrong-section citation can't be ruled out in that case).
+**Verification:**
+- Red (`test-author`, tests staged): collection errors (`app.adapters.rag.mock`, `PolicyDocumentInfo`), 8 domain failures (`section` keyword, AC11 rule), and with stub fixtures 39 workflow and 8 integration failures, all on the missing interface or AC behaviour. Three stale tests assumed unsigned criteria; they were re-pointed at unsigned copies with new switch-on and switch-off tests, with no assertion loosened.
+- `reviewer`: 1 must-fix, fixed: an un-ingested policy plus a verdict with no quote could still route to Needs docs. Should-fix: AC11 reverses part of PR #12 (now decided by Maitri, recorded); the fallback (her decision); the migration edit breaks the dev DB (reset steps below); new files untracked (added); integration coverage of the unreviewed flag (added). Nit fixed: rules decided by code get the citation check. Logged in REVIEW_QUEUE: no register-vs-reviewed version check; unescaped quotes in prompt text.
+- `tech-lead` task gate: CHANGES REQUIRED, 3 items, fixed: (1) the PR description misstated the live run (NIM fell back to OpenRouter) and the timings (61–196 s); (2) REVIEW_QUEUE still listed the Task 8 follow-up as to-do; (3) no log line when a policy has no chunks or a criterion's text isn't in any chunk. Added `policy_document_has_no_chunks` and `criterion_text_not_in_chunks` warnings (IDs only), tests first. Advisories taken: chunks chosen once per criterion, so the audit step equals the citations; D10 wording fixed; document info filtered to `current`. Logged: a narrower read-only policy port.
+- Green: **745 passed** (integration included), ruff and `mypy --strict` clean.
+- Live (NIM → OpenRouter fallback, real chunks from the dev DB, signed-off criteria): demo-1 READY_FOR_REVIEW, demo-2 NEEDS_DOCS, G11 NOT_MET, G14 READY_FOR_REVIEW (FDA stand-in, preferred product by rule). Every criterion verified against real chunks. 61–196 s per case.
+**Dev DB reset (one time, Maitri's machine):** the local database ran 0004 before the `caution` column was added. From the repo root: `docker compose down`, `docker volume rm prior-auth-assistant_pgdata`, `docker compose up -d db`; then in `backend/`: `uv run alembic upgrade head`, `uv run python ../scripts/sync_registry.py`, `uv run python ../scripts/ingest_policies.py`. This loses only local demo cases, which are regenerated from events.
+**Production note:** production migrations are append-only. Editing an unmerged migration is acceptable only because nothing outside this laptop has run it.
+
+### 2026-11-30 09:04 — 03-build — Task 9 round 2: scenario cards, Task 8 fields through the API, stack merge (PR #14)
+**Maitri asked/decided:** her standing orders from 2026-11-30: continue the stack one task at a time on the existing PRs, with feature branches checked out in her folder.
+**Claude did:** on `feat/09-api`:
+- Untracked the activity log with a commit made without a checkout, then checked the branch out and merged `feat/08-workflow` (PR #13 isn't merged yet). Only the journal conflicted (both sides kept). After the merge, 2 API tests were stale (criteria now signed off; prompt v3). The merge and this round's fixes are committed together, so no commit is red.
+- Re-checked Task 9 against the current task list. AC5 gap: scenario cards lacked the cancer and the expected path. Added Task 9 AC8 (scenario cards) and AC9 (Task 8 fields reach the API) to `docs/03-tasks.md`.
+- `app/patients/build.py`: `Overlay.expected_path` (required for `demo-*`, not blank); `index.json` gains `cancer` (first condition) and `expected_path`; the 5 demo overlays got their expected path from PRD §6; `data/patients/build/index.json` regenerated (bundles byte-identical). `/simulation/scenarios` returns both.
+- Proposals logged in REVIEW_QUEUE (2c, 2d): the custom order filters patients by payer instead of choosing one; and a possible `GET /simulation/regimens`.
+**Claude proposed, Maitri changed/rejected:** proposals awaiting Maitri: 2c and 2d above.
+**Verification:**
+- Red (`test-author`, tests staged): 19 failed (unknown `expected_path` field, missing `cancer` / `expected_path` keys, demo overlay without an expected path accepted); later 1 failed (a whitespace-only expected path accepted). The AC9 tests passed at once: the fields already flowed through `SELECT *`.
+- `reviewer`: no blockers. Should-fix: the AC7 secret scan only checked prefixes (now plants sentinel keys and scans every read endpoint, including audit and outbox); no API source for the regimen picker (proposal 2d); this journal entry. Nits: a blank expected path (fixed); the import placement (fixed); "first condition is the cancer" is assumed, not enforced (documented).
+- Green: **793 passed**, ruff and `mypy --strict` clean.
+- `tech-lead` task gate: CHANGES REQUIRED, 1 item, fixed: the PR implied an API change for AC9, but the fields already reached the API and only tests were added. Advisories taken: one `is_demo_case` helper; a comment that overlays list the cancer first; strict index keys in `/simulation/scenarios`; review-queue items reordered.
+- **Times:** from this entry on, journal times are UTC, taken from the clock. Today's earlier headings (06:55, 08:30, 09:10, 10:40) were estimates; the Task 8 merge commit is 08:17 UTC. They are left as written because the journal is append-only.
+**Production note:** scenario metadata is demo-only; production orders come from the EHR with no expected path.
+
+### 2026-11-30 09:21 UTC — 03-build — Task 10 round 2: resubmit a pended case; stack merge (PR #15)
+**Maitri asked/decided:** her standing orders from 2026-11-30 (continue the stack one task at a time).
+**Claude did:** on `feat/10-actions`:
+- Untracked the activity log on the local branch without a checkout, checked it out, and merged `feat/09-api`. Conflicts were in three test files plus the journal. Task 10's test-only `reviewed_dir` / `reviewed_criteria_copy` (a temporary reviewed copy of the criteria) were dropped, because Maitri signed the committed criteria off; `reviewed=False` tests now use `unsigned_criteria_dir`. Import blocks were unioned. A first attempt took Task 9's whole files, which would have dropped Task 10's fixture move and new cleanup tables; Claude re-created the conflicts and resolved them hunk by hunk.
+- Re-checked Task 10 against the task list. AC8 (resubmit a pended case) had no endpoint. Added `POST /cases/{id}/resubmit` (required `additional_information`, 1–2000 characters, spaces stripped) and `db.actions.resubmit_pended`, sharing one `_hand_off` helper with approve-handoff, so the guards are identical. Approve-handoff now refuses a PENDED case (AC2, "any other state → 409"); one existing test changed from 200 to 409 (logged in REVIEW_QUEUE 2e). Free-text `reason` and `additional_information` are refused when blank. (An earlier journal line said "pended → resubmitted by a person" via approve; that path is now `/resubmit`.)
+**Claude proposed, Maitri changed/rejected:** proposal (REVIEW_QUEUE 2e): add `/resubmit` and `/resolve` to the design §12 API table.
+**Verification:**
+- Red (`test-author`, tests staged): 15 AC8 tests failed on the missing route (404); later 3 failed (approve from PENDED allowed; whitespace-only text accepted twice).
+- `reviewer`: no blockers. Should-fix: approve-handoff from PENDED bypassed resubmit (fixed); this journal entry. Nits fixed: blank text, docstrings, unused `CASE_TABLES`. Confirmed nothing from either side was lost in the merge, and that the packet still holds verified facts only (the caution is not in the packet, by design: it's an internal note).
+- Green: **834 passed**, ruff and `mypy --strict` clean.
+**Production note:** a real resubmission goes through CoverMyMeds' own "respond to request for information" flow, with the attachments the insurer asked for, not a new submission.
+
+### 2026-11-30 09:38 UTC — 03-build — Task 11 round 2: product-code change vs new drug, retry-safe drift, stack merge (PR #16)
+**Maitri asked/decided:** her standing orders from 2026-11-30 (continue the stack one task at a time).
+**Claude did:** on `feat/11-drift`:
+- Untracked the activity log on the local branch without a checkout, checked it out, and merged `feat/10-actions`. Conflicts were in REVIEW_QUEUE (kept feat/10's updated speed and live lines plus feat/11's item 9) and the journal (both sides kept). Removed the obsolete `reviewed_criteria_copy` from the drift tests (criteria are signed off).
+- G6 (Keytruda → Keytruda Qlex): drift was detected, but the new J9277 case is now evaluated against the Qlex criteria file (`pembrolizumab-qlex`, since PR #9). `test-author` moved the test's scripted answers to the Qlex criterion IDs and added checks (Qlex drug, citations in the Qlex section, one drift alert).
+- Reviewer fix 1: `config/payers.yaml` drugs gain an optional `molecule` (Keytruda Qlex → pembrolizumab); `Catalog.molecule_by_code()`. `compare_regimens` tells a **product code change** (same molecule, e.g. J9271 → J9277 or J9035 → Q5107) from a **new drug**. A product change is still drift, but it cites the PA-list rule for the new code; UHC's "Adding a new injectable chemotherapy drug…" is cited only for a different medicine. Logged as a proposal (REVIEW_QUEUE item 9).
+- Reviewer fix 2: a retried regimen-change job no longer goes to Needs human review. `approvals.drifted_by_case_id` (added to the unmerged migration 0005) records which case retired an approval, so a retry recognises its own drift and evaluates the new regimen.
+**Claude proposed, Maitri changed/rejected:** proposal awaiting Maitri: the product-change citation (REVIEW_QUEUE item 9).
+**Verification:**
+- Red (`test-author`, tests staged): the drift unit tests failed at import (`Catalog` has no `molecule_by_code`); the retry test failed with the bug itself (`replaces_case_id … is not an active approval`, NEEDS_HUMAN_REVIEW).
+- `reviewer`: no blockers. Should-fix: the UHC product-change citation (fixed); retry after drift (fixed); this journal entry. Nits: unused `tmp_path` (removed). Not fixed: the drift-alert outbox row puts codes in `drug_id`; documented here.
+- Green: **861 passed**, ruff and `mypy --strict` clean.
+- `tech-lead` task gate: CHANGES REQUIRED on the PR description only: it understated the dev-database reset (migration 0005 was edited too, so a database that ran #15's 0005 needs the reset again), and the tech-lead line was a placeholder. Both fixed. Code advisories (the retry step's audit detail, drift log lines, `molecule` validation, a required `molecule_of`, codes in `outbox.drug_id`) are logged in REVIEW_QUEUE item 9.
+**Production note:** real authorizations name specific HCPCS codes and units, so a product change needs a new or updated authorization even for the same molecule; payers differ on whether it's a new request or an amendment.
+
+### 2026-11-30 09:55 UTC — 03-build — Task 12 round 2: UI for scenario cards, resubmit and cautions; stack merge (PR #18)
+**Maitri asked/decided:** her standing orders from 2026-11-30 (continue the stack one task at a time, up to Task 12).
+**Claude did:** on `feat/12-ui`:
+- The local branch already untracked the activity log (3bf555e, from before). Checked it out and merged `feat/11-drift`. Conflicts were in `.gitignore` (kept the frontend build lines), REVIEW_QUEUE and the journal (both sides kept).
+- After the merge: the UI contract test called the drift test helper with an argument it no longer takes (fixed); the recorded UI fixtures were out of date (re-recorded with `RECORD_UI_FIXTURES=1`, which adds cancer, expected path, caution, chunk IDs, URL, prompt v3 and signed-off criteria). `test-author` adapted 3 stale frontend tests (the unreviewed marker via a derived fixture; version and as-of date read from the fixture; prompt v3), with nothing loosened.
+- Added Task 12 AC11–AC13 and their test cases. UI: scenario cards show the cancer and expected path; a Pended case shows a Resubmit form ("Information for the insurer", required, disabled while blank) that posts to `/cases/{id}/resubmit`; the hand-off reference shows the latest submission; reviewer cautions show next to their criterion. REVIEW_QUEUE item 10 rewritten (what's done, what still waits on proposals 2c and 2d).
+**Claude proposed, Maitri changed/rejected:** none this round.
+**Verification:**
+- Red (`test-author`, tests staged): 7 failed (no cancer or expected path on the cards; no textbox "Information for the insurer"; no "Reviewer's note"). After the code, 1 failed (the new reference after a resubmission wasn't shown, because `HandoffReference` read only `approve_handoff`); fixed.
+- `reviewer`: no blockers. Should-fix: the test-case list for AC11–AC13 (added); this journal entry; stage every change before the merge commit (done). Nits: synthetic register values in the fixtures (documented in the contract test); show the hand-off blockers ahead of time in the resubmit form (not done; a refusal is shown as an alert).
+- Green: frontend **48 passed**, ESLint and `tsc` clean; backend **864 passed**, ruff and `mypy --strict` clean.
+- `tech-lead` task gate: CHANGES REQUIRED, 3 items, fixed: a stale test comment ("unreviewed criteria under the demo switch"); the PR didn't name the ACs or say that Claude added AC11–AC13; the tech-lead line was a placeholder (the second time; from now on the line is written before the gate runs). Advisories not taken: show the hand-off blockers in the resubmit form; named constants for the text limits.
+- Screenshots not refreshed: the dev database needs Maitri's one-time reset (new columns) before the live app can run this branch.
+**Production note:** a real resubmission attaches documents in CoverMyMeds; the prototype sends text only.
+
+### 2026-11-30 10:31 UTC — 03-build — Task 13: golden set G01–G15, scorer and live runner (new PR)
+**Maitri asked/decided:** her standing orders from 2026-11-30 (after Task 12, new PRs with the same rules).
+**Claude did:** on the new branch `feat/13-evals` (from `feat/12-ui`):
+- `test-author` wrote `evals/golden/G01.yaml` to `G15.yaml` (expected path, per-drug PA, per-criterion status, drift and duplicate expectations) from the PRD, the signed-off criteria, the PA lists and the overlays, **before any eval code existed**, plus the red tests. It listed 7 expectations it couldn't pin down; they're in REVIEW_QUEUE 2f for Maitri.
+- `backend/evals/`: `golden.py` (schema; a bad file is rejected by name), `scoring.py` (PRD §9 scorecard: path, Met citations, rejected quotes, invented criteria, correct Unknown, PA needed per drug, criteria, timings; a missing outcome fails every metric), `run.py` (`uv run python -m evals.run --provider nim|openrouter|ollama [--only …]`: one provider only, reads the dev DB and never writes it, G13 in a rolled-back transaction, a crashing case is recorded and scored as a failure, results JSON with models, prompt version and commit). `accept_event_in(conn, …)` split out of `accept_event`; `BuiltChain.models`.
+**Claude proposed, Maitri changed/rejected:** proposals awaiting Maitri: REVIEW_QUEUE 2f (expectations) and 2g (timeout).
+**Verification:**
+- Red (`test-author`, tests staged): `ModuleNotFoundError: No module named 'evals'`. After review, 10 failed and 1 collection error, all on the requested changes (per-drug PA, unexpected drugs, rejected quotes, correct Unknown with no invented criteria, the runner functions).
+- `reviewer`: 1 blocker (one crashing case aborted the whole run and lost every result), fixed. Should-fix, all fixed: "Met with valid citations" can't fail by construction (now documented, plus a rejected-quotes metric); PA per drug as in the PRD; extra drugs penalised; G07's correct Unknown requires no invented criterion; an empty provider chain refused; model, prompt version and commit recorded; runner tests with FakeLlm. Nits fixed: unknown `--only` id refused, no `assert` for control flow, index read once, per-drug criteria-file check in the golden test.
+- `tech-lead` task gate: CHANGES REQUIRED, 2 items, fixed: (1) the runner built its own `WorkflowDeps` and skipped the registry gate (approved criteria hashes, active PA lists); it now reuses `build_deps` with only the provider and recorder replaced. (2) The PR didn't say that the committed results file uses the first scorer's format (PA per case 14/15; no model, prompt or commit fields). Advisories: the rejected-citations label renamed to "rejected or missing"; "9/15 over 60 s" added; reason codes logged in REVIEW_QUEUE 2g.
+- Green: **917 passed**, ruff, format and `mypy --strict` (app and evals) clean.
+- **Live NIM run** (`evals/results/golden-nim-20261130-102658.json`, scored with the first scorer; re-scored with the final one, which the saved data allows except rejected quotes): path 11/15, criteria 9/15, PA needed 42/45, invented 0, correct Unknown 3/4, mean 62 s, max 90 s. All Keytruda IV cases (G01, G11, G12, G13, G15) were Unknown. A diagnostic run of G01 showed the cause: a provider timeout (the prompt takes about 90 s; the timeout is 90 s); a second try passed in 89.3 s. REVIEW_QUEUE 2g. Live calls this session: 3 runs plus 2 single-case diagnostics.
+**Production note:** an eval in production runs on a schedule against a pinned model version, with the timeout and retry policy of the real service, and tracks scores over time.
+
+### 2026-11-30 11:03 UTC — 03-build — Task 14: Playwright demo smoke test with a recorded model (new PR)
+**Maitri asked/decided:** her standing orders from 2026-11-30 (new PRs after Task 12, same rules).
+**Claude did:** on the new branch `feat/14-e2e` (from `feat/13-evals`):
+- Task 14 AC6 (recorded mode) and AC7 (own database) added to `docs/03-tasks.md`. They spell out how design §15's "recorded responses" works.
+- `app/adapters/llm/recorded.py` `MockRecordedLlm`: replies keyed by a SHA-256 of the exact prompt; an unrecorded prompt raises a non-retryable provider error, so the case fails safe. It is on only when `PRIOR_AUTH_RECORDED_LLM` is set (`settings.llm.recorded_responses`), and `build_deps` picks it then.
+- `scripts/record_e2e_llm.py` builds `data/recorded-llm/e2e.json` (5 prompts: demo-1, demo-2, demo-3, G14, and demo-5's regimen change taken from the seeds file) by running the workflow with `FakeLlm` and the reviewed verdict scripts of the workflow tests. No live calls. `tests/llm/test_e2e_recordings.py` fails in CI when the committed file is stale.
+- `scripts/e2e_setup.py` drops and recreates only `priorauth_e2e` (it refuses any other name), then migrates, syncs, ingests and seeds. The dev database is never touched.
+- `frontend/playwright.config.ts` starts its own API (8100), worker and Vite (5190) in recorded mode on the e2e database; `npm run e2e` builds the fresh database first. `@playwright/test` is pinned to 1.65.1 (design §15). Chromium was downloaded. The README has a Testing section.
+- The first e2e run surfaced a React duplicate-key warning: identical notes ("part of the regimen request…") were used as keys. Fixed in `CasePage.tsx` and `DrugSection.tsx`.
+**Claude proposed, Maitri changed/rejected:** none this round.
+**Verification:**
+- Red (`test-author`, tests staged): backend `ModuleNotFoundError: app.adapters.llm.recorded` (2 files); Playwright 8 failed (no config, no base URL); later the staleness test failed (`build_recordings` missing).
+- `reviewer`: no blockers. Should-fix, all fixed: stale recordings not caught by CI (staleness test added; demo-5 codes from the seeds); Playwright was a version range (pinned); setup was a manual step (`npm run e2e` runs it). Nits fixed: an honest guard comment, one shared `E2E_DATABASE_URL`, e2e files type-checked. Not done: a startup warning when recorded mode is on (it can only be set by an environment variable, and it fails safe).
+- `tech-lead` task gate: code approved; CHANGES REQUIRED on labelling and the PR text, fixed: AC6–AC7 are now marked as Claude's proposals (REVIEW_QUEUE 2h); the PR's merge order, the dev-database reset and "drafts aren't recorded" are explained. Advisories taken: recordings built with the demo switch off (as in the e2e run); the database URL printed safely. Logged: a startup log line in recorded mode. Not verifiable this time: whether the red-run tests changed after staging, because the final code and tests were staged together; next time they'll be staged separately.
+- Green: backend **937 passed**, ruff, format and `mypy --strict` clean; frontend **48 passed**, ESLint and `tsc` clean; **`npm run e2e`: 8/8 passed** (three runs, fresh database each time, about 47 s).
+**Production note:** a real smoke test runs against a staging environment with its own seeded test data, on every deploy; recorded responses would be refreshed from the model in use.
+
+### 2026-11-30 11:15 UTC — 03-build — Task 15: README, production readiness and demo script (new PR)
+**Maitri asked/decided:** her standing orders from 2026-11-30 (new PRs after Task 12).
+**Claude did:** on the new branch `feat/15-docs` (from `feat/14-e2e`):
+- `docs/demo-script.md` (new): the 5 demo cases, each with the clicks, what's on screen and the point it makes, plus an opening line, closing points and "if something goes wrong".
+- `docs/05-production-readiness.md`: new rows for policy retrieval, the recorded smoke-test model, golden-set evals, citation chunks (PDF headings) and the edited migrations; a "Simplifications" section (resubmit, drift by code, template drafts in recorded mode, free-model speed); risks added during the build (wrong-section citation fallback, string-matched eval metrics, the activity log on one disk).
+- `README.md`: the current status (Tasks 1–15 built, the PR merge order), the build decisions Maitri made, the full subagent list, the golden set and the demo script in the repo guide, and the one-time dev-database reset.
+**Claude proposed, Maitri changed/rejected:** none.
+**Verification:**
+- Red (`test-author`, test staged): `tests/test_docs_links.py`: 1 failed: the production-readiness doc didn't name `MockPolicyRetriever` (added). No broken links.
+- `reviewer`: no blockers. Should-fix, all fixed: the demo script claimed the screen shows "switch to Mvasi" and "provider_unavailable" (neither is shown; now it describes only what's on screen, plus a spoken line); `npm run e2e` was presented as a way to demo (it isn't); a stale README line; the policy-download step came after the sync (moved before it); no glossary for a domain newcomer (added); the clean-clone gap is now in REVIEW_QUEUE 2i. Nits fixed: reset wording, `docker compose down -v`, PR #24 named, the seeded case ID given. Logged: the care-team note doesn't name the preferred product.
+- `tech-lead` task gate: CHANGES REQUIRED, 4 items, fixed: demo case 5 runs only once (the script now warns, and the troubleshooting says to reset the database); the README setup was still Maitri's personal checklist (now a newcomer's: Node 24 LTS install, `ollama pull qwen3:4b` as optional, no Claude-specific steps); the run block was split into one-time setup and three terminals; the production doc named a nonexistent `MockEhr`. Advisories taken: the duplicate download note removed; Case 3's amber Reviewer's note explained; the migrations row moved to Known risks. Not done: a reverse check that each `Mock*` named in the doc exists.
+- Green: **951 passed**.
+- README checklist: every script it names exists. A clean-clone run wasn't possible here (the policy source files are gitignored and must be downloaded from `data/sources.md`, as the README says).
+**Production note:** none (documentation).
+
+### 2026-11-30 11:34 UTC — 03-build — Beginner's guide for running, debugging and changing the project without AI (new PR)
+**Maitri asked/decided:** at bedtime on 2026-11-30: "after all your tasks are complete, … a document that explains me how I can use this project if I have no access to AI, explaining me how to debug, how to run code, how to troubleshoot, assuming I am a junior engineer and have no python or react or rag or llms experience."
+**Claude did:** on the new branch `feat/16-beginners-guide` (from `feat/15-docs`): `docs/beginners-guide.md` covers what the project does, the pieces and how they talk, a folder map, daily start and stop, using the app, running the checks, debugging (audit trail, logs, database queries, the API's /docs page, the code path a case takes), a troubleshooting table, safe changes (settings, criteria, prompts, migrations, UI), git basics, RAG and LLMs in plain words, official docs links and a glossary. It is linked from the README. Task 16 (the "could" items) was skipped: optional, and the guide was asked for once the tasks were done.
+**Claude proposed, Maitri changed/rejected:** none. Pending her decision: the PowerShell script setting (use `npm.cmd`, or allow local scripts for her user), and skipping Task 16.
+- `tech-lead`: APPROVE; about 40 commands, labels, paths and names spot-checked against the code, all matching. Advisories taken: one `mypy` form; this field corrected; the PR says the branch number isn't Task 16.
+**Verification:**
+- `test-author` extended `tests/test_docs_links.py`: the guide's links resolve, and every backend path and script it names exists (18 passed; nothing failed in the guide).
+- `reviewer`: 2 must-fix, both fixed: PowerShell blocks `npm` and `check.ps1` on this machine ("running scripts is disabled"; now explained with both options); an example test filter matched nothing (replaced with a real one, verified). Should-fix, all fixed: the reset deletes data (said inline); Re-check needs a reason and Resolve; `print` output and restarts; the full after-pull steps; demo case 5 runs once; no hard-coded pass counts; `All checks passed.`; criteria edits aren't detected automatically; where the prompt version lives; the Playwright browser download; `/health`'s `db` field; `backend/app/db/` in the folder map; the results path; glossary terms (EHR, NCCN, FDA, HCPCS, PRD, biologic). Most nits fixed.
+**Production note:** none (documentation).
+
+### 2026-11-30 11:43 UTC — 03-build — End of the unattended session: tech-lead session audit
+**Maitri asked/decided:** CLAUDE.md: at the end of every unattended session, run the `tech-lead` session audit and fix or log its required findings.
+**Claude did:** ran the audit over `origin/main..feat/16-beginners-guide` (Tasks 8–16 plus the guide) and PR #24. Fixed its 3 required findings, all documentation: (1) REVIEW_QUEUE wrongly said the approved design wasn't edited; it now says D10 was amended in PR #13, and D10's last sentence is marked as Claude's rule (Proposal); (2) four differences from the design (merged graph nodes, the packet built at hand-off, drift as a function, no `reset_demo.py`, an undocumented regimen-change endpoint) are now REVIEW_QUEUE 2j for Maitri; (3) the stack's REVIEW_QUEUE now points to the urgent log-loss item on PR #24, lists the two PR #28 decisions (2k) and warns about the merge conflicts. Advisories logged as 2l. Stale numbers fixed (README PR list, production doc). Correction to the Task 10 round-2 entry: its `tech-lead` gate returned APPROVE (recorded in PR #15), which that entry omitted.
+**Claude proposed, Maitri changed/rejected:** proposals awaiting Maitri: REVIEW_QUEUE 2c–2l.
+**Verification:** the auditor ran backend **955 passed** and frontend **48 passed**; ruff, mypy, ESLint and tsc clean; CI green on all 10 open PRs. Verdict: CHANGES REQUIRED (docs only), all fixed in this commit.
+**Production note:** none.
+

@@ -1,0 +1,17 @@
+[
+  {
+    "id": "maitri",
+    "name": "Maitri",
+    "role": "coordinator"
+  },
+  {
+    "id": "sam-coordinator",
+    "name": "Sam Rivera",
+    "role": "coordinator"
+  },
+  {
+    "id": "dr-okafor",
+    "name": "Dr. Okafor",
+    "role": "oncologist"
+  }
+]
