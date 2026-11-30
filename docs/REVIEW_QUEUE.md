@@ -17,6 +17,7 @@ What needs Maitri's review or decision. Claude updates this after every build ta
 2m. **Phase 04 test run (2026-11-30): your decisions** ([docs/04-test-report.md](04-test-report.md)).
    - **Demo case 1 / G01 / G13 still time out at 150 s on NIM alone.** The eval calls NIM only; the running app falls back to OpenRouter (today's live demo-1 did, and was correct). Recommendation: for the interview, pre-run the demo cases; after it, decide between letting evals use the fallback chain, a faster model, or checking each drug in parallel.
    - **The speed target (about 60 s per case) is missed:** mean 89 s, max 150 s, on the free model. Accept it for the prototype, or treat it as a production item.
+   - **Speed experiment (17:21 UTC, reverted):** with the model's thinking off, cases took 6 s on average, but G12 came out wrongly *Ready for review* and G02 (demo 2) *Not met*; see the test report. Option: one more run with `reasoning_effort: low`, a middle setting.
    - **G05 failed once** (DSC-crc came back Unknown, not a timeout) and passed on a rerun. A one-off model result; the reason isn't saved. Follow-up: save the model's reason text for every Unknown.
    - **Correction to 2f, G10:** the case stops at the unsupported drug code (`split_regimen` halts), so no drug gets a PA decision. It isn't Aetna's list default, as 2f says. The G10 expectation question still stands.
    - The other open expectation questions in 2f (G08 and the rest) are unchanged.

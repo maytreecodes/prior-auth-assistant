@@ -167,3 +167,26 @@ Time: the mean over all 15 cases is 89 s. Over the 12 cases that called the mode
 4. **Small follow-ups (proposals, no code changed):**
    - Save each criterion's reason text in the eval results.
    - Label timeouts "provider unavailable" instead of "parse failure".
+
+## 2026-11-30 17:21 UTC — Experiment: model "thinking" turned off (reverted)
+
+Written by main-session Claude. Maitri asked whether processing could be faster, and approved one experiment ("yes, go ahead").
+
+**What changed, for this run only:** `reasoning_effort: none` on the NIM provider, which stops the model writing hidden reasoning before it answers. Same model, prompt and timeout (150 s). Results: `evals/results/golden-nim-20261130-172110.json`.
+
+| Metric | Thinking on (16:46 run) | Thinking off (17:21 run) |
+|---|---|---|
+| Seconds per case | mean 89, max 150 | **mean 6, max 9** |
+| Correct path | 12/15 (fails G01, G05, G13) | 12/15 (fails **G02, G05, G12**) |
+| Criteria statuses | 11/15 | 11/15 |
+| Met with valid citations | 15/15 | 15/15 |
+| Invented criteria | 0 | 0 |
+| Correct Unknown | 3/4 (G08) | 3/4 (G08) |
+| PA needed (per drug) | 42/45 (G10) | 42/45 (G10) |
+
+**Why it was reverted:**
+- **G12: wrong and unsafe.** The patient progressed on prior nivolumab, so Aetna's exclusion (I.B) applies and the expected path is *Not met*. With thinking off, the model answered that the exclusion doesn't apply, and the case came out *Ready for review*. The citation check can't catch this, because "the exclusion doesn't apply" is decided by absence and needs no quote.
+- **G02 (demo case 2): wrong.** The MSI/MMR result is pending at an outside lab, so the expected path is *Needs documents*. The model answered *not met*, and the case came out *Not met*.
+- G05 failed as in the 16:46 run (DSC-crc Unknown).
+
+**Conclusion:** turning thinking off makes the model about 15 times faster but less careful on exactly the subtle calls this product depends on (pending versus not met, exclusions). The setting was removed; `config/settings.yaml` is as committed. A middle setting (`reasoning_effort: low`) is untested (REVIEW_QUEUE 2m).
