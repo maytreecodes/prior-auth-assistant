@@ -24,7 +24,13 @@ You extract coverage criteria from public payer policy documents for the Prior-A
 
 ## Output
 
-Write one file per policy: `data/criteria/<payer>-<policy-id>.yaml`. Then report:
+Write one file per policy document **and drug**: `data/criteria/<document-id>--<drug-id>.yaml`.
+- The document ID is the policy's ID in `config/payers.yaml` and `data/sources.md` (e.g. `aetna-cpb-0890`).
+- The drug ID is the drug's ID in `config/payers.yaml` (e.g. `pembrolizumab`).
+- A policy that covers two drugs gets two files (e.g. `uhc-oncology-medication--bevacizumab.yaml` and `uhc-oncology-medication--pembrolizumab.yaml`).
+- Inside each file, `policy_id` must equal the document ID and `drug` must equal the drug ID. The system refuses a file whose name and contents disagree.
+
+Then report:
 - the files written
 - the number of criteria per indication
 - every `open_questions` item

@@ -3,6 +3,7 @@
 # FOLFIRI + Mvasi adds irinotecan, which UHC says needs new authorization.
 case_id: demo-5
 title: "UHC · metastatic colorectal cancer · FOLFOX + Mvasi (approved) → FOLFIRI + Mvasi"
+expected_path: "Authorization drift: the approved FOLFOX + Mvasi doesn't cover irinotecan, so a new authorization is needed"
 profile: {min_age: 40, max_age: 64}
 coverage: {payer: uhc, plan: uhc-commercial, member_id: SYN-UHC-0005, plan_in_program: true}
 conditions:
