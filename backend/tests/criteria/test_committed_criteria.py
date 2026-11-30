@@ -90,6 +90,7 @@ def test_ac6_committed_criteria_are_signed_off_by_maitri(path: Path) -> None:
         "she updates this test in her sign-off commit."
     )
 
+
 def test_ac6_a_file_marked_reviewed_is_caught(tmp_path: Path) -> None:
     signed = tmp_path / "x--y.yaml"
     signed.write_text("policy_id: x\nreviewed_by: someone\nreviewed_on: 2026-11-29\n", "utf-8")

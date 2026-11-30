@@ -9,12 +9,7 @@ _None right now._
 ## 🟡 When you're back
 
 1. **Review and merge the PR stack bottom-up** (`feat/00-guardrails` first), using "Create a merge commit". Squash merging breaks the stack.
-2. **Criteria sign-off (PR #9, `feat/04-criteria`), round 2.** Your round-1 decisions are applied (2026-11-30).
-   - **Six files now:** the four from round 1, plus `aetna-cpb-0890--pembrolizumab-qlex.yaml` and `uhc-oncology-medication--pembrolizumab-qlex.yaml`. Keytruda Qlex (J9277) is its own drug, `pembrolizumab-qlex`.
-   - **New:** Aetna's preferred bevacizumab products (Mvasi, Alymsys) come from the Aetna Commercial Clinical Program Summary (October 2026). An Aetna Avastin, Zirabev, Vegzelma or Jobevne order now needs a trial of Mvasi or Alymsys.
-   - **Your next step:** fill "Your decision" in `docs/criteria-review.md` §6 (25 questions; the 18 source checks are all Confirmed). Then sign off each file (`reviewed_by`, `reviewed_on`) and update the AC6 test in the same commit.
-   - **To re-check after editing:** `cd backend; uv run python ../scripts/check_criteria.py`.
-   - **Known limit:** quotes are checked against the whole document, not the cited section. Please check the `section` labels as you review.
+2. **PR #9 (`feat/04-criteria`) is ready to merge.** You signed off all six criteria files on 2026-11-30, and the real registry sync loads all six as `active`. What's left is your usual review and merge.
 2a. **Follow-ups for later PRs from the round-2 changes (no action needed from you yet).** I'll apply these when we review each PR:
    - **Tasks 7/8 (PRs #12, #13):** fetch a criterion's own `document`; `human_review_if` shown in the chart → Unknown (human review); show `caution` with the result; apply Aetna's new product rules; take each citation's version and URL from the cited document.
    - **Registry sync:** also check that an `fda_label_ref` points at a real FDA label (today only `document:` is checked).
