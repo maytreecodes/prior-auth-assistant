@@ -542,6 +542,13 @@ A task is done only when **all** of these are true:
 - AC5: demo scenarios first with expected path; scenario and custom order create events with fresh IDs; unknown scenario → 422
 - AC6: matrix fields
 - AC7: a response scan for key values and secret names
+- AC8: each demo scenario's `cancer` and `expected_path`; a non-demo scenario's `expected_path` is null; a demo overlay without `expected_path` fails the build; the build is still deterministic
+- AC9: case detail shows `caution`, `policy_citation.chunk_ids` and `url`; the audit step shows `retrieved_chunk_ids`; the unreviewed-criteria flag is shown True for a run on unsigned criteria with the demo switch on
+
+**Added 2026-11-30 (PR #14 review against the current task list):**
+
+8. **Scenario cards are complete (AC5 gap).** *Given* the scenario list, *then* each of the 5 demo scenarios includes its `cancer` (the first condition's name) and its `expected_path` in plain words, e.g. "Ready for review". These come from the patient overlay files through the patient build, so the scenario list and the golden cases share one source. A demo overlay without an expected path fails the build.
+9. **Task 8's new fields reach the API.** *Given* a processed case, *then* each criterion result in the case detail includes its `caution` and its policy citation's `chunk_ids` and `url`, and the audit trail's evaluation step includes `retrieved_chunk_ids`.
 
 **Done when:** every screen in PRD §8 can be built on this API, and a case's full history, from the order event to its current state, can be read back through it.
 

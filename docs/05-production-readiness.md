@@ -17,7 +17,7 @@ This is a living document. It was seeded from [01-prd.md §11](01-prd.md#11-prod
 | Embeddings | Local open-source model on the CPU | Same (self-hosted), or a hosted API under a BAA |
 | Database | Postgres + pgvector in Docker on a laptop | Managed Postgres with pgvector, backups, encryption at rest |
 | Background jobs | Postgres job table + one worker | Same pattern at modest volume; a managed queue if volume grows |
-| Identity | "Acting as" demo picker, no login | SSO + role-based access (coordinator, care team, admin) |
+| Identity | "Acting as" demo picker (`X-Acting-User`, trusted as asserted); **all GET endpoints are unauthenticated**, and the audit trail returns raw model output that quotes chart text (synthetic here) | SSO + role-based access (coordinator, care team, admin) on **reads as well as writes**; raw model output and step inputs visible only to privileged roles; access logging |
 | Observability | Structured JSON logs with case ID, audit tables | Central log store, OpenTelemetry tracing, alerting, eval dashboards |
 | Secrets | Local `.env` (gitignored) | Secrets manager / vault, key rotation |
 | Unreviewed-criteria demo switch | `DEMO_ALLOW_UNREVIEWED_CRITERIA` (default false; banner; handoff blocked) | **Remove entirely.** Production must only ever use criteria that passed a review workflow. |

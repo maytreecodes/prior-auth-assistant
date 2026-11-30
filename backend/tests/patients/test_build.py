@@ -16,6 +16,7 @@ from tests.patients.conftest import synthea_bundle
 OVERLAY = """
 case_id: demo-1
 title: Aetna NSCLC, carboplatin + pemetrexed + pembrolizumab
+expected_path: Ready for review
 profile: {min_age: 40, max_age: 64}
 coverage: {payer: aetna, plan: aetna-commercial, member_id: SYN-0001, plan_in_program: true}
 conditions:
@@ -197,3 +198,53 @@ def test_committed_build_is_exactly_what_the_committed_inputs_produce(tmp_path: 
     assert sorted(p.name for p in tmp_path.glob("*.json")) == committed
     for name in committed:
         assert (tmp_path / name).read_bytes() == (patients / "build" / name).read_bytes(), name
+
+
+# ---- Task 9 AC8: scenario cards carry the cancer and the expected path
+
+EXPECTED_LINE = "expected_path: Ready for review\n"
+DISPLAY = "Malignant neoplasm of upper lobe, right bronchus or lung"
+
+
+def test_index_carries_the_cancer_and_the_expected_path(tmp_path: Path) -> None:
+    base_dir, overlay_dir, out_dir = _dirs(tmp_path)
+    (overlay_dir / "demo-1.yaml").write_text(OVERLAY, encoding="utf-8")
+    index = build_all(base_dir, overlay_dir, {"demo-1": "aaaa"}, out_dir)
+    assert index["demo-1"]["cancer"] == DISPLAY  # the first condition's display
+    assert index["demo-1"]["expected_path"] == "Ready for review"
+    written = json.loads((out_dir / "index.json").read_text(encoding="utf-8"))
+    assert written["demo-1"]["cancer"] == DISPLAY
+    assert written["demo-1"]["expected_path"] == "Ready for review"
+
+
+def test_a_demo_overlay_without_an_expected_path_fails_the_build(tmp_path: Path) -> None:
+    base_dir, overlay_dir, out_dir = _dirs(tmp_path)
+    assert EXPECTED_LINE in OVERLAY
+    (overlay_dir / "demo-1.yaml").write_text(OVERLAY.replace(EXPECTED_LINE, ""), encoding="utf-8")
+    with pytest.raises(OverlayError, match="demo-1"):
+        build_all(base_dir, overlay_dir, {"demo-1": "aaaa"}, out_dir)
+
+
+def test_an_empty_expected_path_is_rejected(tmp_path: Path) -> None:
+    base_dir, overlay_dir, out_dir = _dirs(tmp_path)
+    text = OVERLAY.replace(EXPECTED_LINE, 'expected_path: ""\n')
+    (overlay_dir / "demo-1.yaml").write_text(text, encoding="utf-8")
+    with pytest.raises(OverlayError):
+        build_all(base_dir, overlay_dir, {"demo-1": "aaaa"}, out_dir)
+
+
+def test_a_non_demo_overlay_may_leave_out_the_expected_path(tmp_path: Path) -> None:
+    base_dir, overlay_dir, out_dir = _dirs(tmp_path)
+    text = OVERLAY.replace(EXPECTED_LINE, "").replace("case_id: demo-1", "case_id: g99-extra")
+    (overlay_dir / "g99-extra.yaml").write_text(text, encoding="utf-8")
+    index = build_all(base_dir, overlay_dir, {"g99-extra": "aaaa"}, out_dir)
+    assert index["g99-extra"]["expected_path"] is None
+    assert index["g99-extra"]["cancer"] == DISPLAY
+
+
+def test_a_whitespace_only_expected_path_is_rejected(tmp_path: Path) -> None:
+    base_dir, overlay_dir, out_dir = _dirs(tmp_path)
+    text = OVERLAY.replace(EXPECTED_LINE, 'expected_path: "   "\n')
+    (overlay_dir / "demo-1.yaml").write_text(text, encoding="utf-8")
+    with pytest.raises(OverlayError, match="demo-1"):
+        build_all(base_dir, overlay_dir, {"demo-1": "aaaa"}, out_dir)

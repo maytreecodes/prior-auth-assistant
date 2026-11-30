@@ -426,6 +426,16 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 - `reviewer`: (must) the final status was committed before the results, so a failed save could leave a "Ready" case with no evidence; (must) a killed worker left its job `running` and the case stuck in CHECKING; plus hostile `</chart>` took 3 retries to fail safe, a crash mid-run duplicated drafts, the preferred-product citation wasn't verified, a human-review case could report High confidence, member id in the audit inputs, invented ids not logged. All fixed with tests.
 **Production note:** per-case latency on free models is ~80 s; production needs a faster model or parallel per-drug calls, and a real queue at volume.
 
+### 2026-11-29 19:33 — 03-build — Task 9: REST API and audit trail
+**Maitri asked/decided:** the API of design §12 (incl. the simulation flow §13.1, coverage registry and logs endpoints from her PR #3 comments), "Acting as" picker with demo users (D9).
+**Claude did:** on `feat/09-api`: `app/api/` — `POST /events/ehr-order` (202 new / 200 duplicate with the same case, G13), `GET /cases` (queue, status filter), `GET /cases/{id}` (+ the FR-12 plan note), `/cases/{id}/audit` (transitions + agent steps with provider/model/prompt version; human actions arrive in Task 10), `/cases/{id}/outbox`, `GET /simulation/scenarios` (demo cases first), `POST /simulation/ehr-order` (scenario or custom order → a real event with a fresh id through the same intake), `GET /registry/coverage`, `GET /users`; acting-user dependency (401 missing, 403 unknown). `demo_users` in `config/settings.yaml`.
+**Claude proposed, Maitri changed/rejected:** Proposals: simulated scenarios keep their scripted order date (effective-dated PA rules then match the golden set); custom orders use today (UTC); CORS will be avoided with a Vite `/api` proxy in Task 12.
+**Verification:**
+- Red: all API tests errored (config rejected the new `demo_users` key, then the routes didn't exist); after review 5 new tests failed first.
+- Green: 557 passed, ruff + `mypy --strict` clean.
+- `reviewer`: (must) an empty or over-long custom HCPCS code returned 500 (now 422 at the boundary); scenario order date vs effective-dated rules; malformed chart orders crashed; GETs are unauthenticated and the audit returns raw model output (recorded in `docs/05-production-readiness.md`); CORS for Task 12; simulation not logged; dead import; missing tests. All fixed or recorded.
+**Production note:** reads need RBAC too, and raw model output should be visible only to privileged roles.
+
 ### 2026-11-30 01:04 — 03-build — Task 4 round 2: Maitri's criteria decisions applied (AC7–AC11)
 **Maitri asked/decided:** filled "Your decision" in `docs/criteria-review.md` for all 25 questions. Where she differed from the recommendation, she decided in chat: Keytruda Qlex gets its own criteria (option b), keyed as a **new catalog drug `pembrolizumab-qlex`**; add the **Aetna Commercial Clinical Program Summary** as a source, built **now in PR #9** (FR-19 pulled forward from Task 16); add the optional criterion fields **`human_review_if`** and **`caution`**; Aetna's preferred-product rules cite the summary through a per-criterion **`document`** field.
 **Claude did:** on `feat/04-criteria`:
@@ -503,3 +513,19 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 - Live (NIM → OpenRouter fallback, real chunks from the dev DB, signed-off criteria): demo-1 READY_FOR_REVIEW, demo-2 NEEDS_DOCS, G11 NOT_MET, G14 READY_FOR_REVIEW (FDA stand-in, preferred product by rule). Every criterion verified against real chunks. 61–196 s per case.
 **Dev DB reset (one time, Maitri's machine):** the local database ran 0004 before the `caution` column was added. From the repo root: `docker compose down`, `docker volume rm prior-auth-assistant_pgdata`, `docker compose up -d db`; then in `backend/`: `uv run alembic upgrade head`, `uv run python ../scripts/sync_registry.py`, `uv run python ../scripts/ingest_policies.py`. This loses only local demo cases, which are regenerated from events.
 **Production note:** production migrations are append-only. Editing an unmerged migration is acceptable only because nothing outside this laptop has run it.
+
+### 2026-11-30 09:04 — 03-build — Task 9 round 2: scenario cards, Task 8 fields through the API, stack merge (PR #14)
+**Maitri asked/decided:** her standing orders from 2026-11-30: continue the stack one task at a time on the existing PRs, with feature branches checked out in her folder.
+**Claude did:** on `feat/09-api`:
+- Untracked the activity log with a commit made without a checkout, then checked the branch out and merged `feat/08-workflow` (PR #13 isn't merged yet). Only the journal conflicted (both sides kept). After the merge, 2 API tests were stale (criteria now signed off; prompt v3). The merge and this round's fixes are committed together, so no commit is red.
+- Re-checked Task 9 against the current task list. AC5 gap: scenario cards lacked the cancer and the expected path. Added Task 9 AC8 (scenario cards) and AC9 (Task 8 fields reach the API) to `docs/03-tasks.md`.
+- `app/patients/build.py`: `Overlay.expected_path` (required for `demo-*`, not blank); `index.json` gains `cancer` (first condition) and `expected_path`; the 5 demo overlays got their expected path from PRD §6; `data/patients/build/index.json` regenerated (bundles byte-identical). `/simulation/scenarios` returns both.
+- Proposals logged in REVIEW_QUEUE (2c, 2d): the custom order filters patients by payer instead of choosing one; and a possible `GET /simulation/regimens`.
+**Claude proposed, Maitri changed/rejected:** proposals awaiting Maitri: 2c and 2d above.
+**Verification:**
+- Red (`test-author`, tests staged): 19 failed (unknown `expected_path` field, missing `cancer` / `expected_path` keys, demo overlay without an expected path accepted); later 1 failed (a whitespace-only expected path accepted). The AC9 tests passed at once: the fields already flowed through `SELECT *`.
+- `reviewer`: no blockers. Should-fix: the AC7 secret scan only checked prefixes (now plants sentinel keys and scans every read endpoint, including audit and outbox); no API source for the regimen picker (proposal 2d); this journal entry. Nits: a blank expected path (fixed); the import placement (fixed); "first condition is the cancer" is assumed, not enforced (documented).
+- Green: **793 passed**, ruff and `mypy --strict` clean.
+- `tech-lead` task gate: CHANGES REQUIRED, 1 item, fixed: the PR implied an API change for AC9, but the fields already reached the API and only tests were added. Advisories taken: one `is_demo_case` helper; a comment that overlays list the cancer first; strict index keys in `/simulation/scenarios`; review-queue items reordered.
+- **Times:** from this entry on, journal times are UTC, taken from the clock. Today's earlier headings (06:55, 08:30, 09:10, 10:40) were estimates; the Task 8 merge commit is 08:17 UTC. They are left as written because the journal is append-only.
+**Production note:** scenario metadata is demo-only; production orders come from the EHR with no expected path.

@@ -140,3 +140,32 @@ def test_kept_comorbidities_are_disorders_only_and_not_sensitive() -> None:
             text = c["code"].get("text", "")
             assert "(disorder)" in text, text
             assert not any(w in text.lower() for w in ("abuse", "sepsis", "septic", "violence"))
+
+
+# ---- Task 9 AC8: the committed scenario cards are complete
+
+DEMO_PATHS = {
+    "demo-1": lambda p: p == "Ready for review",
+    "demo-2": lambda p: p.startswith("Needs documents"),
+    "demo-3": lambda p: p.startswith("Not met"),
+    "demo-4": lambda p: p.startswith("No PA required"),
+    "demo-5": lambda p: "drift" in p.lower(),
+}
+
+
+@pytest.mark.parametrize("case_id", sorted(DEMO_PATHS))
+def test_demo_scenarios_name_their_cancer_and_expected_path(case_id: str) -> None:
+    entry = INDEX[case_id]
+    conditions = _of(case_id, "Condition")
+    assert entry["cancer"]
+    assert entry["cancer"] in {c["code"]["text"] for c in conditions}
+    assert entry["expected_path"]
+    assert DEMO_PATHS[case_id](entry["expected_path"]), entry["expected_path"]
+
+
+def test_non_demo_scenarios_have_no_expected_path() -> None:
+    others = [c for c in INDEX if not c.startswith("demo-")]
+    assert others
+    for case_id in others:
+        assert "expected_path" in INDEX[case_id], case_id
+        assert INDEX[case_id]["expected_path"] is None, case_id

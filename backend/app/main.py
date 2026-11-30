@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import system
+from app.api import cases, events, registry, simulation, system
 from app.config import Settings, load_settings
 from app.db.session import make_engine
 from app.logging_setup import configure_logging, get_logger
@@ -26,7 +26,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Prior-auth assistant (prototype)", lifespan=lifespan)
     app.state.settings = settings
     app.state.engine = make_engine(settings.database_url)
-    app.include_router(system.router)
+    for router in (system.router, events.router, cases.router, simulation.router, registry.router):
+        app.include_router(router)
     return app
 
 
