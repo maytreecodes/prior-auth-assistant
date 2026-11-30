@@ -151,8 +151,8 @@ export function DrugSection({ caseId, drug, editable }: { caseId: string; drug: 
         {drug.confidence_reasons.length > 0 && (
           <Muted className="block text-xs">Why this confidence: {drug.confidence_reasons.join("; ")}</Muted>
         )}
-        {drug.notes.map((n) => (
-          <Muted key={n} className="block text-xs">
+        {drug.notes.map((n, i) => (
+          <Muted key={`${i}-${n}`} className="block text-xs">
             {n}
           </Muted>
         ))}

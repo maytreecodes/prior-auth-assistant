@@ -82,6 +82,9 @@ class LlmSettings(BaseModel):
     timeout_seconds: float = Field(default=60.0, gt=0)
     backoff_seconds: float = Field(default=2.0, ge=0)
     providers: list[ProviderConfig] = Field(default_factory=list)
+    # Test-only: answer model calls from this recordings file (env PRIOR_AUTH_RECORDED_LLM), for
+    # the Playwright smoke test. None in normal use.
+    recorded_responses: Path | None = None
 
 
 class EmbeddingSettings(BaseModel):
@@ -214,6 +217,11 @@ def load_settings(
     for key, field in API_KEY_FIELDS.items():
         if merged_env.get(key):
             values[field] = merged_env[key]
+    if merged_env.get("PRIOR_AUTH_RECORDED_LLM"):
+        recorded = Path(merged_env["PRIOR_AUTH_RECORDED_LLM"])
+        llm = dict(values.get("llm") or {})
+        llm["recorded_responses"] = recorded if recorded.is_absolute() else REPO_ROOT / recorded
+        values["llm"] = llm
     if "DEMO_ALLOW_UNREVIEWED_CRITERIA" in merged_env:
         values["demo_allow_unreviewed_criteria"] = _parse_bool(
             "DEMO_ALLOW_UNREVIEWED_CRITERIA", merged_env["DEMO_ALLOW_UNREVIEWED_CRITERIA"]

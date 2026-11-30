@@ -139,7 +139,7 @@ I'll then verify each piece (versions, Docker, Ollama, and that both API keys wo
 
 ## Running the app
 
-Built so far: Tasks 1–12, covering the backend, the workflow and worker, the API, drift detection and the UI. The golden-set evals, the Playwright smoke test and the final docs arrive in Tasks 13–15.
+Built so far: Tasks 1–14, covering the backend, the workflow and worker, the API, drift detection, the UI, the golden-set evals and the Playwright smoke test. The final docs arrive in Task 15.
 
 ```powershell
 docker compose up -d db                      # Postgres + pgvector, 127.0.0.1 only
@@ -156,7 +156,20 @@ npm install
 npm run dev                                  # UI on http://127.0.0.1:5173 (calls the API via /api)
 ```
 
-In the UI, use **Simulate EHR order** in the header to send a demo case. While the criteria files are unreviewed and the demo switch is off, cases stop safely in *Needs human review*.
+In the UI, use **Simulate EHR order** in the header to send a demo case. The criteria files are signed off, so cases run end to end.
+
+## Testing
+
+```powershell
+cd backend
+uv run pytest -q                              # unit + integration tests (Docker Postgres must be up)
+uv run ruff check . ; uv run mypy app evals   # lint and types
+uv run python -m evals.run --provider nim     # golden set G01–G15 against a live model (uses your API key)
+cd ../frontend
+npm test ; npm run lint ; npm run typecheck   # UI unit tests, lint, types
+npx playwright install chromium               # first time only
+npm run e2e                                   # demo smoke test: fresh separate DB, own API (8100), worker, UI (5190), recorded model
+```
 
 The policy files themselves live in `data/policies/` (gitignored). Download them from the URLs in [data/sources.md](data/sources.md). The sync refuses any file whose hash doesn't match.
 
