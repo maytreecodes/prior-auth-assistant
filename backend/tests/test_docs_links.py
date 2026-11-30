@@ -12,7 +12,9 @@ DOCS = [
     REPO_ROOT / "README.md",
     REPO_ROOT / "docs" / "05-production-readiness.md",
     REPO_ROOT / "docs" / "demo-script.md",
+    REPO_ROOT / "docs" / "beginners-guide.md",
 ]
+GUIDE = REPO_ROOT / "docs" / "beginners-guide.md"
 # [text](target) or [text](target "title"); images ![alt](src) are links too.
 _LINK = re.compile(r"\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 _EXTERNAL = re.compile(r"^(https?:|mailto:)", re.I)
@@ -98,3 +100,22 @@ def test_the_production_readiness_doc_names_every_mock_adapter() -> None:
     doc = (REPO_ROOT / "docs" / "05-production-readiness.md").read_text(encoding="utf-8")
     missing = sorted(m for m in mocks if not re.search(rf"\b{m}\b", doc))
     assert not missing, f"docs/05-production-readiness.md doesn't list: {', '.join(missing)}"
+
+
+# ---- the beginner's guide names real files and scripts
+
+
+def test_the_guide_names_backend_files_that_exist() -> None:
+    text = GUIDE.read_text(encoding="utf-8")
+    paths = sorted(set(re.findall(r"`(backend/app/[^`\s]*)`", text)))
+    assert paths, "the guide names no backend/app/ paths"
+    missing = [p for p in paths if not (REPO_ROOT / p).exists()]
+    assert not missing, "docs/beginners-guide.md names missing paths: " + ", ".join(missing)
+
+
+def test_the_guide_names_scripts_that_exist() -> None:
+    text = GUIDE.read_text(encoding="utf-8")
+    scripts = sorted(set(re.findall(r"uv run python \.\./scripts/([\w.-]+\.py)", text)))
+    assert scripts, "the guide names no scripts"
+    missing = [s for s in scripts if not (REPO_ROOT / "scripts" / s).is_file()]
+    assert not missing, "docs/beginners-guide.md names missing scripts: " + ", ".join(missing)

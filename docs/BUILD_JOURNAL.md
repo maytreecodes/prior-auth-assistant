@@ -690,3 +690,13 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 - README checklist: every script it names exists. A clean-clone run wasn't possible here (the policy source files are gitignored and must be downloaded from `data/sources.md`, as the README says).
 **Production note:** none (documentation).
 
+### 2026-11-30 11:34 UTC — 03-build — Beginner's guide for running, debugging and changing the project without AI (new PR)
+**Maitri asked/decided:** at bedtime on 2026-11-30: "after all your tasks are complete, … a document that explains me how I can use this project if I have no access to AI, explaining me how to debug, how to run code, how to troubleshoot, assuming I am a junior engineer and have no python or react or rag or llms experience."
+**Claude did:** on the new branch `feat/16-beginners-guide` (from `feat/15-docs`): `docs/beginners-guide.md` covers what the project does, the pieces and how they talk, a folder map, daily start and stop, using the app, running the checks, debugging (audit trail, logs, database queries, the API's /docs page, the code path a case takes), a troubleshooting table, safe changes (settings, criteria, prompts, migrations, UI), git basics, RAG and LLMs in plain words, official docs links and a glossary. It is linked from the README. Task 16 (the "could" items) was skipped: optional, and the guide was asked for once the tasks were done.
+**Claude proposed, Maitri changed/rejected:** none. Pending her decision: the PowerShell script setting (use `npm.cmd`, or allow local scripts for her user), and skipping Task 16.
+- `tech-lead`: APPROVE; about 40 commands, labels, paths and names spot-checked against the code, all matching. Advisories taken: one `mypy` form; this field corrected; the PR says the branch number isn't Task 16.
+**Verification:**
+- `test-author` extended `tests/test_docs_links.py`: the guide's links resolve, and every backend path and script it names exists (18 passed; nothing failed in the guide).
+- `reviewer`: 2 must-fix, both fixed: PowerShell blocks `npm` and `check.ps1` on this machine ("running scripts is disabled"; now explained with both options); an example test filter matched nothing (replaced with a real one, verified). Should-fix, all fixed: the reset deletes data (said inline); Re-check needs a reason and Resolve; `print` output and restarts; the full after-pull steps; demo case 5 runs once; no hard-coded pass counts; `All checks passed.`; criteria edits aren't detected automatically; where the prompt version lives; the Playwright browser download; `/health`'s `db` field; `backend/app/db/` in the folder map; the results path; glossary terms (EHR, NCCN, FDA, HCPCS, PRD, biologic). Most nits fixed.
+**Production note:** none (documentation).
+

@@ -135,6 +135,7 @@ That's all. Continue with "Running the app" below.
 - [.claude/agents/](.claude/agents/): the subagents: `test-author` (writes failing tests first), `reviewer` (reviews each task), `tech-lead` (quality gate), `policy-analyst` (extracts criteria), `criteria-checker` (prepares Maitri's criteria review) and `evaluator` (test report, phase 04)
 - [evals/golden/](evals/golden/): the golden cases G01–G15 and their expected outcomes; results of live runs are in [evals/results/](evals/results/)
 - [docs/demo-script.md](docs/demo-script.md): how to present the 5 demo cases
+- [docs/beginners-guide.md](docs/beginners-guide.md): running, debugging and changing the project without AI, for a newcomer to Python, React, RAG and LLMs
 
 ## Running the app
 
