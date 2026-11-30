@@ -2,12 +2,12 @@ policy_id: uhc-oncology-medication
 payer: uhc
 plan_types: [commercial]
 drug: pembrolizumab
-hcpcs: [J9271, J9277]
+hcpcs: [J9271]
 policy_version: "2026D0030AR, effective 09/01/2026"
 as_of: 2026-11-29
 source_url: https://www.uhcprovider.com/content/dam/provider/docs/public/policies/comm-medical-drug/oncology-medication-clinical-coverage-policy.pdf
-reviewed_by: null
-reviewed_on: null
+reviewed_by: maitri
+reviewed_on: 2026-11-30
 
 indications:
   - id: nsclc-nonsquamous-pemetrexed-platinum
@@ -52,9 +52,8 @@ product_criteria: []
 continuation: []
 
 open_questions:
-  - "The UHC PDF uses unlabelled paragraphs, so the criterion IDs (DSC-nsclc, DSC-crc) are assigned by the extractor, not taken from the document."
-  - "No product_criteria: for the in-scope cancers there is no preferred alternative to pembrolizumab. Confirmed with caveats, because the Oncology Products table (page 3) loses its column boundaries in the text extraction. Read by column order: (1) Keytruda and Keytruda Qlex are listed with Libtayo, Tecentriq and Tecentriq Hybreza as PREFERRED over 'Opdivo (nivolumab) + Yervoy (ipilimumab)' for 'Non-small cell lung cancer: advanced or metastatic, monotherapy, PD-L1 expression positive ≥ 50%'; (2) Keytruda and Keytruda Qlex are NON-PREFERRED to Loqtorzi for nasopharyngeal head and neck cancers and to Libtayo for squamous cell skin cancer (both out of scope). Please confirm this reading against the PDF."
-  - "The page 4/5 Applicable Codes list includes J9271 (pembrolizumab) but not J9277 (Keytruda Qlex), although Keytruda Qlex is named in the Oncology Products table. J9277 is in this file's hcpcs on the caller's instruction; confirm UHC applies this policy to J9277."
-  - "The diagnosis criterion defers to the NCCN Compendium, whose content is not in the corpus; the FDA label is the stand-in. The NSCLC indication is limited (applies_when) to the setting of the quoted KEYTRUDA 1.2 sentence: first-line, metastatic, nonsquamous, with pemetrexed and platinum, no EGFR or ALK aberrations. Other NSCLC settings (squamous, single-agent PD-L1, neoadjuvant/adjuvant) will match no indication and go to human review. Note the FDA sentence names EGFR and ALK only, while Aetna also requires ROS1 and RET."
-  - "The KEYTRUDA 1.9 sentence does not state a line of therapy or single-agent use, so applies_when for CRC sets neither."
-  - "Page 4 also says 'UnitedHealthcare will cover all chemotherapy agents for individuals under the age of 19 years for oncology indications.' Not extracted (synthetic patients are adults); confirm."
+  - "This file covers Keytruda IV (J9271) only. Keytruda Qlex (J9277) has its own file, uhc-oncology-medication--pembrolizumab-qlex.yaml, whose NCCN stand-in cites the Keytruda Qlex FDA label."
+  - "Decided 2026-11-30: the criterion IDs (DSC-nsclc, DSC-crc) are assigned by the extractor; the PDF's paragraphs are unnumbered."
+  - "Decided 2026-11-30: no product_criteria. For the in-scope cancers the Oncology Products table (page 3) names no preferred alternative to Keytruda. It lists Keytruda as preferred over Opdivo + Yervoy for PD-L1 ≥ 50% NSCLC monotherapy, and non-preferred only for nasopharyngeal and cutaneous squamous cell cancers."
+  - "Decided 2026-11-30: the NSCLC indication is limited (applies_when) to the setting of the quoted KEYTRUDA 1.2 sentence: first-line, metastatic, nonsquamous, with pemetrexed and platinum, no EGFR or ALK aberrations. Other NSCLC settings (squamous, single-agent PD-L1, neoadjuvant or adjuvant) go to human review. The FDA sentence names EGFR and ALK only, while Aetna also requires RET and ROS1."
+  - "Decided 2026-11-30: 'UnitedHealthcare will cover all chemotherapy agents for individuals under the age of 19 years for oncology indications.' (page 4) is not extracted; synthetic patients are adults."

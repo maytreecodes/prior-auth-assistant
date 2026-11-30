@@ -187,7 +187,7 @@ policy_id: aetna-cpb-0890
 payer: aetna
 plan_types: [commercial]
 drug: pembrolizumab
-hcpcs: [J9271, J9277]
+hcpcs: [J9271]                 # Keytruda Qlex (J9277) has its own file, drug pembrolizumab-qlex
 policy_version: "Last review 10/27/2026"
 as_of: 2026-11-28
 source_url: https://www.aetna.com/cpb/medical/data/800_899/0890.html
@@ -216,6 +216,15 @@ exclusions:
 **Demo switch (D14):** with `DEMO_ALLOW_UNREVIEWED_CRITERIA=true`, `FileCriteriaStore` loads unreviewed files instead of refusing them, and marks every result from them `unreviewed_criteria: true`. The UI then shows the red banner, and `approve-handoff` is refused for those cases.
 
 For UHC, the diagnosis criterion is marked `defers_to: nccn` and carries an `fda_label_ref`. This produces the **"Met (FDA-label stand-in)"** result (PRD FR-4a).
+
+**Added 2026-11-30 (Maitri's criteria review, PR #9):**
+- **One file per product family.** Keytruda Qlex (J9277) is its own catalog drug, `pembrolizumab-qlex`, so its files (`aetna-cpb-0890--pembrolizumab-qlex.yaml`, `uhc-oncology-medication--pembrolizumab-qlex.yaml`) cite the sections and FDA label for the product actually ordered. File naming and loading are unchanged.
+- **Optional criterion fields:**
+  - `document`: the criterion quotes a catalog document other than the file's `policy_id` (e.g. Aetna's preferred products, quoted from the Aetna Commercial Clinical Program Summary). Quote checks and citations use it.
+  - `human_review_if`: a verbatim policy exception (e.g. "unless testing is not feasible due to insufficient tissue"). If the chart shows it, the criterion is Unknown and the case goes to human review. Quote-checked like `text`.
+  - `caution`: a reviewer's note shown with the result (e.g. "a patient already on therapy may be treated differently"). Not a policy quote, so not quote-checked.
+- **Who may be cited.** A criterion's `document` must be the same payer's `criteria_policy` or `preferred_drug_list`; the registry sync refuses anything else (`refused_invalid_citation`). FDA labels are cited only through `fda_label_ref`, so a stand-in can never look like payer policy.
+- **Citation metadata comes from the cited document.** A citation shows the version, URL and retrieval date of the document it quotes (its `policy_documents` row, from `data/sources.md`), never the criteria file's header, which describes the file's own policy.
 
 ### 6.4 PA requirement lists (`data/pa-requirements/*.yaml`)
 

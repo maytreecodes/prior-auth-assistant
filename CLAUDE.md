@@ -36,6 +36,8 @@ Phases: `00-idea` → `01-prd` → `02-design` → `03-build` → `04-testing`. 
 ## Build journal: proof of what Maitri did vs what Claude did
 Three layers of evidence:
 1. **`docs/journal/activity.jsonl`**: written automatically by hooks (Maitri's prompts and Claude's file edits). Never edit or delete it.
+   - **Not committed** (decided 2026-11-30): it's gitignored and lives only on disk as one continuous file. Committed per branch, every stacked branch appended to it, which blocked branch switches and caused merge conflicts.
+   - Before checking out a branch in the main folder, make sure that branch has this change merged in. Otherwise git would replace the log on disk with that branch's older copy.
 2. **`docs/BUILD_JOURNAL.md`**: written by Claude. Append an entry after every completed task, phase gate, or significant decision. Never rewrite past entries.
 3. **Git history**: one commit per task, with a `Co-Authored-By: Claude` trailer.
 
@@ -118,6 +120,11 @@ Use them for independence and focused context, not for parallel building. Main-s
   - **Session audit:** at the end of every unattended session, it checks everything built in the session for drift across tasks.
   - Required findings are fixed before committing. After 3 honest attempts, they are logged as urgent in `docs/REVIEW_QUEUE.md`.
 - `policy-analyst`: reads the payer policy documents in `data/policies/` (gitignored source files) and extracts structured criteria with citations into `data/criteria/` (committed, and reviewed by Maitri before use).
+- `criteria-checker` (added 2026-11-29): independently checks the extracted criteria against their policies and writes Maitri's review packet, `docs/criteria-review.md`.
+  - **Source checks:** answered with verbatim evidence.
+  - **Scope decisions:** explained, with a recommendation.
+  - **Clinical-judgement items:** marked for human review.
+  - It never edits criteria files and never signs off. Maitri decides and sets `reviewed_by` / `reviewed_on`.
 - `evaluator`: runs the golden set and the tests, then writes results to `docs/04-test-report.md`.
 
 Log each subagent's findings in the build journal, along with what was fixed.
