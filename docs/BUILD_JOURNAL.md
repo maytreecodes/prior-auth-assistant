@@ -426,3 +426,14 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 **Claude proposed, Maitri changed/rejected:** none. She accepted each recommendation.
 **Verification:** 330 passed; `scripts/check.sh` passes locally. `check_criteria.py`: every quote verbatim, all six files signed off. Real `sync_registry.py`: all documents `current`, and **all six criteria sets `active`**.
 **Production note:** sign-off is a YAML field plus a test here. Production needs a criteria review tool with per-version sign-off, reviewer identity from SSO and re-review on any change.
+
+### 2026-11-30 06:55 — 03-build — PRs #9 and #10 merged; stack brought up to date
+**Maitri asked/decided:** merged PR #9 (criteria) and PR #10 (PA requirement lists). Accepted the three PA-list readings from PR #10 as built ("1 yes"). Asked Claude to merge `main` into each remaining stack branch one PR at a time ("2 yes"). When a deny rule blocked Claude from restoring the hook-written activity log after a branch switch, she chose to restore it herself with a script Claude wrote.
+**Claude did:**
+- Checked PR #10 against the Task 4 changes. No code change was needed: PA decisions are keyed by HCPCS code, so J9277 (Keytruda Qlex) was already its own rule, and Task 5's acceptance criteria are unchanged.
+- Merged `main` into `feat/05-pa-requirements` (b872b05) and `feat/06-patients` (164cb3d), keeping both sides of every conflict. Removed the activity log from both branches' index.
+- Checked Task 6 against the Qlex follow-up: the G6 overlay stores only the original J9271 order, so the follow-up applies to Task 14 only.
+- `docs/REVIEW_QUEUE.md`: moved the PR #9 and PR #10 items to Resolved; narrowed the Qlex follow-up to Task 14.
+**Claude proposed, Maitri changed/rejected:** Claude recommended doing the merge in the scratchpad worktree, which never touches the real log. Maitri chose to restore the log herself.
+**Verification:** `feat/05`: 397 passed; real sync has all three PA lists and all six criteria sets `active`; CI green on PR #10. `feat/06`: 452 passed; ruff and `mypy --strict` clean.
+**Production note:** none. This is repository housekeeping.
