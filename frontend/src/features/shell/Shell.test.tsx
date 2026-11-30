@@ -177,3 +177,30 @@ describe("acting as, remembered user", () => {
     expect(calls.find((c) => c.method === "POST")?.headers["x-acting-user"]).toBe("maitri");
   });
 });
+
+
+describe("scenario cards (AC11)", () => {
+  /** The smallest element around a scenario's title that holds exactly one "Send order" button. */
+  const cardOf = (title: HTMLElement) => {
+    let el: HTMLElement | null = title;
+    while (el && within(el).queryAllByRole("button", { name: /send order/i }).length !== 1) {
+      el = el.parentElement;
+    }
+    return el!;
+  };
+
+  it("shows each demo scenario's cancer and expected path on its card", async () => {
+    renderApp("#/", { "GET /cases": [] });
+    await userEvent.click(await screen.findByRole("button", { name: /simulate ehr order/i }));
+    const dialog = await screen.findByRole("dialog");
+    const demos = scenarios.filter((s) => s.id.startsWith("demo-"));
+    expect(demos).toHaveLength(5);
+    for (const s of demos) {
+      expect(s.cancer, s.id).toBeTruthy();
+      expect(s.expected_path, s.id).toBeTruthy();
+      const card = cardOf(within(dialog).getByText(s.title));
+      expect(within(card).getByText(s.cancer!, { exact: false })).toBeInTheDocument();
+      expect(within(card).getByText(s.expected_path!, { exact: false })).toBeInTheDocument();
+    }
+  });
+});

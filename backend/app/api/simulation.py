@@ -16,6 +16,7 @@ from app.api.deps import EngineDep, UserDep
 from app.db.case_store import accept_event
 from app.db.seeds import load_seed_file
 from app.logging_setup import get_logger
+from app.patients.build import is_demo_case
 from app.ports.chart import PatientNotFound
 from app.workflow.events import EhrOrderEvent, OrderedItem
 
@@ -71,6 +72,8 @@ def scenarios() -> list[dict[str, Any]]:
         {
             "id": case_id,
             "title": entry["title"],
+            "cancer": entry["cancer"],
+            "expected_path": entry["expected_path"],
             "patient_id": entry["patient_id"],
             "payer": entry["payer"],
             "plan": entry["plan"],
@@ -80,7 +83,7 @@ def scenarios() -> list[dict[str, Any]]:
         }
         for case_id, entry in _index().items()
     ]
-    return sorted(items, key=lambda s: (not s["id"].startswith("demo-"), s["id"]))
+    return sorted(items, key=lambda s: (not is_demo_case(s["id"]), s["id"]))
 
 
 def order_from_bundle(bundle: dict[str, Any]) -> tuple[OrderedItem, ...]:

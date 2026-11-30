@@ -1,6 +1,7 @@
 """Events → cases → jobs → worker → persisted results, against the test Postgres."""
 
 import threading
+from pathlib import Path
 
 import pytest
 from sqlalchemy import Engine, text
@@ -14,19 +15,6 @@ from tests.workflow.conftest import Harness, Verdict, order, verdicts
 
 pytestmark = pytest.mark.integration
 
-CASE_TABLES = (
-    "approvals",
-    "submissions",
-    "human_actions",
-    "outbox",
-    "agent_steps",
-    "criterion_results",
-    "case_drugs",
-    "case_transitions",
-    "jobs",
-    "cases",
-    "ehr_events",
-)
 DEMO1 = {
     "II.U.1-stage": Verdict("met", [("dx-nsclc", "stage[0].summary.text")]),
     "II.U.1-drivers": Verdict(
@@ -89,7 +77,7 @@ def test_worker_runs_the_job_and_persists_everything(engine: Engine) -> None:
     assert process_next_job(engine, lambda: deps) is False  # queue empty
     case = load_case(engine, accepted.case_id)
     assert case["status"] == "READY_FOR_REVIEW"
-    assert case["used_unreviewed_criteria"] is True
+    assert case["used_unreviewed_criteria"] is False  # signed off by Maitri (PR #9)
     assert {d["drug_id"]: d["outcome"] for d in case["drugs"]} == {
         "carboplatin": "NO_PA_REQUIRED",
         "pemetrexed": "NO_PA_REQUIRED",
@@ -298,3 +286,71 @@ def test_no_identifiers_or_names_anywhere_in_the_audit_or_job_tables(engine: Eng
     for blob in (steps, reasons, errors):
         assert family not in blob
     assert "SYN-AET-0002" not in steps  # the member id is an identifier: not in the audit inputs
+
+
+# ---- Task 8 AC8–AC10: chunk citations, register details and cautions reach the stored case
+
+
+def test_stored_results_keep_chunk_ids_register_details_and_caution(engine: Engine) -> None:
+    from tests.workflow.conftest import committed_criteria, register_row
+
+    accepted = accept_event(engine, EhrOrderEvent.model_validate(order("demo-3")))
+    script = {
+        "criterion_eval": [
+            verdicts(
+                {
+                    "DSC-crc": Verdict("met", [("dx-crc", "code.text")]),
+                    "PPC-intolerance": Verdict("not_met"),
+                    "PPC-attestation": Verdict("not_met"),
+                }
+            )
+        ],
+        "care_team_note": ['{"subject": "s", "body": "b"}'],
+    }
+    process_next_job(engine, lambda: _deps(engine, script))
+    case = load_case(engine, accepted.case_id)
+    assert case["status"] == "NOT_MET"
+    bev = next(d for d in case["drugs"] if d["drug_id"] == "bevacizumab")
+    stored = {r["criterion_id"]: r for r in bev["results"]}
+    uhc = committed_criteria()["uhc-oncology-medication--bevacizumab"]
+    caution = next(c.caution for c in uhc.all_criteria() if c.id == "PPC-intolerance")
+    assert caution
+    assert stored["PPC-intolerance"]["caution"] == caution
+    assert stored["DSC-crc"]["caution"] is None
+    policy = stored["PPC-intolerance"]["policy_citation"]
+    row = register_row("uhc-oncology-medication")
+    assert policy["chunk_ids"]
+    assert (policy["document_id"], policy["version"], policy["url"], policy["as_of"]) == (
+        row.id,
+        row.version,
+        row.url,
+        row.retrieved,
+    )
+
+
+def test_production_deps_read_policy_chunks_from_the_database(engine: Engine) -> None:
+    from app.adapters.rag.pg_retriever import PgPolicyRetriever
+    from app.config import load_settings
+    from app.workflow.factory import build_deps
+
+    deps = build_deps(load_settings(env={}), engine)
+    assert isinstance(deps.retriever, PgPolicyRetriever)
+
+
+def test_worker_run_with_unreviewed_criteria_and_the_demo_switch_on_is_tagged(
+    engine: Engine, tmp_path: Path
+) -> None:
+    from tests.workflow.conftest import unsigned_criteria_dir
+
+    accepted = accept_event(engine, EhrOrderEvent.model_validate(order("demo-1")))
+    harness = Harness(
+        FakeLlm({"criterion_eval": [verdicts(DEMO1)]}),  # type: ignore[arg-type]
+        demo=True,
+        criteria_dir=unsigned_criteria_dir(tmp_path / "criteria"),
+    )
+    deps = WorkflowDeps(**{**harness.deps().__dict__, "recorder": DbRecorder(engine)})
+    assert process_next_job(engine, lambda: deps) is True
+    case = load_case(engine, accepted.case_id)
+    assert case["used_unreviewed_criteria"] is True
+    pembro = next(d for d in case["drugs"] if d["drug_id"] == "pembrolizumab")
+    assert pembro["unreviewed_criteria"] is True

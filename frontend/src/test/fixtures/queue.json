@@ -1,6 +1,6 @@
 [
   {
-    "id": "case-e66b37b91c51",
+    "id": "case-1f161aebda30",
     "status": "READY_FOR_REVIEW",
     "payer": "uhc",
     "plan_id": "uhc-commercial",
@@ -50,13 +50,13 @@
     ]
   },
   {
-    "id": "case-56b92554e4b8",
+    "id": "case-6f7ff7191021",
     "status": "NEEDS_DOCS",
     "payer": "aetna",
     "plan_id": "aetna-commercial",
     "confidence_level": "low",
     "confidence_score": 0.0,
-    "used_unreviewed_criteria": true,
+    "used_unreviewed_criteria": false,
     "created_at": "2026-11-29T12:00:00+00:00",
     "updated_at": "2026-11-29T12:00:00+00:00",
     "products": [
@@ -64,7 +64,7 @@
     ]
   },
   {
-    "id": "case-89792b7046a3",
+    "id": "case-12a900ec454f",
     "status": "READY_FOR_REVIEW",
     "payer": "aetna",
     "plan_id": "aetna-commercial",

@@ -8,6 +8,7 @@ import {
   useDocsReceived,
   useRegimenChange,
   useResolve,
+  useResubmit,
   useScenarios,
   useSimulateDecision,
 } from "@/api/queries";
@@ -86,12 +87,16 @@ function Handoff({ c }: { c: CaseDetail }) {
 /** The CoverMyMeds reference, from the audit trail's hand-off action (it outlives the click). */
 function HandoffReference({ caseId }: { caseId: string }) {
   const audit = useAudit(caseId);
-  const handoff = audit.data?.human_actions.filter((a) => a.action === "approve_handoff").at(-1);
+  // The latest submission: the first hand-off, or a resubmission after the insurer pended it.
+  const handoff = audit.data?.human_actions
+    .filter((a) => a.action === "approve_handoff" || a.action === "resubmit")
+    .at(-1);
   const reference = handoff?.details["reference"];
   if (typeof reference !== "string") return null;
+  const verb = handoff?.action === "resubmit" ? "Resubmitted" : "Handed off";
   return (
     <p className="flex items-center gap-2 text-sm text-emerald-800">
-      <CheckCircle2 className="size-4" aria-hidden /> Handed off by {handoff?.actor}. CoverMyMeds reference {reference}
+      <CheckCircle2 className="size-4" aria-hidden /> {verb} by {handoff?.actor}. CoverMyMeds reference {reference}
     </p>
   );
 }
@@ -173,6 +178,38 @@ function Resolve({ c }: { c: CaseDetail }) {
   );
 }
 
+function Resubmit({ c }: { c: CaseDetail }) {
+  const resubmit = useResubmit(c.id);
+  const [information, setInformation] = useState("");
+  return (
+    <div className="space-y-3">
+      <HandoffReference caseId={c.id} />
+      <Muted className="block">
+        The insurer paused the request and asked for more information. Add it here and resubmit; the same checks as the
+        first hand-off apply.
+      </Muted>
+      <div className="space-y-1">
+        <Label htmlFor="resubmit-information">Information for the insurer</Label>
+        <Textarea
+          id="resubmit-information"
+          value={information}
+          required
+          maxLength={2000}
+          onChange={(e) => setInformation(e.target.value)}
+        />
+      </div>
+      <Button
+        disabled={!information.trim() || resubmit.isPending}
+        onClick={() => resubmit.mutate(information.trim())}
+      >
+        <Send aria-hidden /> Resubmit to CoverMyMeds
+      </Button>
+      {resubmit.data?.reference && <p className="text-sm">Resubmitted. Reference {resubmit.data.reference}.</p>}
+      {resubmit.error && <ErrorAlert title="Couldn't resubmit" error={resubmit.error} />}
+    </div>
+  );
+}
+
 function RegimenChange({ c }: { c: CaseDetail }) {
   const scenarios = useScenarios();
   const change = useRegimenChange();
@@ -210,8 +247,7 @@ const NOTES: Partial<Record<CaseDetail["status"], string>> = {
   NO_PA_REQUIRED: "No drug on this order needs PA under this plan. Nothing to send.",
   NOT_MET: "The criteria aren't met. A note for the care team, with alternatives, is in the Outbox.",
   DENIED: "The insurer denied the PA request. Consider a peer-to-peer review or an appeal.",
-  PENDED:
-    "The insurer asked for more information. Resubmitting with it happens in CoverMyMeds; the prototype doesn't build resubmission.",  DRIFT_DETECTED:
+  DRIFT_DETECTED:
     "The regimen changed after approval and the approval no longer covers it. The new regimen has its own case in the queue.",
 };
 
@@ -219,13 +255,7 @@ export function ActionsPanel({ c }: { c: CaseDetail }) {
   let body;
   if (c.status === "READY_FOR_REVIEW") body = <Handoff c={c} />;
   else if (c.status === "SUBMITTED") body = <InsurerDecision c={c} />;
-  else if (c.status === "PENDED")
-    body = (
-      <div className="space-y-3">
-        <HandoffReference caseId={c.id} />
-        <Muted className="block">{NOTES.PENDED}</Muted>
-      </div>
-    );
+  else if (c.status === "PENDED") body = <Resubmit c={c} />;
   else if (c.status === "NEEDS_DOCS") body = <DocsReceived c={c} />;
   else if (c.status === "NEEDS_HUMAN_REVIEW") body = <Resolve c={c} />;
   else if (c.status === "APPROVED") body = <RegimenChange c={c} />;

@@ -5,7 +5,12 @@ import queue from "@/test/fixtures/queue.json";
 import { renderApp } from "@/test/render";
 
 const demo1 = queue.find((c) => c.products.includes("Keytruda") && c.status === "READY_FOR_REVIEW")!;
-const unreviewed = queue.find((c) => c.used_unreviewed_criteria)!;
+// The committed criteria are signed off, so no recorded case used unreviewed ones:
+// derive one (the demo switch's tagging path, D14).
+const needsDocs = queue.find((c) => c.status === "NEEDS_DOCS")!;
+const withUnreviewed = copy(queue).map((c) =>
+  c.id === needsDocs.id ? { ...c, used_unreviewed_criteria: true } : c,
+);
 const rowName = (id: string) => new RegExp(id);
 
 describe("work queue", () => {
@@ -21,10 +26,12 @@ describe("work queue", () => {
   });
 
   it("marks a case that used unreviewed criteria", async () => {
-    renderApp("#/", { "GET /cases": queue });
-    const row = await screen.findByRole("row", { name: rowName(unreviewed.id) });
+    renderApp("#/", { "GET /cases": withUnreviewed });
+    const row = await screen.findByRole("row", { name: rowName(needsDocs.id) });
     expect(within(row).getByText("Needs documents")).toBeInTheDocument();
     expect(within(row).getByText(/unreviewed criteria/i)).toBeInTheDocument();
+    const normal = screen.getByRole("row", { name: rowName(demo1.id) });
+    expect(within(normal).queryByText(/unreviewed criteria/i)).not.toBeInTheDocument();
   });
 
   it("shows a case with no confidence yet as a dash, not 'null'", async () => {

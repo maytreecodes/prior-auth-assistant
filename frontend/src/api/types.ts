@@ -66,6 +66,8 @@ export type CriterionResult = {
   verification_note: string | null;
   nccn_confirmed_by: string | null;
   nccn_confirmed_at: string | null;
+  /** The reviewer's note on this criterion, shown with the result (not a policy quote). */
+  caution: string | null;
 };
 
 export type CaseDrug = {
@@ -173,6 +175,10 @@ export type CoverageRow = {
 export type Scenario = {
   id: string;
   title: string;
+  /** The first condition on the chart (demo cards). */
+  cancer: string | null;
+  /** What the demo should show, in plain words; null for non-demo patients. */
+  expected_path: string | null;
   patient_id: string;
   payer: string;
   plan: string;

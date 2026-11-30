@@ -12,7 +12,7 @@
   "confidence_score": null,
   "reasons": [
     "seeded approval (test data)",
-    "drift: J9206 needs PA and is not covered by the existing approval (replaces J9263) \u2014 \"Adding a new injectable chemotherapy drug, colony stimulating factor, antiemetic or denosumab to a regimen will require new authorization.\""
+    "drift: J9206 needs PA and is not covered by the existing approval; stopped J9263 \u2014 \"Adding a new injectable chemotherapy drug, colony stimulating factor, antiemetic or denosumab to a regimen will require new authorization.\""
   ],
   "used_unreviewed_criteria": false,
   "unconfirmed_stand_ins": 0,

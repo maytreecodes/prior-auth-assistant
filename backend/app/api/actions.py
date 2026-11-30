@@ -1,5 +1,6 @@
-"""Coordinator actions (design §12): NCCN confirmation, handoff, simulated decision, sending a
-draft, documents received, resolving a human-review case. Every action needs an acting user."""
+"""Coordinator actions (design §12): NCCN confirmation, handoff, resubmitting a pended request,
+simulated decision, sending a draft, documents received, resolving a human-review case. Every
+action needs an acting user."""
 
 from collections.abc import Callable
 from typing import Literal
@@ -13,6 +14,9 @@ from app.domain.state_machine import CaseStatus
 
 router = APIRouter()
 
+# Free text a person must actually fill in: surrounding spaces are dropped before the length check.
+TEXT_CONFIG = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
 
 class NccnConfirmation(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -25,9 +29,14 @@ class Decision(BaseModel):
 
 
 class Resolution(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = TEXT_CONFIG
     to: Literal["CHECKING", "READY_FOR_REVIEW", "NOT_MET"]
     reason: str = Field(min_length=1, max_length=1000)
+
+
+class Resubmission(BaseModel):
+    model_config = TEXT_CONFIG
+    additional_information: str = Field(min_length=1, max_length=2000)
 
 
 class ActionResult(BaseModel):
@@ -58,6 +67,23 @@ def approve_handoff(
     state = request.app.state
     reference = _run(
         actions.approve_handoff, engine, case_id, user.id, state.submitter, state.chart
+    )
+    return ActionResult(status="SUBMITTED", reference=reference)
+
+
+@router.post("/cases/{case_id}/resubmit")
+def resubmit(
+    case_id: str, body: Resubmission, engine: EngineDep, user: UserDep, request: Request
+) -> ActionResult:
+    state = request.app.state
+    reference = _run(
+        actions.resubmit_pended,
+        engine,
+        case_id,
+        body.additional_information,
+        user.id,
+        state.submitter,
+        state.chart,
     )
     return ActionResult(status="SUBMITTED", reference=reference)
 

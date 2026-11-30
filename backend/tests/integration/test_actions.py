@@ -14,7 +14,7 @@ from app.worker.loop import process_next_job
 from app.workflow.deps import WorkflowDeps
 from tests.integration.test_api import ME
 from tests.integration.test_case_flow import DEMO1
-from tests.workflow.conftest import Harness, Verdict, order, reviewed_criteria_copy, verdicts
+from tests.workflow.conftest import Harness, Verdict, order, unsigned_criteria_dir, verdicts
 
 pytestmark = pytest.mark.integration
 OTHER = {"X-Acting-User": "sam-coordinator"}
@@ -37,8 +37,8 @@ def _case(
 ) -> str:
     case_id: str = client.post("/events/ehr-order", json=order(case), headers=ME).json()["case_id"]
     harness = Harness(FakeLlm(script))  # type: ignore[arg-type]
-    if reviewed:
-        harness.reviewed_dir = reviewed_criteria_copy(tmp_path / "criteria")
+    if not reviewed:  # the committed criteria are signed off; test the unsigned path on a copy
+        harness.criteria_dir = unsigned_criteria_dir(tmp_path / "criteria")
     deps = WorkflowDeps(**{**harness.deps().__dict__, "recorder": DbRecorder(engine)})
     assert process_next_job(engine, lambda: deps)
     return case_id
@@ -197,13 +197,21 @@ def test_denied_or_pended_decisions(
         assert conn.execute(text("SELECT count(*) FROM approvals")).scalar_one() == 0
 
 
-def test_a_pended_case_can_be_resubmitted_by_a_person(
+def test_a_pended_case_cannot_be_handed_off_again_only_resubmitted(
     client: TestClient, engine: Engine, tmp_path: Path
 ) -> None:
+    # AC2: approve-handoff only from Ready for review. A Pended case goes back through
+    # /resubmit (AC8), which requires the additional information the insurer asked for.
     case_id = _submitted(client, engine, tmp_path)
     client.post(f"/cases/{case_id}/simulate-decision", json={"decision": "PENDED"}, headers=ME)
-    assert client.post(f"/cases/{case_id}/approve-handoff", headers=ME).status_code == 200
-    assert client.get(f"/cases/{case_id}").json()["status"] == "SUBMITTED"
+    with engine.connect() as conn:
+        before = int(conn.execute(text("SELECT count(*) FROM submissions")).scalar_one())
+    r = client.post(f"/cases/{case_id}/approve-handoff", headers=ME)
+    assert r.status_code == 409
+    assert "resubmit" in r.json()["detail"]
+    assert client.get(f"/cases/{case_id}").json()["status"] == "PENDED"
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM submissions")).scalar_one() == before
 
 
 def test_decision_only_from_submitted_and_only_known_values(
@@ -353,7 +361,6 @@ def test_docs_received_rerun_settles_the_case_and_needs_fresh_nccn_boxes(
     )
     client.post(f"/cases/{case_id}/docs-received", headers=ME)
     harness = Harness(FakeLlm({"criterion_eval": [verdicts(DEMO2)], "doc_request": [DRAFT]}))  # type: ignore[arg-type]
-    harness.reviewed_dir = reviewed_criteria_copy(tmp_path / "criteria2")
     deps = WorkflowDeps(**{**harness.deps().__dict__, "recorder": DbRecorder(engine)})
     assert process_next_job(engine, lambda: deps)
     assert client.get(f"/cases/{case_id}").json()["status"] == "NEEDS_DOCS"
@@ -398,3 +405,213 @@ def test_a_draft_can_only_be_sent_while_its_case_still_needs_it(
     client.post(f"/cases/{case_id}/docs-received", headers=ME)  # case moved on to CHECKING
     r = client.post(f"/outbox/{draft['id']}/send", headers=ME)
     assert r.status_code == 409
+
+
+# ---- AC8: resubmit a Pended case with more information (design §8)
+
+MORE = {"additional_information": "Attached the pathology addendum the insurer asked for."}
+
+
+def _submission_count(engine: Engine) -> int:
+    with engine.connect() as conn:
+        return int(conn.execute(text("SELECT count(*) FROM submissions")).scalar_one())
+
+
+def _pended(client: TestClient, engine: Engine, tmp_path: Path) -> tuple[str, str]:
+    """demo-1 handed off, then pended by the (simulated) insurer. Returns (case id, reference)."""
+    case_id = _case(client, engine, tmp_path, "demo-1", {"criterion_eval": [verdicts(DEMO1)]})
+    handoff = client.post(f"/cases/{case_id}/approve-handoff", headers=ME)
+    assert handoff.status_code == 200
+    pend = client.post(
+        f"/cases/{case_id}/simulate-decision", json={"decision": "PENDED"}, headers=ME
+    )
+    assert pend.json()["status"] == "PENDED"
+    return case_id, handoff.json()["reference"]
+
+
+def _assert_refused_and_nothing_sent(
+    client: TestClient, engine: Engine, case_id: str, status: str, before: int
+) -> None:
+    assert client.get(f"/cases/{case_id}").json()["status"] == status
+    assert _submission_count(engine) == before
+    actions = [a["action"] for a in client.get(f"/cases/{case_id}/audit").json()["human_actions"]]
+    assert "resubmit" not in actions
+
+
+def test_ac8_resubmit_moves_a_pended_case_back_to_submitted(
+    client: TestClient, engine: Engine, tmp_path: Path
+) -> None:
+    case_id, first_reference = _pended(client, engine, tmp_path)
+    r = client.post(f"/cases/{case_id}/resubmit", json=MORE, headers=ME)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "SUBMITTED"
+    assert body["reference"].startswith("CMM-")
+    assert body["reference"] != first_reference
+    assert client.get(f"/cases/{case_id}").json()["status"] == "SUBMITTED"
+
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT reference, packet, submitted_by FROM submissions"
+                " WHERE case_id = :c ORDER BY id"
+            ),
+            {"c": case_id},
+        ).all()
+    assert [row.reference for row in rows] == [first_reference, body["reference"]]
+    newest = rows[-1]
+    assert newest.submitted_by == "maitri"
+    assert newest.packet["additional_information"] == MORE["additional_information"]
+    assert newest.packet["plan"]["plan_id"] == "aetna-commercial"  # the same verified packet
+
+    audit = client.get(f"/cases/{case_id}/audit").json()
+    last = audit["transitions"][-1]
+    assert (last["from_status"], last["to_status"], last["actor"]) == (
+        "PENDED",
+        "SUBMITTED",
+        "maitri",
+    )
+    assert "resubmitted" in last["reason"]
+    resubmits = [a for a in audit["human_actions"] if a["action"] == "resubmit"]
+    assert len(resubmits) == 1 and resubmits[0]["actor"] == "maitri"
+
+
+def test_ac8_resubmit_is_refused_while_an_nccn_box_is_unticked(
+    client: TestClient, engine: Engine, tmp_path: Path
+) -> None:
+    case_id = _case(client, engine, tmp_path, "g14-uhc-mvasi", {"criterion_eval": [verdicts(G14)]})
+    (stand_in,) = _stand_ins(client, case_id)
+    client.post(
+        f"/cases/{case_id}/nccn-confirmations", json={"result_id": stand_in["id"]}, headers=ME
+    )
+    assert client.post(f"/cases/{case_id}/approve-handoff", headers=ME).status_code == 200
+    client.post(f"/cases/{case_id}/simulate-decision", json={"decision": "PENDED"}, headers=ME)
+    with engine.begin() as conn:  # the confirmation is gone (e.g. withdrawn)
+        conn.execute(
+            text("UPDATE criterion_results SET nccn_confirmed_by = NULL, nccn_confirmed_at = NULL")
+        )
+    before = _submission_count(engine)
+    r = client.post(f"/cases/{case_id}/resubmit", json=MORE, headers=ME)
+    assert r.status_code == 409
+    assert "NCCN" in r.json()["detail"]
+    _assert_refused_and_nothing_sent(client, engine, case_id, "PENDED", before)
+
+
+def test_ac8_resubmit_is_refused_for_unreviewed_criteria_d14(
+    client: TestClient, engine: Engine, tmp_path: Path
+) -> None:
+    case_id, _ = _pended(client, engine, tmp_path)
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE cases SET used_unreviewed_criteria = true WHERE id = :c"), {"c": case_id}
+        )
+    before = _submission_count(engine)
+    r = client.post(f"/cases/{case_id}/resubmit", json=MORE, headers=ME)
+    assert r.status_code == 409
+    assert "unreviewed" in r.json()["detail"]
+    _assert_refused_and_nothing_sent(client, engine, case_id, "PENDED", before)
+
+
+def test_ac8_resubmit_is_refused_when_a_result_is_not_met_and_verified(
+    client: TestClient, engine: Engine, tmp_path: Path
+) -> None:
+    case_id, _ = _pended(client, engine, tmp_path)
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE criterion_results SET verified = false WHERE criterion_id = :c"),
+            {"c": "II.U.1-drivers"},
+        )
+    before = _submission_count(engine)
+    r = client.post(f"/cases/{case_id}/resubmit", json=MORE, headers=ME)
+    assert r.status_code == 409
+    assert "II.U.1-drivers" in r.json()["detail"]
+    _assert_refused_and_nothing_sent(client, engine, case_id, "PENDED", before)
+
+
+@pytest.mark.parametrize("state", ["READY_FOR_REVIEW", "SUBMITTED", "APPROVED"])
+def test_ac8_resubmit_only_from_pended(
+    client: TestClient, engine: Engine, tmp_path: Path, state: str
+) -> None:
+    case_id = _case(client, engine, tmp_path, "demo-1", {"criterion_eval": [verdicts(DEMO1)]})
+    if state != "READY_FOR_REVIEW":
+        assert client.post(f"/cases/{case_id}/approve-handoff", headers=ME).status_code == 200
+    if state == "APPROVED":
+        client.post(
+            f"/cases/{case_id}/simulate-decision", json={"decision": "APPROVED"}, headers=ME
+        )
+    assert client.get(f"/cases/{case_id}").json()["status"] == state
+    before = _submission_count(engine)
+    r = client.post(f"/cases/{case_id}/resubmit", json=MORE, headers=ME)
+    assert r.status_code == 409
+    assert r.json()["detail"]
+    _assert_refused_and_nothing_sent(client, engine, case_id, state, before)
+
+
+def test_ac8_a_second_resubmit_is_refused(
+    client: TestClient, engine: Engine, tmp_path: Path
+) -> None:
+    case_id, _ = _pended(client, engine, tmp_path)
+    assert client.post(f"/cases/{case_id}/resubmit", json=MORE, headers=ME).status_code == 200
+    before = _submission_count(engine)
+    assert client.post(f"/cases/{case_id}/resubmit", json=MORE, headers=ME).status_code == 409
+    assert _submission_count(engine) == before
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"additional_information": ""},
+        {"additional_information": "   "},
+        {"additional_information": "x" * 2001},
+        {"additional_information": 42},
+        {**MORE, "auto_submit": True},
+    ],
+    ids=["missing", "empty", "whitespace-only", "too-long", "not-text", "extra-field"],
+)
+def test_ac8_resubmit_needs_valid_additional_information(
+    client: TestClient, engine: Engine, tmp_path: Path, body: dict[str, Any]
+) -> None:
+    case_id, _ = _pended(client, engine, tmp_path)
+    before = _submission_count(engine)
+    assert client.post(f"/cases/{case_id}/resubmit", json=body, headers=ME).status_code == 422
+    _assert_refused_and_nothing_sent(client, engine, case_id, "PENDED", before)
+
+
+def test_ac8_resubmit_accepts_the_longest_allowed_text(
+    client: TestClient, engine: Engine, tmp_path: Path
+) -> None:
+    case_id, _ = _pended(client, engine, tmp_path)
+    body = {"additional_information": "x" * 2000}
+    assert client.post(f"/cases/{case_id}/resubmit", json=body, headers=ME).status_code == 200
+
+
+def test_ac8_resubmit_needs_a_known_acting_user(
+    client: TestClient, engine: Engine, tmp_path: Path
+) -> None:
+    case_id, _ = _pended(client, engine, tmp_path)
+    before = _submission_count(engine)
+    assert client.post(f"/cases/{case_id}/resubmit", json=MORE).status_code == 401
+    assert (
+        client.post(
+            f"/cases/{case_id}/resubmit", json=MORE, headers={"X-Acting-User": "x"}
+        ).status_code
+        == 403
+    )
+    _assert_refused_and_nothing_sent(client, engine, case_id, "PENDED", before)
+
+
+def test_ac8_resubmit_of_an_unknown_case_is_404(client: TestClient) -> None:
+    assert client.post("/cases/case-nope/resubmit", json=MORE, headers=ME).status_code == 404
+
+
+@pytest.mark.parametrize("reason", ["", "   "], ids=["empty", "whitespace-only"])
+def test_resolve_needs_a_real_reason(
+    client: TestClient, engine: Engine, tmp_path: Path, reason: str
+) -> None:
+    case_id = _case(client, engine, tmp_path, "g9-unsupported-payer", {})
+    r = client.post(
+        f"/cases/{case_id}/resolve", json={"to": "NOT_MET", "reason": reason}, headers=ME
+    )
+    assert r.status_code == 422
+    assert client.get(f"/cases/{case_id}").json()["status"] == "NEEDS_HUMAN_REVIEW"

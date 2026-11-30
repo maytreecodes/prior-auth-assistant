@@ -28,7 +28,14 @@ function ScenarioCard({ scenario, onSend, busy }: { scenario: Scenario; onSend: 
         <div className="text-sm font-medium">{scenario.title}</div>
         <Muted className="text-xs">
           {payerName(scenario.payer)} · {scenario.plan}
+          {scenario.cancer && <> · {scenario.cancer}</>}
         </Muted>
+        {scenario.expected_path && (
+          <div className="text-xs">
+            <span className="font-medium">Expected: </span>
+            {scenario.expected_path}
+          </div>
+        )}
       </div>
       <SimulationButton size="sm" onClick={onSend} disabled={busy} aria-label={`Simulation: send order for ${scenario.id}`}>
         Send order

@@ -15,7 +15,7 @@ from typing import Any
 from sqlalchemy import Engine, bindparam, text
 
 from app.ports.embeddings import Embedder
-from app.ports.policy import PolicyChunk, RetrievedChunk
+from app.ports.policy import PolicyChunk, PolicyDocumentInfo, RetrievedChunk
 
 RRF_K = 60
 
@@ -45,15 +45,29 @@ _CHUNKS_SQL = text(
 ).bindparams(bindparam("ids", expanding=True))
 
 
+_DOCUMENT_CHUNKS_SQL = text(
+    "SELECT c.id, c.document_id, c.section, c.page, c.text FROM policy_chunks c"
+    " JOIN policy_documents d ON d.id = c.document_id AND d.status = 'current'"
+    " WHERE c.document_id = :doc ORDER BY c.seq"
+)
+_DOCUMENT_INFO_SQL = text(
+    "SELECT id, version, url, retrieved FROM policy_documents"
+    " WHERE id = :doc AND status = 'current'"
+)
+
+
 def _vector_literal(vector: Sequence[float]) -> str:
     return "[" + ",".join(f"{x:.7f}" for x in vector) + "]"
 
 
 class PgPolicyRetriever:
+    """Hybrid search plus document reads. `embedder` may be None for a caller that only reads
+    a document's chunks (the case workflow), so the embedding model isn't loaded there."""
+
     def __init__(
         self,
         engine: Engine,
-        embedder: Embedder,
+        embedder: Embedder | None,
         *,
         min_similarity: float,
         candidates: int = 20,
@@ -75,6 +89,8 @@ class PgPolicyRetriever:
     ) -> list[RetrievedChunk]:
         if not query.strip():
             return []
+        if self._embedder is None:
+            raise RuntimeError("PgPolicyRetriever.search needs an embedder")
         params: dict[str, Any] = {
             "docs": list(document_ids) if document_ids is not None else None,
             "n": self._candidates,
@@ -114,3 +130,15 @@ class PgPolicyRetriever:
 
     def get_chunk(self, chunk_id: str) -> PolicyChunk | None:
         return self._load([chunk_id]).get(chunk_id)
+
+    def document_chunks(self, document_id: str) -> list[PolicyChunk]:
+        with self._engine.connect() as conn:
+            rows = conn.execute(_DOCUMENT_CHUNKS_SQL, {"doc": document_id}).all()
+        return [PolicyChunk(r.id, r.document_id, r.section, r.page, r.text) for r in rows]
+
+    def document_info(self, document_id: str) -> PolicyDocumentInfo | None:
+        with self._engine.connect() as conn:
+            row = conn.execute(_DOCUMENT_INFO_SQL, {"doc": document_id}).first()
+        if row is None:
+            return None
+        return PolicyDocumentInfo(row.id, row.version, row.url, row.retrieved)

@@ -12,6 +12,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.config import REPO_ROOT
+from app.domain.criteria import CriteriaSet
 
 DEFAULT_CATALOG_PATH = REPO_ROOT / "config" / "payers.yaml"
 HCPCS_PATTERN = re.compile(r"^[A-Z]\d{4}$")
@@ -60,12 +61,16 @@ class Drug(_Strict):
     drug_class: str
     role: Literal["target", "backbone"]
     products: tuple[Product, ...] = Field(min_length=1)
+    # The medicine itself, when one molecule is split into several catalog drugs (Keytruda and
+    # Keytruda Qlex are both pembrolizumab). Unset → the drug id. Drift uses it to tell a new
+    # product code for the same medicine from a new drug.
+    molecule: str | None = None
 
 
 class Document(_Strict):
     id: str
     file: str
-    doc_type: Literal["criteria_policy", "pa_list", "cms_page", "fda_label"]
+    doc_type: Literal["criteria_policy", "pa_list", "cms_page", "fda_label", "preferred_drug_list"]
     format: Literal["html", "pdf", "spl_xml"]
     payer: str | None = None
     exclude_sections: tuple[str, ...] = ()
@@ -103,6 +108,21 @@ class Catalog(_Strict):
     def document(self, document_id: str) -> Document:
         return next(d for d in self.documents if d.id == document_id)
 
+    def citable_by(self, document_id: str, payer: str) -> bool:
+        """A criterion's `document` must be the same payer's own policy or preferred-drug list,
+        never an FDA label (those are `fda_label_ref` stand-ins) or another payer's document."""
+        doc = next((d for d in self.documents if d.id == document_id), None)
+        return (
+            doc is not None
+            and doc.payer == payer
+            and doc.doc_type in ("criteria_policy", "preferred_drug_list")
+        )
+
+    def uncitable_documents(self, criteria: CriteriaSet) -> list[str]:
+        """The `document:` ids in a criteria file that it may not cite (see `citable_by`)."""
+        cited = {c.document for c in criteria.all_criteria() if c.document}
+        return sorted(d for d in cited if not self.citable_by(d, criteria.payer))
+
     def drug_for_code(self, code: str) -> Drug | None:
         normalised = code.strip().upper()
         return next((d for d in self.drugs for p in d.products if p.hcpcs == normalised), None)
@@ -110,6 +130,10 @@ class Catalog(_Strict):
     def product_for_code(self, code: str) -> Product | None:
         normalised = code.strip().upper()
         return next((p for d in self.drugs for p in d.products if p.hcpcs == normalised), None)
+
+    def molecule_by_code(self) -> dict[str, str]:
+        """Every product's HCPCS code → its molecule (or its drug id when no molecule is set)."""
+        return {p.hcpcs: d.molecule or d.id for d in self.drugs for p in d.products}
 
     def covering_document(self, plan_id: str, drug_id: str) -> str | None:
         return next(

@@ -3,260 +3,851 @@
 | | |
 |---|---|
 | Phase | `03-build`, started 2026-11-29 |
-| Source | [02-design.md §19](02-design.md#19-build-plan-outline-becomes-docs03-tasksmd-at-the-start-of-the-build) (approved) |
-| Author | Claude. Maitri decides; anything here that goes beyond the approved design is marked **Proposal**. |
+| Source | [01-prd.md](01-prd.md) and [02-design.md](02-design.md) (both approved). The order follows [design §19](02-design.md#19-build-plan-outline-becomes-docs03-tasksmd-at-the-start-of-the-build). |
+| Author | Claude. Maitri decides. Anything that goes beyond the approved PRD or design is marked **Proposal**. |
+| Format | Rewritten 2026-11-29 after Maitri's PR #6 review: each task is a user story with acceptance criteria and a clear meaning of done. Written as the **pre-build specification**, using only the PRD and design, so it can later be compared with what was actually built. |
 
-**How each task is run (TDD, CLAUDE.md):**
-1. The test cases below are written first and run **red**. The failing run goes in the journal entry.
-2. The smallest code that passes is written (**green**), then cleaned up (**refactor**).
-3. The `reviewer` subagent reviews the diff. Findings and fixes go in the journal and the PR.
-4. Commit, push `feat/NN-*`, open the PR on top of the previous one, and update [REVIEW_QUEUE.md](REVIEW_QUEUE.md).
+## How to read a task
 
-**Edge cases every task covers where relevant:** empty or missing input · invalid input at boundaries · unsupported payer/drug/code · duplicate events · fail-safe paths (parse failure, failed citation check → Unknown / `NEEDS_HUMAN_REVIEW`).
+Each task is written the way a tech lead and a business analyst would write it together:
 
-**One PR per task.** Branch `feat/NN-<name>` starts from the previous task's branch.
+| Part | What it says |
+|---|---|
+| **User story** | *As a ‹role›, I want ‹capability›, so that ‹benefit›.* Technical groundwork is written as an **enabler story** for the people who build and run the system. |
+| **Business context** | Why it matters, with the PRD requirement (FR-n), design decision (Dn) and demo or golden case it serves |
+| **Scope** | **In** is what this task delivers. **Out** is what it deliberately doesn't, and where that work lives instead. |
+| **Acceptance criteria (AC)** | Numbered *Given / When / Then* statements, each checkable from outside the code |
+| **Test cases** | Written and run **red** before any code, grouped under the AC they prove, edge cases included |
+| **Done when** | What someone can see or do once the task is finished |
+| **Depends on** | The earlier tasks it needs |
+
+**Roles used in the stories** (PRD §3):
+- **PA coordinator:** revenue-cycle staff and the primary user. Works the queue, reviews cases, approves hand-offs and sends document requests.
+- **Care team:** the oncologist and nurse. In v1 they only receive notifications.
+- **Clinical reviewer:** Maitri. Reviews the extracted policy criteria before the system may use them.
+- **Compliance reviewer:** anyone who later asks "why did the system do that?" and needs the audit trail to answer it.
+- **Delivery team:** the people who build, test and run the system. Used for enabler stories.
+
+## Definition of Done (applies to every task)
+
+A task is done only when **all** of these are true:
+1. **Acceptance criteria proven.** Every AC is covered by at least one automated test that passes.
+2. **Test-first evidence.** The tests were written first and seen failing for the expected reason, and that red run is recorded in the journal entry (CLAUDE.md TDD).
+3. **Edge cases covered where relevant:**
+   - empty or missing input
+   - invalid input at boundaries
+   - unsupported payer, drug or code
+   - duplicate events
+   - the fail-safe paths: parse failure, failed citation check → Unknown / `NEEDS_HUMAN_REVIEW`
+4. **Checks green.** `scripts/check.ps1` / `scripts/check.sh` pass locally (lint, typecheck, unit and integration tests), and CI is green on the PR.
+5. **Independent review.** The `reviewer` subagent reviewed the diff, and its findings are fixed or logged with a reason.
+6. **Guardrails held:**
+   - no real PHI anywhere
+   - no secrets in code, logs or output
+   - no real payer, EHR or email calls
+   - the LLM is used only through the port, with `FakeLlm` in tests
+7. **Trail left:**
+   - a `docs/BUILD_JOURNAL.md` entry
+   - `docs/REVIEW_QUEUE.md` updated
+   - one commit with the Co-Authored-By trailer
+   - the `feat/NN-*` branch pushed
+   - the PR opened on top of the previous one, with a "Needs Maitri's attention" section
+8. **Docs current.** README setup or run steps are updated if they changed, and config and prompts are versioned.
+
+**Delivery:** one PR per task. Branch `feat/NN-<name>` starts from the previous task's branch (D13). Only Maitri merges.
 
 ---
 
-## Task 1 — Project skeleton + CI (`feat/01-skeleton`)
+## Task 1 — Project skeleton, configuration, logging and CI (`feat/01-skeleton`)
 
-uv project in `backend/`, FastAPI app, Docker Postgres + pgvector, Alembic, config loading, structured logging with `GET /logs`, a check script, GitHub Actions CI.
+**User story:** As the **delivery team**, I want a running backend skeleton with typed configuration, safe structured logging, a database with migrations, and one check command that CI also runs, so that every later feature is built on a base that is safe by default and checked on every change.
 
-**Tests first**
-- Config
-  - loads `config/settings.yaml` and env vars into a typed `Settings`
-  - `demo_allow_unreviewed_criteria` defaults to **false**; `"true"` / `"1"` turn it on; a garbage value is rejected
-  - `auto_submit` defaults to false
-  - a missing settings file → a clear error, not a crash with a stack of `None`s
-  - an invalid threshold (e.g. `high` < `medium`, or > 1) is rejected
-  - API keys are never included in `repr()` / log output of `Settings`
-- Logging
-  - each line is JSON with `case_id` (null when there is none), level, event, timestamp
-  - a PHI-like field (`name`, `note_text`, `birth_date`) passed to the logger is dropped (redaction filter)
-- `GET /logs`
+**Business context:** CLAUDE.md production-minded design (config over code, secrets from env vars, no PHI in logs, observability). Design D1, D12, D13, D14 and §14. The demo switch must exist from day one so it can't be bolted on unsafely later.
+
+**Scope**
+- **In:**
+  - uv project in `backend/` with a FastAPI app
+  - Docker Postgres + pgvector, and Alembic
+  - `config/settings.yaml` + env loading into typed `Settings`, including `DEMO_ALLOW_UNREVIEWED_CRITERIA` and `auto_submit`
+  - structlog JSON logs with PHI redaction
+  - `GET /health` and `GET /logs`
+  - `scripts/check.ps1` / `check.sh`
+  - GitHub Actions CI
+- **Out:**
+  - business tables (Tasks 3 and 8)
+  - LLM (Task 2)
+  - frontend (Task 12; the check script picks it up once it exists)
+
+**Acceptance criteria**
+1. **Typed settings.** *Given* `config/settings.yaml` and env vars, *when* the app starts, *then* settings load into a typed object. A missing file or an invalid value (a threshold outside 0–1, `high` below `medium`, a garbage boolean) stops startup with a clear message.
+2. **Safe defaults.** *Given* no override, *when* settings load, *then* `demo_allow_unreviewed_criteria` and `auto_submit` are **false**. `"true"` / `"1"` turn the demo switch on.
+3. **Secrets hidden.** *Given* API keys in env vars, *when* settings are printed or logged, *then* no key value appears.
+4. **Log lines.** *Given* any log call, *when* it's written, *then* it is one JSON line with timestamp, level, event and `case_id` (null if none), and PHI-like fields (`name`, `note_text`, `birth_date`) are dropped.
+5. **Logs endpoint.** *Given* the log file, *when* `GET /logs` is called with `case_id` / `level` / `since`, *then* matching lines come back. A missing or empty file gives `[]`, invalid filters give 422, malformed lines are skipped, and with `expose_logs_api: false` the endpoint is 404.
+6. **Health.** *Given* the database is up or down, *when* `GET /health` is called, *then* it returns 200 with `db: "up"` or `"down"`. The app still starts with the database down.
+7. **Migrations.** *Given* an empty database, *when* `alembic upgrade head` runs, *then* it succeeds and the `vector` extension exists.
+8. **One check command, also in CI.** *Given* a PR, *when* CI runs, *then* it runs the same checks as the local script (ruff, mypy, pytest), with no API keys needed.
+
+**Test cases**
+- AC1–3, config:
+  - loads YAML + env into `Settings`
+  - demo switch default false; `"true"` / `"1"` on; garbage rejected
+  - `auto_submit` default false
+  - missing settings file → clear error
+  - invalid thresholds rejected
+  - keys absent from `repr()` and log output
+- AC4, logging:
+  - JSON line shape, with `case_id` null when absent
+  - `name` / `note_text` / `birth_date` dropped
+- AC5, `GET /logs`:
   - filters by `case_id`, `level`, `since`
-  - empty / missing log file → `[]`, not 500
-  - an invalid `level` or `since` → 422
-  - a malformed line in the file is skipped, not fatal
-  - `expose_logs_api: false` → 404
-- `GET /health` → 200 with the DB status; DB down → 200 with `db: "down"` (the app still starts)
-- Alembic: `upgrade head` on an empty DB succeeds and creates the `vector` extension (integration test, Docker Postgres)
+  - empty or missing file → `[]`
+  - bad `level` / `since` → 422
+  - malformed line skipped
+  - disabled → 404
+- AC6: `/health` with the DB up → `up`; DB unreachable → 200 with `down`
+- AC7: `upgrade head` on an empty DB creates `vector` (integration, Docker Postgres)
+- AC8: CI workflow file runs the check script; a deliberately failing test makes it red (verified once by hand)
 
-**Done when:** `scripts/check.ps1` (Windows) and `scripts/check.sh` (CI) run ruff, mypy, pytest (+ frontend checks once the frontend exists) and pass; CI is green on the PR.
+**Done when:** a new developer can clone the repo, run `docker compose up -d db`, the migrations and the check script, and see everything green. `/health` and `/logs` answer, and CI is green on the PR.
+
+**Depends on:** Task 0 (guardrails, PR #5).
 
 ---
 
-## Task 2 — LLM adapter + provider smoke test + `FakeLlm` (`feat/02-llm-adapter`)
+## Task 2 — LLM adapter, provider choice and `FakeLlm` (`feat/02-llm-adapter`)
 
-`LlmClient` port, `OpenAICompatibleLlm` (NIM → OpenRouter → Ollama), `FakeLlm`, structured output with schema validation, reasoning stripping, failover, rate limiter. A smoke-test script picks the model per provider.
+**User story:** As the **delivery team**, I want one LLM adapter that talks to NIM, OpenRouter and Ollama, always returns schema-checked output or a safe failure, and has a scripted fake for tests, so that the agent never crashes or acts on malformed AI output, and tests stay free and repeatable.
 
-**Tests first**
-- Structured output
-  - valid JSON matching the schema → parsed model
-  - JSON wrapped in ```` ```json ```` fences → parsed
-  - reasoning text before the JSON (`<think>…</think>` or a free-text preamble) → stripped, then parsed
-  - invalid JSON → **one retry**, then a `ParseFailure` result (never an exception that crashes the workflow)
-  - JSON that fails the schema (missing field, wrong enum) → same retry-then-fail-safe
+**Business context:** PRD FR-7 (parse failure → retry once, then human review) and FR-13 (record model and prompt version). Design D6 and §10. The free providers have rate limits and leak reasoning text, so the adapter must absorb both.
+
+**Scope**
+- **In:**
+  - the `LlmClient` port and `OpenAICompatibleLlm`
+  - provider order NIM → OpenRouter → Ollama from config
+  - failover on 429 / 5xx / timeout only
+  - a rate limiter per provider
+  - structured output with Pydantic validation, reasoning stripping, and one retry then fail-safe
+  - versioned prompts loaded from `prompts/`
+  - `FakeLlm`
+  - a live smoke-test script that picks a model per provider
+- **Out:**
+  - the actual criterion-evaluation prompt (Task 8)
+  - embeddings (Task 3)
+  - any paid provider
+
+**Acceptance criteria**
+1. **Valid output parses.** *Given* a model reply, *when* it contains valid JSON for the requested schema (bare, inside code fences, or after reasoning text), *then* a validated object comes back.
+2. **Fail safe on bad output.** *Given* an invalid or empty reply, or JSON that fails the schema, *when* the call is made, *then* it is retried **once**, and if it fails again a `ParseFailure` result comes back. No exception reaches the workflow.
+3. **Failover on capacity errors only.** *Given* NIM returns 429, 5xx or times out, *when* a call is made, *then* OpenRouter is tried, then Ollama. The result records the provider and model actually used. A 400 or 401 is a config error: no failover, and a clear error.
+4. **All providers down.** *Given* every provider fails, *when* a call is made, *then* `ProviderUnavailable` comes back. A provider with no key configured is skipped (Ollama needs none).
+5. **Rate limits respected.** *Given* a per-provider limit, *when* more calls than the limit arrive within a minute, *then* the extra calls wait.
+6. **Versioned prompts.** *Given* `prompts/<id>.v<N>.md`, *when* a prompt is loaded, *then* its ID and version are available to the audit trail. A missing prompt is a clear error.
+7. **Scripted fake for tests.** *Given* a test, *when* it uses `FakeLlm`, *then* replies are scripted by prompt ID and calls are recorded. No network.
+8. **Models chosen by evidence.** *Given* live keys, *when* `scripts/llm_smoke.py` runs, *then* it reports JSON reliability and latency per provider and model. The chosen models are written to `config/settings.yaml` and the journal.
+
+**Test cases**
+- AC1:
+  - valid JSON → parsed
+  - fenced JSON → parsed
+  - `<think>…</think>` or a free-text preamble → stripped, then parsed
+- AC2:
+  - invalid JSON → one retry → `ParseFailure`
+  - schema failure (missing field, wrong enum) → same
   - empty reply → fail safe
-- Failover
-  - 429 / 5xx / timeout on NIM → OpenRouter is tried; the result records the provider and model actually used
-  - 400 / 401 on NIM → **no** failover (a config error, not a capacity error); a clear error
-  - all providers fail → a `ProviderUnavailable` result
-  - a provider with no API key configured is skipped (Ollama needs none)
-- Rate limiter: N+1 calls within a minute wait (tested with a fake clock)
-- `FakeLlm` returns scripted replies by prompt ID and records calls
-- Prompts load from `prompts/*.vN.md` with ID and version; a missing prompt file → clear error
+- AC3:
+  - 429 / 5xx / timeout → next provider, with the provider and model recorded
+  - 400 / 401 → no failover, clear error
+- AC4:
+  - all fail → `ProviderUnavailable`
+  - keyless provider skipped
+- AC5: N+1 calls within a minute wait (fake clock)
+- AC6: prompt ID and version loaded; missing file → clear error
+- AC7: `FakeLlm` scripted replies and call log
+- AC8: live only, not in CI; results recorded in the journal
 
-**Live (not in CI):** `scripts/llm_smoke.py` checks JSON reliability and latency per provider and writes the result to the journal. Models are then set in `config/settings.yaml`.
+**Done when:** the smoke test has picked a working free model for each provider (recorded in config and the journal), and every piece of code that needs an LLM can be unit-tested with `FakeLlm` and gets either a valid object or a safe failure.
 
----
-
-## Task 3 — Coverage registry + policy ingestion + hybrid retrieval (`feat/03-registry-rag`)
-
-Registry tables (§11), `config/payers.yaml`, `scripts/sync_registry.py`, `scripts/ingest_policies.py` (chunk by section, local embeddings, `tsvector`), `PgPolicyRetriever`. Also downloads the two planned sources (Aetna CPB 0890 HTML, DailyMed FDA labels) and records them in `data/sources.md`.
-
-**Tests first**
-- `payers.yaml` → registry rows; a drug code mapped to two different drugs → rejected; duplicate HCPCS within a drug → rejected
-- `sync_registry`
-  - refuses a document whose file hash doesn't match `data/sources.md`
-  - refuses a criteria file with `reviewed_by: null` (unless the demo switch is on, in which case the set is loaded and flagged `unreviewed`)
-  - running it twice gives the same rows (idempotent)
-  - a missing local policy file → the document is marked `missing`, others still load
-- Chunking
-  - splits by section heading, keeps page numbers, stable IDs `doc_id#section#page#n` (same input → same IDs)
-  - empty document → no chunks, a warning
-  - a very long section is split with overlap, IDs still stable
-- Retrieval (integration, Docker Postgres)
-  - an exact code query ("J9271", "MSI-H") finds the chunk via keyword search even when the vector score is low
-  - a paraphrased query finds the right section via vector search
-  - `get_chunk(id)` returns verbatim text; an unknown ID → `None`
-  - no match above the threshold → an empty list (used for "Not found in the policy", G7)
+**Depends on:** Task 1.
 
 ---
 
-## Task 4 — Criteria extraction → Maitri reviews (`feat/04-criteria`)
+## Task 3 — Coverage registry, policy ingestion and hybrid retrieval (`feat/03-registry-rag`)
 
-The `policy-analyst` subagent extracts `data/criteria/*.yaml` (Aetna CPB 0890, Aetna CPB 0685, UHC oncology medication policy) with verbatim quotes. `reviewed_by` stays **null**. `FileCriteriaStore` loads them.
+**User story:** As a **PA coordinator**, I want the system to know which insurer plans and drugs it supports and which version of which public policy it uses for each, and to find the exact policy wording, so that every answer cites a specific, current, unaltered policy document.
 
-**Tests first**
-- Schema: every criterion has `id`, `text`, `section`, `evidence_needed`; a missing field → file rejected
-- Every criterion `text` is found **verbatim** (after whitespace/case normalisation) in the ingested policy chunks — an automated check that the analyst didn't paraphrase or invent
-- `reviewed_by: null` → refused (`UnreviewedCriteria`); with the demo switch on → loaded and every result tagged `unreviewed_criteria`
-- `reviewed_by` set but `reviewed_on` missing → refused
-- Duplicate criterion IDs in one file → rejected
-- `applies_when` matching: picks the right indication for NSCLC nonsquamous + pemetrexed/platinum; no matching indication → `NoMatchingIndication` (→ Unknown, not a guess)
-- UHC diagnosis criterion has `defers_to: nccn` and an `fda_label_ref` that resolves to a committed FDA-label excerpt
+**Business context:**
+- PRD FR-3 and FR-4 (policy citations with section, page, version, as-of date); PRD §12 (public documents, with source and date).
+- Design D4, D7, §6.1–6.2 and §11: the coverage registry, hash-checked documents and hybrid search. Exact codes like "J9271" and "MSI-H" must be found by keyword, not only by meaning.
+- Golden case G7: the policy is silent → "Not found in the policy".
 
-**Needs Maitri:** check each criterion against its policy and set `reviewed_by` / `reviewed_on`. Claude never sets them.
+**Scope**
+- **In:**
+  - registry tables: payers, plans, drugs, drug codes, policy documents, coverage, criteria sets, PA rules
+  - `config/payers.yaml`
+  - `scripts/sync_registry.py` (hash check against `data/sources.md`; refuses unreviewed criteria unless the demo switch is on)
+  - `scripts/ingest_policies.py`: chunk by section with page numbers and stable IDs, local embeddings, Postgres full-text index
+  - `PgPolicyRetriever` with hybrid ranking
+  - the two planned new sources (Aetna CPB 0890 HTML, DailyMed FDA labels) downloaded and registered
+- **Out:**
+  - extracting criteria (Task 4)
+  - PA lists (Task 5)
+  - a policy-change monitor (production)
 
----
+**Acceptance criteria**
+1. **Registry loads, mistakes rejected.** *Given* `config/payers.yaml`, *when* the registry is synced, *then* the payers, plans, drugs and codes appear as rows. A code mapped to two drugs, or a duplicate code within a drug, is rejected.
+2. **Only matching documents used.** *Given* a policy file whose SHA-256 doesn't match `data/sources.md`, *when* sync runs, *then* that document is refused and the others still load. A missing local file is marked `missing`.
+3. **Unreviewed criteria refused.** *Given* a criteria file with `reviewed_by: null`, *when* sync runs, *then* it is refused. With the demo switch on, it is loaded and flagged `unreviewed`.
+4. **Sync is idempotent.** *Given* sync runs twice, *then* the rows are the same.
+5. **Stable chunks.** *Given* a policy document, *when* it is ingested, *then* it is split by section heading with page numbers kept, and each chunk gets a stable ID `doc_id#section#page#n`. Very long sections are split with overlap, and an empty document gives no chunks plus a warning.
+6. **Hybrid search.** *Given* a query with an exact code or term, *when* retrieval runs, *then* the chunk containing it is found by keyword, even when the vector score is low. A paraphrased query finds the right section by meaning.
+7. **Verbatim text and empty answers.** *Given* a chunk ID, *when* it is fetched, *then* the verbatim text comes back; an unknown ID returns none. *Given* nothing matches above the threshold, *then* an empty list comes back. This is the basis for "Not found in the policy".
 
-## Task 5 — PA requirement lists + `pa_requirements` logic (`feat/05-pa-requirements`)
+**Test cases**
+- AC1: YAML → rows; duplicate or conflicting codes rejected
+- AC2: hash mismatch refused; missing file → `missing`; others load
+- AC3: unreviewed refused; demo switch → loaded and flagged
+- AC4: second sync → identical rows
+- AC5:
+  - section split with page numbers; same input → same IDs
+  - long section with overlap keeps stable IDs
+  - empty document → warning, no chunks
+- AC6 (integration):
+  - "J9271" and "MSI-H" found by keyword
+  - a paraphrase finds the right section
+- AC7: `get_chunk` verbatim; unknown → `None`; below threshold → `[]`
 
-`data/pa-requirements/{aetna-commercial,uhc-commercial,medicare-traditional}.yaml` with citations to the public lists; `FilePaRequirements`; per-drug decision with UHC regimen bundling.
+**Done when:** after sync and ingest, the registry lists every supported payer × plan × drug with its policy document, version and retrieval date. A search for "J9271" or "MSI-H" returns the verbatim section from the right document.
 
-**Tests first**
-- Aetna: J9271, J9277, J9035, Q5107, Q5118 → PA required (cited); J9045 carboplatin, J9305 pemetrexed, J9263 oxaliplatin, J9190 fluorouracil, J0640 leucovorin → "No PA needed (not on Aetna precert list, updated 12/01/2026)"
-- Aetna branded backbone (G15, e.g. Pemfexy J9304) → PA required if the list names it; the test pins whatever the list actually says, with the quote
-- UHC: every J9000–J9999 and Q-code → required; J0640 → required by name; J-code outside the range (e.g. J1100) → not required; **bundle = regimen** so all drugs share one request
-- Traditional Medicare → no PA for every drug, cites the CMS initiatives page, **Medium** confidence (citation of absence)
-- Unsupported payer / plan type → `Unsupported` (→ `NEEDS_HUMAN_REVIEW`, G9)
-- Malformed code (`"J92"`, `""`, lower-case `"j9271"` normalised) handled at the boundary
-- Range boundaries: J9000 and J9999 included, J8999 excluded
-
----
-
-## Task 6 — Synthetic patients (`feat/06-patients`)
-
-`scripts/build_patients.py`: select ~15 adults from the Synthea sample, apply overlays, write `data/patients/build/`. `MockChart`, `MockEligibility`. **Time box: 2 hours**, fallback hand-written FHIR JSON (noted in the journal).
-
-**Tests first**
-- Same inputs → byte-identical output (deterministic)
-- Selection skips patients with another cancer, minors and deceased patients
-- Overlay replaces `Coverage` (exactly one active Coverage afterwards) and adds `Condition`, `Observation`s, `MedicationRequest`s, `DocumentReference`s
-- Every output bundle is valid FHIR R4 JSON (resource types and required fields); IDs are unique within a bundle
-- An overlay referencing a missing base patient → clear error
-- `MockChart.get(patient_id)` returns the bundle; unknown patient → `PatientNotFound`
-- `MockEligibility` returns payer, plan type, plan-in-program flag from `Coverage`; no Coverage → `Unsupported`
-- No real-looking PHI: names come from Synthea (synthetic), and a test asserts every bundle carries the Synthea synthetic marker / our `synthetic` tag
-
----
-
-## Task 7 — Domain logic: citations, confidence, routing, state machine (`feat/07-domain`)
-
-Plain typed functions in `app/domain/`.
-
-**Tests first**
-- Citation verifier (D10)
-  - quote found in the cited chunk (after whitespace/case normalisation) → verified
-  - quote not in the chunk, chunk ID unknown, FHIR resource ID unknown, field path wrong → **Unknown** with the reason
-  - empty quote → fails
-  - a "Met" with a policy citation but no chart citation → Unknown (FR-4)
-- Confidence (§9): structured-only → High; free-text note / FDA stand-in / citation of absence → Medium; parse retry / conflicting evidence / model self-rated low → Low; the model's self-rating only ever lowers; numeric score in 0–1; thresholds from config
-- Conflicting chart data (two EGFR results that disagree) → detected → Low → `NEEDS_HUMAN_REVIEW` (G8)
-- Routing priority: `NEEDS_HUMAN_REVIEW` > `NOT_MET` > `NEEDS_DOCS` > `READY_FOR_REVIEW` > `NO_PA_REQUIRED`, over all combinations of drug outcomes; empty drug list → `NEEDS_HUMAN_REVIEW`
-- Drug outcome rules: exclusion hit → NOT_MET; Missing evidence → NEEDS_DOCS; Unknown → NEEDS_HUMAN_REVIEW; FDA stand-in counts as met
-- State machine: every allowed transition in §8 succeeds and is recorded; every other transition raises; `READY_FOR_REVIEW → SUBMITTED` blocked while a stand-in is unconfirmed **or** the case used unreviewed criteria (D14)
-- Document-request recipient rule: outside-lab note → outside lab; referral note → referring provider; otherwise internal staff
+**Depends on:** Task 1.
 
 ---
 
-## Task 8 — LangGraph workflow + worker + jobs/idempotency (`feat/08-workflow`)
+## Task 4 — Policy criteria extracted for clinical review (`feat/04-criteria`)
 
-Case tables, the graph in `app/workflow/` (nodes call `domain/`), the jobs table and worker loop.
+**User story:** As the **clinical reviewer** (Maitri), I want each payer policy's coverage criteria extracted into a structured file, quoting the policy word for word, and refused by the system until I sign it off, so that the agent only ever checks patients against criteria a person has verified, never against wording the AI invented or paraphrased.
 
-**Tests first**
-- Each node with `FakeLlm`: demo cases 1–4 reach the expected status (Ready / Needs docs / Not met / No PA required)
-- `evaluate_criteria`: the output schema allows only criterion IDs from the reviewed list; an extra invented ID → dropped and logged (FR-5); parse failure twice → `NEEDS_HUMAN_REVIEW`
-- Unsupported payer (G9) and unsupported drug (G10) → `NEEDS_HUMAN_REVIEW` without calling the LLM
-- No drug needs PA → `NO_PA_REQUIRED` without calling the LLM
-- Policy silent (G7) → "Not found in the policy", no invented criterion
-- Idempotency (integration): the same `event_id` twice → one case, one job (G13); two workers racing → each job processed once (`SKIP LOCKED`)
-- A job that throws → `attempts` incremented, case → `NEEDS_HUMAN_REVIEW` after max attempts, never stuck in `CHECKING`
-- Every node writes an `agent_steps` row with provider, model, prompt ID/version (LLM nodes) and no raw PHI
+**Business context:** PRD FR-5 (never invent criteria) and FR-4a (the UHC → NCCN gap is covered by an FDA-label stand-in). Design D4, D5, D14 and §6.3. Human review of criteria is the main safety control on the AI's policy knowledge.
 
----
+**Scope**
+- **In:**
+  - the `policy-analyst` subagent extracts `data/criteria/*.yaml` for Aetna CPB 0890 (pembrolizumab), Aetna CPB 0685 (bevacizumab) and the UHC oncology medication policy (both drugs)
+  - every criterion has ID, verbatim text, section, page and evidence needed
+  - indications carry `applies_when`
+  - the UHC diagnosis criterion carries `defers_to: nccn` and an `fda_label_ref` to a committed FDA-label excerpt
+  - `FileCriteriaStore` loads them and picks the matching indication
+  - **Added from Maitri's criteria review (2026-11-30, `docs/criteria-review.md`):**
+    - Keytruda Qlex (J9277) is its own catalog drug, `pembrolizumab-qlex`, with its own criteria files: Aetna's cite the Qlex sections of CPB 0890; UHC's NCCN stand-in cites the Keytruda Qlex FDA label (packet 3.2 #2, option b)
+    - the Aetna Commercial Clinical Program Summary is a new source, and Aetna's preferred-product rules are extracted from it into `product_criteria` (packet 3.1 #5 and 3.2 #4; this pulls FR-19 forward from Task 16)
+    - three optional criterion fields: `document` (the criterion quotes a document other than the file's policy), `human_review_if` (a verbatim policy exception that sends the criterion to human review; packet 3.2 #3) and `caution` (a reviewer's note shown with the result; packet 3.3 #3)
+- **Out:**
+  - **Maitri's review itself**, which is her action, not part of this task's code
+  - evaluating patients against the criteria (Task 8), including acting on `human_review_if` and `caution` and fetching a criterion's `document` (Tasks 7 and 8)
 
-## Task 9 — API endpoints + audit trail (`feat/09-api`)
+**Acceptance criteria**
+1. **Schema enforced.** *Given* a criteria file, *when* it loads, *then* every criterion has `id`, `text`, `section` and `evidence_needed`. A missing field or a duplicate criterion ID rejects the file.
+2. **Verbatim text.** *Given* a criterion's `text`, *when* it is checked against the ingested policy chunks (after whitespace and case normalisation), *then* it is found word for word. A paraphrase or invented criterion fails the check.
+3. **Unreviewed refused.** *Given* `reviewed_by: null`, *when* the store loads, *then* the file is refused (`UnreviewedCriteria`). With the demo switch on, it loads and every result from it is tagged `unreviewed_criteria`. `reviewed_by` without `reviewed_on` is also refused.
+4. **Right indication or none.** *Given* a patient's cancer, histology and regimen, *when* the store selects an indication, *then* the matching one is picked; for example, NSCLC non-squamous + pemetrexed/platinum → the combination indication. No match → `NoMatchingIndication`, which becomes Unknown, not a guess.
+5. **NCCN stand-in wired.** *Given* the UHC diagnosis criterion, *then* it has `defers_to: nccn` and an `fda_label_ref` that resolves to a committed FDA-label excerpt.
+6. **Ready for sign-off.** *Given* the extracted files, *when* the PR opens, *then* `reviewed_by` and `reviewed_on` are null, and the PR asks Maitri to review each criterion. Claude never sets them.
+7. **One file per product family.** *Given* J9277, *when* the catalog resolves it, *then* the drug is `pembrolizumab-qlex`, not `pembrolizumab`. Aetna and UHC each have a `--pembrolizumab-qlex` criteria file listing only J9277, and the `--pembrolizumab` files no longer list J9277.
+8. **Criterion cites its own document.** *Given* a criterion with `document`, *when* its quotes are verified, *then* they are checked against that document, not the file's policy. Without `document`, the file's `policy_id` is used. A `document` the catalog doesn't know refuses the file in the registry sync (`refused_quote_not_found`) and fails `scripts/check_criteria.py`.
+9. **Human-review exception is a real quote.** *Given* `human_review_if`, *when* quotes are verified, *then* it must be verbatim in the criterion's document, like `text`. An empty value rejects the file.
+10. **Caution note.** *Given* `caution`, *then* it is a non-empty string carried on the loaded criterion. It is not a policy quote and is not quote-checked.
+11. **Aetna preferred products recorded.** *Given* the Aetna bevacizumab file, *then* its `product_criteria` cite the Program Summary (`document`) and name Mvasi (Q5107) and Alymsys (Q5126) as preferred for the non-preferred products the summary lists.
 
-Routers for §12.
+**Test cases**
+- AC1: missing field → rejected; duplicate ID → rejected
+- AC2: automated verbatim check over every criterion in every file. The policy source files are gitignored, so this check runs in the registry sync (which refuses a file whose quotes don't match) and in `scripts/check_criteria.py` on a machine that has the policies, not in CI (Maitri's decision, 2026-11-29, PR #9 review).
+- AC3: null → refused; demo switch → tagged; `reviewed_on` missing → refused
+- AC4: NSCLC non-squamous combination picked; no match → `NoMatchingIndication`
+- AC5: UHC `fda_label_ref` resolves to a committed excerpt
+- AC6: a test asserts committed files have `reviewed_by: null`. Maitri updates that test in her sign-off commit.
+- AC7: J9277 → `pembrolizumab-qlex`; J9271 → `pembrolizumab`; each `--pembrolizumab-qlex` file lists only J9277; no `--pembrolizumab` file lists J9277; a coverage row exists for both payers
+- AC8: `document` given → checked against it (quote only in that document passes, quote only in the policy fails); omitted → the policy; unknown document → refused in sync
+- AC9: `human_review_if` verbatim → passes; paraphrased → `refused_quote_not_found`; empty string → schema rejects
+- AC10: `caution` loads; empty string → schema rejects; a `caution` that isn't in the policy doesn't fail the quote check
+- AC11: Aetna bevacizumab `product_criteria` cite `aetna-clinical-program-summary` and prefer Q5107 and Q5126
 
-**Tests first**
-- `POST /events/ehr-order`: valid → 202 + case ID; duplicate `event_id` → 200 with the **same** case ID; missing fields / empty drug list → 422
-- `GET /cases` / `GET /cases/{id}`; unknown ID → 404
-- `GET /cases/{id}/audit` returns steps in order with provider/model/prompt version and human actions
-- `X-Acting-User` required on every write; unknown user → 403
-- `GET /simulation/scenarios` lists the 5 demo scenarios; `POST /simulation/ehr-order` with an unknown scenario → 422
-- `GET /registry/coverage` returns the matrix with version, retrieved date, reviewed by/on
-- Responses never include API keys or settings secrets
+**Done when:** the criteria files for all six policy × drug pairs are committed, pass the verbatim check and are waiting for Maitri's sign-off. Until she signs, the system refuses them (or, with her demo switch on, uses them and flags every result).
 
----
-
-## Task 10 — Handoff, outbox, simulated decision, NCCN checkbox (`feat/10-actions`)
-
-`MockCoverMyMeds`, `MockNotifier` → outbox, the action endpoints.
-
-**Tests first**
-- `approve-handoff`: from `READY_FOR_REVIEW` → `SUBMITTED` with a reference number; blocked (409) while any stand-in is unconfirmed; blocked (409) for unreviewed-criteria cases (D14); from any other state → 409; records the acting user
-- `nccn-confirmations`: only on "Met (FDA-label stand-in)" results; twice → idempotent; records who and when
-- `simulate-decision`: only from `SUBMITTED`; Approved writes an `approvals` row (codes, products, dates); Pended → resubmit allowed
-- `outbox/{id}/send`: draft → sent with `sent_by`; already sent → 409; goes through the `Notifier` port only
-- `docs-received` → back to `CHECKING` and re-runs
-- The packet contains only verified facts (FR-8) — a criterion result that failed verification is never in it
-
----
-
-## Task 11 — Drift graph + seeded approval (`feat/11-drift`)
-
-`data/seeds/` approval for demo case 5; the deterministic drift graph.
-
-**Tests first**
-- UHC FOLFOX + Mvasi → FOLFIRI + Mvasi: irinotecan added → `DRIFT_DETECTED`, cites the UHC new-authorization quote, notifies the coordinator, opens a new case (demo case 5)
-- Aetna J9271 → J9277 (G6): product code changed → drift, criteria still met, new case
-- Same regimen re-sent → no drift
-- Drug removed only (no additions, codes unchanged) → no drift (Proposal: removal doesn't need new authorization; flagged for Maitri in the PR)
-- Regimen-change event for a patient with no `APPROVED` case → treated as a normal new order
-- Seed loading is idempotent
+**Depends on:** Task 3.
 
 ---
 
-## Task 12 — UI (`feat/12-ui`)
+## Task 5 — "PA needed?" per drug from each plan's PA list (`feat/05-pa-requirements`)
 
-React + TS + Vite + Tailwind + shadcn/ui + TanStack Query: queue, case detail with Outbox / Audit trail / Logs tabs, actions, "Acting as", Simulate EHR order dialog (§13.1), Coverage page, demo-switch banner.
+**User story:** As a **PA coordinator**, I want the system to tell me, for each drug in an order, whether this patient's plan requires prior authorization, citing the insurer's own list, so that I don't spend time on drugs that need no PA and don't miss one that does.
 
-**Tests first (Vitest + Testing Library)**
-- Queue renders status, insurer, drugs and confidence; empty queue → an empty state, not a blank page
-- Case detail shows per-drug "PA needed?", citations with version and as-of date, the plan-in-program note (FR-12)
-- Approve button disabled until every NCCN box is ticked; disabled for unreviewed-criteria cases
-- Red "UNREVIEWED CRITERIA — DEMO ONLY" banner shows when the API reports the demo switch on, and never otherwise
-- Every simulation control is labelled "Simulation"
-- API error → an error message, not a crash; `CHECKING` cases poll until settled
+**Business context:**
+- PRD FR-2 and §5.3: PA requirements depend on the specific plan, not only the drug (CLAUDE.md domain rule).
+- Aetna lists drugs by name. UHC requires PA for every injectable chemo drug, bundled as one regimen request. Traditional Medicare has no PA for these drugs.
+- Golden cases G9 (unsupported payer) and G15 (branded backbone drug). Design §6.4.
+
+**Scope**
+- **In:**
+  - `data/pa-requirements/{aetna-commercial,uhc-commercial,medicare-traditional}.yaml`, with a citation (document, section, quote) for every rule
+  - `FilePaRequirements`
+  - the per-drug decision with confidence
+  - UHC regimen bundling
+  - code normalisation at the boundary
+- **Out:**
+  - criteria checks (Task 8)
+  - site-of-care rules (PRD §4, out of scope)
+  - Medicare Advantage
+
+**Acceptance criteria**
+1. **Aetna.** *Given* an Aetna commercial order, *when* PA is decided, *then* the following hold, each with its quote:
+   - pembrolizumab (J9271, J9277) and bevacizumab products (J9035, Q5107, Q5118) → **PA required**
+   - carboplatin, pemetrexed, oxaliplatin, fluorouracil and leucovorin → **"No PA needed (not on Aetna precert list, updated 12/01/2026)"**
+2. **Branded backbone.** *Given* an Aetna branded backbone drug (G15, e.g. Pemfexy J9304), *then* the decision matches what the list actually says, with the quote.
+3. **UHC.** *Given* a UHC commercial order, *then*:
+   - every J9000–J9999 code and every Q-code → required
+   - J0640 → required by name
+   - a J-code outside the range (e.g. J1100) → not required
+   - all required drugs share **one regimen request**
+4. **Traditional Medicare.** *Given* a traditional Medicare order, *then* every drug → no PA, citing the CMS PA initiatives page, with **Medium** confidence (a citation of absence).
+5. **Unsupported plan.** *Given* an unsupported payer or plan type, *then* the result is `Unsupported`, which leads to Needs human review (G9).
+6. **Bad codes handled.** *Given* a malformed code (`"J92"`, `""`) or a lower-case one (`"j9271"`), *then* it is rejected or normalised at the boundary. Range edges are exact: J9000 and J9999 are in, J8999 is out.
+
+**Test cases**
+- AC1: each Aetna code above, with its quote
+- AC2: Pemfexy pinned to the list's actual wording
+- AC3: range, J0640, out-of-range J-code, shared bundle
+- AC4: all codes → no PA, Medium, CMS citation
+- AC5: unsupported payer and plan type
+- AC6: malformed, empty and lower-case codes; J8999 / J9000 / J9999
+
+**Done when:** for each of the 5 demo orders, "PA needed?" per drug matches PRD §5–6, with a quote from the plan's own list for every answer.
+
+**Depends on:** Task 3.
 
 ---
 
-## Task 13 — Golden set + eval runner (`feat/13-evals`)
+## Task 6 — Synthetic patients for every scenario (`feat/06-patients`)
 
-`evals/golden/G1…G15.yaml` (expected outcomes written **before** prompt tuning), `evals/run.py`, results in `evals/results/`.
+**User story:** As the **delivery team**, I want a reproducible set of realistic synthetic patient charts, one per demo and golden case, so that we can demonstrate and test every path without ever touching real patient data.
 
-**Tests first**
-- The runner, with `FakeLlm`, computes each PRD §9 metric correctly on a tiny fixture set (including a deliberately wrong case so a failure is counted)
-- A golden case file missing an expected outcome → rejected
-- Live: about 3 full runs this session, NIM first; scores recorded in the journal. The `evaluator` writes `docs/04-test-report.md` in phase 04, not now.
+**Business context:** PRD FR-16 (Synthea FHIR plus scripted overlays, time-boxed to 2 hours) and the CLAUDE.md data rule (synthetic only). Design D11 and §6.5. Also the mocked EHR and eligibility ports (PRD §10), including the plan-in-program flag (FR-12).
+
+**Scope**
+- **In:**
+  - `scripts/build_patients.py`: selects about 15 adults from the Synthea 100-patient FHIR R4 sample, applies one overlay YAML per case and writes `data/patients/build/`
+  - `MockChart` and `MockEligibility` behind their ports
+- **Out:**
+  - real EHR / FHIR integration (production)
+  - running Synthea at demo time (patients are prepared ahead)
+
+**Time box:** 2 hours. The fallback is hand-written FHIR JSON, noted in the journal.
+
+**Acceptance criteria**
+1. **Reproducible.** *Given* the same inputs, *when* the build runs, *then* the output is byte-identical.
+2. **Clean selection.** *Given* the Synthea sample, *when* patients are selected, *then* minors, deceased patients and anyone with another cancer are skipped.
+3. **Overlays applied.** *Given* an overlay, *when* it is applied, *then*:
+   - `Coverage` is **replaced**, leaving exactly one active Coverage
+   - the scenario's `Condition` (ICD-10 with stage), biomarker `Observation`s, treatment-plan `MedicationRequest`s and `DocumentReference` notes are added
+   - an overlay for a missing base patient is a clear error
+4. **Valid FHIR.** *Given* any output bundle, *then* it is valid FHIR R4 (resource types and required fields), with unique IDs, and carries a synthetic marker.
+5. **Chart port.** *Given* a patient ID, *when* `MockChart` is asked, *then* the bundle comes back; an unknown patient → `PatientNotFound`.
+6. **Eligibility port.** *Given* a patient, *when* `MockEligibility` is asked, *then* payer, plan type and the plan-in-program flag come from `Coverage`. No Coverage → `Unsupported`.
+7. **Every scenario has a patient.** *Given* demo cases 1–5 and golden cases G6–G15, *then* each has a patient whose chart contains exactly the evidence the scenario needs. That includes what is deliberately missing (G2's outside-lab MSI result), conflicting (G8) or disqualifying (G11, G12).
+
+**Test cases**
+- AC1: build twice → identical bytes
+- AC2: minors, deceased and other-cancer patients excluded
+- AC3: one active Coverage; added resources present; missing base → error
+- AC4: FHIR shape, unique IDs, synthetic marker on every bundle
+- AC5: get by ID; unknown → `PatientNotFound`
+- AC6: payer, plan, flag; no Coverage → `Unsupported`
+- AC7: a scenario index maps each case to its patient; spot checks on G2, G8, G11, G12
+
+**Done when:** `scripts/build_patients.py` produces one synthetic chart per demo and golden case, and the chart and eligibility ports serve them.
+
+**Depends on:** Task 1.
 
 ---
 
-## Task 14 — Playwright end-to-end smoke test (`feat/14-e2e`)
+## Task 7 — Decision rules: citations, confidence, routing, case states (`feat/07-domain`)
 
-The §15 demo path against recorded / `FakeLlm` mode: 4 core scenarios reach their status, citations and the plan-in-program note show, the NCCN box gates approval, handoff + simulated decision, drift.
+**User story:** As a **PA coordinator**, I want every "Met" to be backed by a policy quote and a chart quote that the system has checked word for word, every decision to carry a confidence with reasons, and every case to land in the right queue state, so that I can trust a "Ready for review" case and know exactly why any other case needs me.
+
+**Business context:**
+- PRD FR-4, FR-5, FR-6 and FR-7 (citations, confidence, routing to human review), FR-4a (stand-in counts as met but needs the NCCN box), and FR-10 (the right recipient for a document request).
+- Design D10, D14, §8 and §9.
+- Golden case G8 (conflicting chart data).
+- These are plain functions with no AI, so they can be tested exhaustively.
+
+**Scope**
+- **In:**
+  - the citation verifier
+  - confidence rules and score
+  - conflict detection
+  - drug-outcome and case-routing rules
+  - the case state machine with its guards
+  - the document-request recipient rule
+- **Out:**
+  - running these inside the workflow (Task 8)
+  - storing transitions (Task 8)
+
+**Acceptance criteria**
+1. **Strict citations.** *Given* a criterion result, *when* its citations are verified (D10), *then* it stays verified only if the policy quote is found in the cited chunks (AC8) and the chart quote is found at the cited FHIR resource and field (after whitespace and case normalisation). Otherwise it becomes **Unknown**, with the reason. An empty quote fails. A "Met" without a chart citation is Unknown (FR-4).
+2. **Confidence by rule.** *Given* the results, *when* confidence is computed (§9), *then*:
+   - structured evidence only → **High**
+   - free-text notes, an FDA stand-in or a citation of absence → **Medium**
+   - a parse retry, conflicting evidence or the model's own low rating → **Low**
+   - the model's self-rating can only lower the level, never raise it
+   - the score is 0–1, and the thresholds come from config
+3. **Conflicts.** *Given* the chart has two results for the same marker that disagree, *then* it is detected as a conflict, leading to Low and Needs human review (G8).
+4. **Drug outcome.** *Given* one drug's results, *then*:
+   - any Not met or exclusion hit → `NOT_MET`
+   - otherwise any Missing evidence → `NEEDS_DOCS`
+   - otherwise any Unknown, Low confidence or parse failure → `NEEDS_HUMAN_REVIEW`
+   - otherwise → `READY_FOR_REVIEW`
+   - an FDA stand-in counts as met
+5. **Case outcome.** *Given* several drugs, *then* the case takes the most cautious outcome: `NEEDS_HUMAN_REVIEW` > `NOT_MET` > `NEEDS_DOCS` > `READY_FOR_REVIEW` > `NO_PA_REQUIRED`. An empty drug list → `NEEDS_HUMAN_REVIEW`.
+6. **State machine.** *Given* a case, *when* a transition is requested, *then* every transition in design §8 succeeds and any other is refused. `READY_FOR_REVIEW → SUBMITTED` is refused while any stand-in is unconfirmed, or if the case used unreviewed criteria (D14).
+7. **Document-request recipient.** *Given* a missing-evidence result, *then*:
+   - an outside-lab note → **outside lab**
+   - a referral note → **referring provider**
+   - otherwise → **internal staff**
+
+**Added 2026-11-30 (Maitri's PR #12 review decision, option (i), and the Task 4 criterion fields):**
+
+8. **A citation names its policy chunks.** *Given* a criterion's text and its document's chunks in order, *when* the citing chunks are chosen, *then* they are the shortest run of 1–3 consecutive chunks, all in one section, whose joined text (overlap between neighbours removed) contains the criterion text. If no such run exists, none are chosen. `PolicyCitation.chunk_id` becomes `chunk_ids`. *When* a policy citation is verified, *then* the quote must be found in the joined text of its cited chunks **and** in the reviewed criterion text. No chunk IDs, an ID not in the document, chunks that aren't consecutive or span two sections, or more than 3 chunks → **Unknown**, with the reason.
+9. **Policy exception → human review.** *Given* a criterion with `human_review_if`, *when* the result reports that the chart shows the exception, *then* the result is **Unknown** (so the case goes to human review), with the exception quoted in the reason. This holds even for a verified Met. A criterion without `human_review_if` ignores the report.
+10. **Caution travels with the result.** *Given* a criterion with `caution`, *then* the verified result carries it unchanged, whatever its status. It doesn't change the status or the confidence.
+
+**Test cases**
+- AC1:
+  - quote found → verified
+  - quote absent, unknown chunk, unknown resource or wrong path → Unknown with the reason
+  - empty quote fails
+  - Met without a chart citation → Unknown
+- AC2: each level's triggers; the self-rating only lowers; score range; thresholds from config
+- AC3: two disagreeing EGFR results → conflict → Low
+- AC4: each rule, including the stand-in counting as met
+- AC5: every combination of drug outcomes; empty list
+- AC6: every allowed transition passes; every other raises; both hand-off guards
+- AC7: the three recipient cases
+- AC8:
+  - text in one chunk → that chunk only; text across two or three neighbours (with overlap) → that run; the shortest run wins
+  - text that needs 4 chunks, crosses a section boundary or isn't in the document → no chunks
+  - empty document → no chunks
+  - verify: quote in the cited chunks and the criterion text → verified; quote in the chunks but not the criterion text → Unknown; quote across the boundary of two cited chunks → verified; no IDs, unknown ID, gap between IDs, two sections, 4 IDs → Unknown
+- AC9: verified Met + exception reported → Unknown with the quote; no report → unchanged; report on a criterion without `human_review_if` → unchanged
+- AC10: caution carried on Met, Not met, Unknown; no caution → none; status and confidence unchanged
+
+**Done when:** the rules that decide trust and routing exist as tested functions that cover every outcome in PRD §5 and design §8–9, ready for the workflow to call.
+
+**Depends on:** Tasks 4 and 5 (for the shapes of criteria and PA decisions).
 
 ---
 
-## Task 15 — Docs (`feat/15-docs`)
+## Task 8 — The agent workflow: from order event to routed case (`feat/08-workflow`)
 
-README run steps, production-readiness update, a demo script.
+**User story:** As a **PA coordinator**, I want every new treatment-plan order to be checked automatically (eligibility, PA needed per drug, each criterion against the chart, with citations) and land in my queue already routed, with any message drafted, so that **by the time I open a case, the research is done and I only need to review and decide.**
+
+**Business context:**
+- PRD §3 "With the agent" and §5.
+- FR-1 (one case per event), FR-3, FR-5, FR-7, FR-10 and FR-11 (drafts), FR-13 (audit of every step).
+- Design D2, D3 and D8, and §7: LangGraph for orchestration only; the LLM is used only to judge criteria and word drafts.
+- Golden cases G7, G9, G10 and G13. Demo cases 1–4.
+
+**Scope**
+- **In:**
+  - case tables and migrations
+  - the job table and worker (`SKIP LOCKED`, retries, never stuck)
+  - idempotent event intake
+  - the LangGraph nodes `load_chart` → `eligibility` → `split_regimen` → `pa_requirements` → `evaluate_criteria` → `verify_citations` → `score_confidence` → `route` → `build_packet` / `draft_doc_request` / `draft_care_team_note` → `finalize`
+  - the criterion-evaluation and drafting prompts
+  - an audit step per node
+- **Out:**
+  - the HTTP API (Task 9)
+  - human actions (Task 10)
+  - drift (Task 11)
+  - the clinical summary (Task 16)
+
+**Acceptance criteria**
+1. **Demo cases route correctly.** *Given* the orders for demo cases 1–4, *when* the workflow runs (with `FakeLlm`), *then* they reach **Ready for review**, **Needs documents**, **Not met** and **No PA required** respectively.
+2. **One case per event.** *Given* the same event ID twice, *when* it is accepted, *then* there is one case and one job (G13). *Given* two workers, *then* each job runs once.
+3. **Unsupported input stops early.** *Given* an unsupported payer (G9) or drug (G10), *then* the case goes to Needs human review **without calling the LLM**. *Given* no drug needs PA, *then* it goes to No PA required without calling the LLM.
+4. **No invented criteria.** *Given* the LLM returns a criterion ID that isn't on the reviewed list, *then* it is dropped and logged (FR-5). *Given* the policy is silent on a detail (G7), *then* the answer is "Not found in the policy", not an invented criterion.
+5. **Fail safe.** *Given* the LLM output fails to parse twice, *then* the case goes to Needs human review. *Given* a job throws, *then* it is retried up to the configured maximum, and then the case goes to Needs human review. **A case is never left stuck in Checking.**
+6. **Drafts ready, never sent.** *Given* a case routes to Needs documents or Not met, *then* a document request (with the recipient chosen by rule) or a care-team note (with reasons and alternatives: preferred product, peer-to-peer) is saved **unsent** for review. *Given* Ready for review, *then* the case packet is assembled by code from verified facts only.
+7. **Every step audited.** *Given* any node runs, *then* an audit step is stored with its inputs (references, not raw PHI), retrieved chunk IDs, provider, model, prompt ID and version for LLM nodes, output, confidence and score.
+
+**Added 2026-11-30 (Task 7's chunk citations, Maitri's option (i), and the Task 4 criterion fields):**
+
+8. **Citations name real chunks.** *Given* a criterion is evaluated, *when* its citation is built, *then* code (never the model) chooses its chunks with `citing_chunks` from the cited document's chunks in order, fetched through the policy port (`document_chunks(document_id)`), and passes those chunks to the verifier. The `evaluate_criteria` audit step lists them as `retrieved_chunk_ids`. *Given* the document has no chunks (not ingested), *then* the criterion is **Unknown** and the case goes to Needs human review. It never crashes.
+9. **The cited document supplies the citation details.** *Given* a criterion with `document` (e.g. Aetna's preferred-product rules, quoted from the Program Summary), *then* it is cited from that document, not the file's policy. Every citation's document ID, version, URL and retrieval date come from the cited document's source-register row. Its section label comes from the reviewed criterion. Aetna's preferred-product rules work like UHC's: an ordered preferred product meets the rule by code; a non-preferred one is judged by the model.
+10. **Policy exceptions and cautions.** *Given* a criterion with `human_review_if`, *when* the model is asked, *then* the prompt shows the exception and asks whether the chart shows it. A "yes" makes the criterion **Unknown** (human review), with the exception in the reason. *Given* `caution`, *then* it is on the saved result. The prompt is a new version file; the old one stays.
+11. **The criterion's own section is preferred** (Task 7 refinement, found on real data; both rules decided by Maitri, 2026-11-30). *Given* the same wording appears in two sections of a policy (e.g. Aetna CPB 0890's Keytruda IV and Keytruda Qlex sections), *then* `citing_chunks` prefers runs whose chunk heading is the start of the criterion's section, and falls back to the whole document when no own-section run holds the text (PDF headings are unreliable). A citation's section label comes from the reviewed criterion and is never compared with or replaced by a chunk heading (this replaces PR #12's section check); its document is checked against the chunks, and its page is checked when both are known and filled from the first chunk when missing.
+
+**Test cases**
+- AC1: demo cases 1–4 end to end with `FakeLlm`
+- AC2 (integration): duplicate event → one case and one job; two racing workers → each job once
+- AC3: G9 and G10 → review with zero LLM calls; no-PA order → `NO_PA_REQUIRED` with zero LLM calls
+- AC4: invented ID dropped and logged; G7 → "Not found in the policy"
+- AC5: double parse failure → review; a throwing job → retries → review, never stuck in Checking
+- AC6: drafts saved as `draft` with the right recipient; the packet contains only verified results
+- AC7: every node writes a step with the listed fields; no names or notes in it
+- AC8: demo cases' verified results carry the chunk IDs `citing_chunks` picks; the audit step lists them; a document with no chunks → Unknown → review, no exception, even when the model gives no policy quote (missing evidence, exclusion cleared by absence); a criterion whose text is in none of its document's chunks → Unknown; the model's own section/page are never used
+- AC9: an Aetna preferred-product rule cites `aetna-clinical-program-summary`; ordered Mvasi → met by code with chunk IDs; ordered Zirabev → judged; version, URL and retrieval date match the cited document's register row
+- AC10: prompt v3 shows the exception text only for criteria that have one; model "yes" → Unknown with the exception quoted; "no" or omitted → unchanged; caution saved on the result
+- AC11: same text in two sections → the run in the criterion's own section; no heading matches → first in the document; section label kept from the criterion; page mismatch → Unknown; missing page → filled
+
+**Done when:** an order event placed in the queue is picked up by the worker and becomes a fully evaluated case in the right state, with drafts waiting and a complete audit trail, for every demo case 1–4 and golden cases G7, G9, G10 and G13.
+
+**Depends on:** Tasks 2, 3, 4, 5, 6 and 7.
 
 ---
 
-## Task 16 — Could items (only if time allows, in order)
+## Task 9 — API for events, the work queue, cases and the audit trail (`feat/09-api`)
 
-FR-20 `draft_clinical_summary` · FR-17 CMS Coverage API · FR-19 Aetna preferred biosimilar · FR-18 Cigna backup. Each gets its own test list and PR if started.
+**User story:** As a **PA coordinator** (through the UI), I want an API that accepts EHR orders, lists my work queue, shows each case in full, explains every step the agent took, and records who I am on every action, so that the screens can show everything I need, and **every decision can be explained afterwards**.
+
+**Business context:**
+- PRD FR-1, FR-12 (plan-in-program flag + note), FR-13 (audit trail), §8 (demo experience).
+- Design D9 ("Acting as"), §12 (API) and §13.1 (simulated EHR order through the real event path).
+- The compliance reviewer's question "why did the agent do that?" is answered by the audit endpoint.
+
+**Scope**
+- **In:**
+  - `POST /events/ehr-order`
+  - `GET /cases` and `GET /cases/{id}`, with the plan-in-program note
+  - `GET /cases/{id}/audit` and `/outbox`
+  - `GET /simulation/scenarios` and `POST /simulation/ehr-order` (scenario or custom order, labelled as simulation)
+  - `GET /registry/coverage` and `GET /users`
+  - the `X-Acting-User` header on writes
+- **Out:**
+  - the action endpoints (Task 10)
+  - regimen change (Task 11)
+  - real login (production: SSO)
+
+**Acceptance criteria**
+1. **Event intake.** *Given* a valid order event, *when* it is posted, *then* the response is 202 with the case ID. A duplicate event ID returns 200 with the **same** case ID. Missing fields or an empty drug list → 422.
+2. **Queue and case detail.** *Given* cases exist, *when* the queue or a case is requested, *then* status, insurer, drugs and confidence are returned. The case includes the per-drug PA decision with its citation, each criterion with policy and chart citations, version and as-of date, the plan-in-program flag, and the note *"Based on standard plan rules; confirm against the member's benefit document."* An unknown case → 404.
+3. **Audit trail.** *Given* a processed case, *when* its audit is requested, *then* the agent's steps come back in order, with provider, model and prompt version, plus every human action and status change.
+4. **Acting user.** *Given* any write, *when* `X-Acting-User` is missing → 401; unknown → 403. `/users` lists the demo users for the picker.
+5. **Simulated orders.** *Given* the simulation endpoints, *then* the 5 demo scenarios are listed first, each with patient, cancer, plan, regimen and **expected path**. Simulating a scenario or a custom order (any prepared patient, a supported regimen, the payer) posts a **real** order event with a new event ID through the same intake. An unknown scenario → 422.
+6. **Coverage matrix.** *Given* the registry, *when* coverage is requested, *then* payer × plan × drug comes back with document, version, retrieved date and reviewed by/on.
+7. **No secrets.** *Given* any response, *then* it never includes API keys or secret settings.
+
+**Test cases**
+- AC1: 202, duplicate → 200 with the same ID, 422 cases
+- AC2: queue fields; detail fields including the FR-12 flag and note; 404
+- AC3: steps in order with model and prompt fields; human actions and transitions present
+- AC4: 401, 403, users list
+- AC5: demo scenarios first with expected path; scenario and custom order create events with fresh IDs; unknown scenario → 422
+- AC6: matrix fields
+- AC7: a response scan for key values and secret names
+- AC8: each demo scenario's `cancer` and `expected_path`; a non-demo scenario's `expected_path` is null; a demo overlay without `expected_path` fails the build; the build is still deterministic
+- AC9: case detail shows `caution`, `policy_citation.chunk_ids` and `url`; the audit step shows `retrieved_chunk_ids`; the unreviewed-criteria flag is shown True for a run on unsigned criteria with the demo switch on
+
+**Added 2026-11-30 (PR #14 review against the current task list):**
+
+8. **Scenario cards are complete (AC5 gap).** *Given* the scenario list, *then* each of the 5 demo scenarios includes its `cancer` (the first condition's name) and its `expected_path` in plain words, e.g. "Ready for review". These come from the patient overlay files through the patient build, so the scenario list and the golden cases share one source. A demo overlay without an expected path fails the build.
+9. **Task 8's new fields reach the API.** *Given* a processed case, *then* each criterion result in the case detail includes its `caution` and its policy citation's `chunk_ids` and `url`, and the audit trail's evaluation step includes `retrieved_chunk_ids`.
+
+**Done when:** every screen in PRD §8 can be built on this API, and a case's full history, from the order event to its current state, can be read back through it.
+
+**Depends on:** Task 8.
+
+---
+
+## Task 10 — Coordinator actions: hand-off, NCCN check, messages, insurer decision (`feat/10-actions`)
+
+**User story:** As a **PA coordinator**, I want to:
+- confirm NCCN listings
+- approve a complete case and hand it off to CoverMyMeds
+- send the drafted messages
+- mark documents received
+- resolve cases that need me
+- resubmit a pended request
+- record the insurer's decision
+
+so that **no PA request leaves the practice without a person's approval**, nothing unsafe can be handed off, and every action is on record with my name.
+
+**Business context:**
+- PRD FR-4a (the NCCN box gates the hand-off), FR-8 (hand-off only after approval; auto-submit off), FR-9 (simulated insurer decision), FR-10 and FR-11 (messages through the notification port, no real email), FR-13 (who approved what).
+- Design D14 (unreviewed criteria never handed off), §8 (transitions, including resubmission of a pended case).
+- CLAUDE.md: we hand off to CoverMyMeds and don't rebuild submission.
+
+**Scope**
+- **In:**
+  - `MockCoverMyMeds` and `MockNotifier` (writing to the outbox)
+  - these endpoints:
+    - `POST /cases/{id}/nccn-confirmations`
+    - `approve-handoff`
+    - `docs-received`
+    - resolve a Needs-human-review case
+    - resubmit a pended case
+    - `simulate-decision`
+    - `POST /outbox/{id}/send`
+  - an approval record for approved decisions (used by drift)
+- **Out:**
+  - real CoverMyMeds, email or fax
+  - appeals and tracking after the decision (PRD §4)
+  - auto-submit (flag stays off)
+
+**Acceptance criteria**
+1. **Hand-off.** *Given* a Ready-for-review case with every NCCN box ticked and reviewed criteria, *when* a coordinator approves it, *then* it becomes **Submitted**, the packet goes to `MockCoverMyMeds`, and a reference number is returned and stored with who approved it.
+2. **Refused hand-offs.** *Given* a case with an unticked NCCN box, unreviewed criteria (D14), or any result that isn't met and verified, *when* someone approves it, *then* it is refused (409) with the reason, and nothing is sent. From any other state → 409.
+3. **NCCN box.** *Given* a "Met (FDA-label stand-in)" result, *when* the box is ticked, *then* who and when are recorded. Ticking twice changes nothing. Any other kind of result → refused.
+4. **Messages.** *Given* a drafted message, *when* the coordinator sends it, *then* it goes through the notification port only, is marked sent with who and when, and a second send is refused.
+5. **Documents received.** *Given* a Needs-documents case, *when* documents are marked received, *then* the case goes back to Checking and is re-evaluated.
+6. **Resolve.** *Given* a Needs-human-review case, *when* the coordinator resolves it to Checking, Ready for review or Not met with a reason, *then* the transition and reason are recorded.
+7. **Insurer decision.** *Given* a Submitted case, *when* the insurer decision is simulated (labelled as simulation), *then*:
+   - Approved records the approval (codes, products, dates)
+   - Denied and Pended are recorded
+   - only Submitted cases accept a decision
+8. **Resubmit.** *Given* a Pended case, *when* the coordinator resubmits with more information, *then* it returns to Submitted under the same hand-off guards (design §8).
+9. **Verified facts only.** *Given* any hand-off, *then* the packet contains only verified facts (FR-8). A result that failed verification is never in it.
+
+**Test cases**
+- AC1: Ready → Submitted with a reference; the approver is recorded
+- AC2: unticked box, unreviewed criteria, unmet or unverified result → 409 with the reason; wrong state → 409
+- AC3: tick recorded; idempotent; non-stand-in → refused
+- AC4: draft → sent with `sent_by`; resend → 409; only the `Notifier` port used
+- AC5: Needs docs → Checking → re-run
+- AC6: each resolution target, with the reason stored; from a wrong state → 409
+- AC7: Approved writes the approval row; Denied and Pended recorded; from a wrong state → 409
+- AC8: Pended → Submitted with the guards applied
+- AC9: an unverified result never appears in the packet
+- All: a missing or unknown acting user → 401 / 403
+
+**Done when:** on demo cases, a coordinator can tick the NCCN box, approve, see the CoverMyMeds reference, send drafts, resolve, resubmit and record a decision, with every step in the audit trail and nothing handed off that the rules forbid.
+
+**Depends on:** Task 9.
+
+---
+
+## Task 11 — Authorization drift: catch regimen changes the approval doesn't cover (`feat/11-drift`)
+
+**User story:** As a **PA coordinator**, I want to be alerted when an oncologist changes an already-approved regimen in a way the existing authorization doesn't cover, with the insurer's rule cited, and to have a new case opened for the new regimen, so that **the patient isn't treated under an authorization that no longer applies**, which would lead to a denied claim after treatment.
+
+**Business context:**
+- PRD FR-14 (Should), §5.6, demo case 5 (UHC FOLFOX + Mvasi → FOLFIRI + Mvasi) and golden case G6 (Aetna Keytruda IV → Keytruda Qlex, J9271 → J9277).
+- Design §7 (a separate, deterministic drift graph).
+- Production KPI: "drift caught before the infusion".
+
+**Scope**
+- **In:**
+  - seeded approvals as clearly marked test data (`data/seeds/`) for demo case 5 and G6
+  - regimen-change events
+  - the deterministic comparison of the new regimen with the approval
+  - `APPROVED → DRIFT_DETECTED` with the cited reason
+  - a coordinator alert in the outbox
+  - a new case for the new regimen
+  - a "Simulate regimen change" control (labelled as simulation)
+- **Out:**
+  - comparing doses, units or dates of service (production)
+  - automatic re-submission
+
+**Acceptance criteria**
+1. **UHC drug added (demo case 5).** *Given* an approved UHC case for FOLFOX + Mvasi, *when* the regimen changes to FOLFIRI + Mvasi, *then*:
+   - the approved case becomes **Drift detected**
+   - it cites *"Adding a new injectable chemotherapy drug… will require new authorization"*
+   - the coordinator is alerted
+   - a new case is opened and evaluated for the new regimen
+2. **Aetna product code changed (G6).** *Given* an approved Aetna case with Keytruda J9271, *when* it changes to Keytruda Qlex J9277, *then* it is drift (the approval doesn't cover the new code), and the new case's criteria are still met.
+3. **No drift without change.** *Given* the same regimen re-sent, *then* there is no drift.
+4. **No approval yet.** *Given* a regimen change for a patient with no approved case, *then* it is handled as a normal new order.
+5. **Seeds.** *Given* the seed loader runs twice, *then* the seeded approvals are the same, and they are visibly marked as test data.
+
+**Test cases**
+- AC1: demo case 5 end to end: drift, quote, alert, new case
+- AC2: G6: drift, new case still meets criteria
+- AC3: same regimen → no drift
+- AC4: no approval → a normal order
+- AC5: idempotent seeds, marked as seeded
+- **Proposal, for Maitri to decide in the PR:** a change that only *removes* a drug isn't drift, because no new drug needs authorization.
+
+**Done when:** in the demo, an approved case for demo case 5 can be changed with one simulation click, and the coordinator sees the drift flag with UHC's own wording and a new case for the new regimen. G6 behaves the same for Aetna.
+
+**Depends on:** Task 10.
+
+---
+
+## Task 12 — The coordinator's screens (`feat/12-ui`)
+
+**User story:** As a **PA coordinator**, I want a clear, polished work queue and case screen that show each case's state, per-drug "PA needed?", criteria with citations, confidence and reasons, the drafted messages, the audit trail and the actions I can take, with simulations clearly labelled, so that **I can review and act on a case in minutes and always see why the agent decided what it did.**
+
+**Business context:**
+- PRD FR-12, FR-15 (polished UI) and §8.
+- Design §13 and §13.1 (the Simulate EHR order dialog), D9 ("Acting as") and D14 (the red banner).
+- The demo is how the interview audience will judge the product.
+
+**Scope**
+- **In:**
+  - React + TypeScript + Vite + Tailwind + shadcn/ui + TanStack Query
+  - the work queue
+  - case detail: per-drug "PA needed?" with citation; criteria checklist with policy and chart citations, version and as-of date; confidence and reasons; the plan-in-program flag and note; NCCN boxes
+  - actions by state
+  - **Outbox**, **Audit trail** and **Logs** tabs
+  - the "Acting as" picker
+  - the **Simulate EHR order** dialog: demo scenario cards with the expected path; a custom order with patient, regimen, payer and **Randomise**; **Resend last event**
+  - Simulate regimen change and Simulate insurer decision
+  - the **Coverage** page
+  - the demo-switch banner
+- **Out:**
+  - an oncologist or nurse screen (PRD §3, later phase)
+  - login
+  - mobile layouts beyond basic responsiveness
+
+**Acceptance criteria**
+1. **Work queue.** *Given* cases exist, *when* the queue opens, *then* each shows status, insurer, drugs and confidence. An empty queue shows an empty state that points to Simulate EHR order, not a blank page.
+2. **Case detail.** *Given* a case, *when* it opens, *then* it shows:
+   - per-drug "PA needed?" with the PA-list citation
+   - each criterion with status, policy citation (section, page, version, as-of date) and chart evidence
+   - confidence and reasons
+   - the **plan-in-program flag and note** (FR-12)
+3. **Hand-off gating.** *Given* a Ready-for-review case, *then* the Approve button is disabled, with the reason shown, until every NCCN box is ticked. It is disabled for any case that used unreviewed criteria.
+4. **Demo banner.** *Given* the API reports the demo switch on, *then* the red **"UNREVIEWED CRITERIA — DEMO ONLY"** banner shows on every screen. It never shows otherwise.
+5. **Simulations labelled.** *Given* any simulation control (EHR order, custom order, Randomise, Resend last event, regimen change, insurer decision), *then* it is visibly labelled **"Simulation"**.
+6. **Simulate EHR order.** *Given* the dialog:
+   - demo scenarios show patient, cancer, plan, regimen and expected path
+   - a custom order lets the coordinator choose patient, regimen and payer, or Randomise
+   - after sending, **Resend last event** shows that no duplicate case was created (G13)
+7. **Tabs.** *Given* a case, *then*:
+   - the Outbox tab lists drafted and sent messages, with Send
+   - the Audit trail tab lists status changes, agent steps (model, prompt version) and human actions
+   - the Logs tab lists the case's log lines
+8. **Acting as.** *Given* the coordinator picks a user, *then* every action is sent as that user.
+9. **Robust.** *Given* the API fails, *then* an error message is shown, not a crash. *Given* a case is Checking, *then* the screen updates by itself until the case settles.
+10. **Coverage page.** *Given* the registry, *then* the Coverage page shows payer × plan × drug with document, version, retrieved date and review state.
+
+**Added 2026-11-30 (PR #18 review against Tasks 8–11 as built):**
+
+11. **Scenario cards show cancer and expected path.** *Given* the Simulate EHR order dialog, *then* each demo scenario card shows its `cancer` and `expected_path` from `/simulation/scenarios` (Task 9 AC8), not only the title.
+12. **Resubmit a pended case.** *Given* a Pended case, *then* the actions panel shows **Resubmit** with a required "Information for the insurer" text box (Task 10 AC8, `POST /cases/{id}/resubmit`); the Resubmit button is disabled while the text is blank or only spaces. Approve is shown only for Ready-for-review cases.
+13. **Cautions shown.** *Given* a criterion result with a `caution`, *then* the case detail shows it next to that result, labelled as the reviewer's note (Task 8 AC10). A result without one shows nothing extra.
+
+**Test cases (Vitest + Testing Library)**
+- AC1: queue fields; empty state
+- AC2: PA needed? with citation; criterion citations with version and as-of date; plan-in-program flag and note
+- AC3: disabled until the boxes are ticked; disabled for unreviewed criteria
+- AC4: banner on when on; absent when off or unknown
+- AC5: each simulation control asserted by name to carry the label
+- AC6: scenario cards with expected path; custom order with payer and Randomise; resend shows the same case
+- AC7: each tab's content; Send calls the API
+- AC8: the acting user is sent on writes
+- AC9: API error → message; Checking polls until it settles
+- AC10: coverage rows
+- AC11: each demo card shows its cancer and expected path from `/simulation/scenarios`
+- AC12: the information box is required; Resubmit disabled while blank or only spaces; the POST body and acting user; a 409 shown as an alert; Approve not shown on a Pended case, and Resubmit not shown on a Ready one
+- AC13: a caution is shown and labelled as the reviewer's note (also on a Not met result); nothing extra without one
+
+**Done when:** the whole demo (PRD §8) can be run in the browser: simulate an order, watch it settle, review the case and its citations, act on it, and read the audit trail, with every simulation clearly labelled.
+
+**Depends on:** Tasks 9, 10 and 11.
+
+---
+
+## Task 13 — Golden set and eval runner (`feat/13-evals`)
+
+**User story:** As the **delivery team**, and for the interview audience, I want a fixed set of synthetic cases with expected outcomes written **before** prompts are tuned, and a runner that scores the agent against them, so that we can show with evidence that the agent behaves correctly, and catch any regression when prompts, models or retrieval change.
+
+**Business context:**
+- PRD §9: correct path 100%, valid citations on every Met 100%, 0 invented facts, correct "Unknown" 100%, PA-needed correct 100%, about 60 s per case.
+- Golden cases G1–G15.
+- Design §15. CLAUDE.md: any prompt or retrieval change reruns the golden set.
+
+**Scope**
+- **In:**
+  - `evals/golden/G1…G15.yaml`: input event, patient, and the expected outcome per case, per drug and per criterion
+  - `evals/run.py --provider nim|openrouter|ollama`
+  - results saved in `evals/results/`
+  - about 3 live runs, NIM first
+- **Out:**
+  - the test report (`docs/04-test-report.md` is written by the `evaluator` in phase 04)
+  - prompt tuning beyond what the live runs show is needed
+
+**Acceptance criteria**
+1. **Expected outcomes first.** *Given* the golden cases, *then* every case states its expected path, per-drug "PA needed?" and per-criterion status, and these are committed **before** any prompt tuning. A case file missing an expected outcome is rejected.
+2. **Runner scoring.** *Given* a run, *then* the runner reports every PRD §9 metric, with the failing cases named.
+3. **Scoring is honest.** *Given* a fixture set with a deliberately wrong result, *when* scored with `FakeLlm`, *then* the failure is counted, not hidden.
+4. **Live runs recorded.** *Given* live keys, *when* the golden set runs on NIM, *then* the scores and timings are saved to `evals/results/` and the journal.
+
+**Test cases**
+- AC1: schema check on every golden file; a missing expectation → rejected
+- AC2: each metric computed correctly on a tiny fixture set
+- AC3: a deliberately wrong case is counted as a failure
+- AC4: live only, not in CI; results files and a journal entry
+
+**Done when:** one command runs all 15 golden cases against a chosen provider and prints the PRD §9 scorecard, and at least one live NIM run is recorded.
+
+**Depends on:** Tasks 8–11.
+
+---
+
+## Task 14 — End-to-end smoke test of the demo path (`feat/14-e2e`)
+
+**User story:** As the **delivery team**, I want an automated browser test that walks through the demo exactly as a coordinator would, so that **the demo is guaranteed to work** before every presentation and after every change.
+
+**Business context:** Design §15: the Playwright smoke test is required, not a stretch goal. It runs deterministically against `FakeLlm` / recorded responses, so it is free and repeatable.
+
+**Scope**
+- **In:**
+  - Playwright tests against the running app in `FakeLlm` / recorded mode
+  - a documented command
+  - an optional live run with the configured provider
+- **Out:**
+  - visual-regression testing
+  - cross-browser coverage beyond one browser
+
+**Acceptance criteria**
+1. **Core scenarios.** *Given* the app in recorded mode, *when* each of the 4 core demo orders is simulated, *then* each reaches its expected status in the queue.
+2. **Case detail.** *Given* a case detail, *then* citations and the plan-in-program note are visible.
+3. **NCCN gate.** *Given* a UHC stand-in case, *then* approval is blocked until the NCCN box is ticked, and allowed after.
+4. **Hand-off and decision.** *Given* a ready case, *when* it is approved and an insurer decision is simulated, *then* the case reaches the decided state.
+5. **Drift.** *Given* the seeded approval, *when* the regimen change is simulated, *then* drift is shown and a new case appears.
+
+**Test cases:** one Playwright test per AC, run with `npx playwright test` in `frontend/`.
+
+**Done when:** `npx playwright test` passes on a fresh setup and walks the full demo path without manual steps.
+
+**Depends on:** Tasks 12 and 13 (recorded responses).
+
+---
+
+## Task 15 — Documentation for collaborators, production and the demo (`feat/15-docs`)
+
+**User story:** As **Maitri preparing for the interview**, and as **any new collaborator**, I want an accurate README, an honest production-readiness document and a step-by-step demo script, so that **anyone can run the prototype, understand what is real and what is mocked, and present the demo confidently.**
+
+**Business context:** CLAUDE.md (keep the README current; keep `docs/05-production-readiness.md` current) and PRD §10–11 (mocked vs real; production work: HIPAA/BAA, auth/RBAC, hosting, monitoring, payer connectivity).
+
+**Scope**
+- **In:**
+  - README: setup, run, check, status, decisions
+  - `docs/05-production-readiness.md`: what's mocked, what's real, what production needs, known risks
+  - `docs/demo-script.md`: the demo path, with what to say at each step
+- **Out:** the phase 04 test report (`evaluator`)
+
+**Acceptance criteria**
+1. **README works.** *Given* a new machine with the prerequisites, *when* someone follows the README, *then* they reach a running app and green checks without asking anyone.
+2. **Production readiness is honest.** *Given* the production-readiness doc, *then* every mocked port, every known gap and every risk is listed with what production needs.
+3. **Demo script.** *Given* the demo script, *then* each of the 5 demo cases has its steps, its expected screen and the point it makes.
+
+**Test cases:** a checklist run by following the README on a clean clone. Links in the docs are checked.
+
+**Done when:** a person who has never seen the project can set it up, run the demo from the script, and explain what production would need.
+
+**Depends on:** Tasks 1–14.
+
+---
+
+## Task 16 — Could items (only if time allows, in this order)
+
+Each item below becomes its own task, with its own test list and PR, if it is started.
+
+1. **Clinical summary (FR-20).** As a **PA coordinator**, I want a short draft letter of medical necessity built **only** from the verified criteria results and chart citations, which I review and edit before it joins the packet, so that I save time on the narrative without risking unverified claims reaching the insurer.
+   - **AC:** every sentence carries the citation IDs it relies on; a sentence with no valid citation is dropped; the draft is unsent until approved; it is attached only at hand-off.
+2. **CMS Coverage API (FR-17).** As a **PA coordinator**, I want Medicare coverage context from the real CMS Coverage API, so that the "No PA required" answer for traditional Medicare carries live coverage context.
+   - **AC:** a CMS response is cited; when the API is unavailable, the answer falls back to the plan rule.
+3. **Aetna preferred biosimilar (FR-19).** *Moved into Task 4 by Maitri, 2026-11-30 (criteria review).* The rules are extracted there; Task 8 applies them like UHC's.
+4. **Cigna backup (FR-18).** As a **PA coordinator**, I want a second commercial policy that states its oncology criteria directly, so that the UHC → NCCN gap has a payer comparison without the stand-in.
+   - **AC:** the criteria are extracted and reviewed like Task 4, and a scenario runs end to end.
+
+**Done when** (for each item started): it meets the shared Definition of Done, plus its AC.

@@ -1,5 +1,5 @@
 {
-  "id": "case-89792b7046a3",
+  "id": "case-12a900ec454f",
   "event_id": "evt-demo-1",
   "patient_id": "023d1fdc-faa0-dd49-bb75-95de866a3c67",
   "status": "READY_FOR_REVIEW",
@@ -18,7 +18,7 @@
   "drugs": [
     {
       "id": 1,
-      "case_id": "case-89792b7046a3",
+      "case_id": "case-12a900ec454f",
       "drug_id": "carboplatin",
       "hcpcs": "J9045",
       "product": "carboplatin",
@@ -46,7 +46,7 @@
     },
     {
       "id": 2,
-      "case_id": "case-89792b7046a3",
+      "case_id": "case-12a900ec454f",
       "drug_id": "pemetrexed",
       "hcpcs": "J9305",
       "product": "pemetrexed",
@@ -74,7 +74,7 @@
     },
     {
       "id": 3,
-      "case_id": "case-89792b7046a3",
+      "case_id": "case-12a900ec454f",
       "drug_id": "pembrolizumab",
       "hcpcs": "J9271",
       "product": "Keytruda",
@@ -98,7 +98,7 @@
       ],
       "notes": [],
       "policy_id": "aetna-cpb-0890",
-      "criteria_sha256": "3a06d7f2c677b84140c2a9c625386c0ffcef39bff4bc9e0f4fce9c4bb70d0dbe",
+      "criteria_sha256": "22f15632f7edb590ec75780ac34a5a140644888dc40f4cc26c11ac856eabe478",
       "unreviewed_criteria": false,
       "results": [
         {
@@ -111,12 +111,15 @@
           "verified": true,
           "structured_evidence": true,
           "policy_citation": {
+            "url": "https://policies.example.test/aetna-cpb-0890",
             "page": null,
-            "as_of": "2026-11-29",
+            "as_of": "2026-11-20",
             "quote": "For treatment of recurrent, advanced, or metastatic NSCLC",
             "section": "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1",
-            "version": "Effective 11/07/2014; last review 10/27/2026; next review 07/22/2027",
-            "chunk_id": null,
+            "version": "register version of aetna-cpb-0890",
+            "chunk_ids": [
+              "aetna-cpb-0890#chunk-6"
+            ],
             "document_id": "aetna-cpb-0890"
           },
           "chart_citations": [
@@ -128,6 +131,7 @@
           ],
           "reasons": "scripted met",
           "verification_note": "verified",
+          "caution": null,
           "nccn_confirmed_by": null,
           "nccn_confirmed_at": null
         },
@@ -141,12 +145,15 @@
           "verified": true,
           "structured_evidence": true,
           "policy_citation": {
+            "url": "https://policies.example.test/aetna-cpb-0890",
             "page": null,
-            "as_of": "2026-11-29",
+            "as_of": "2026-11-20",
             "quote": "\u2026when there are no EGFR exon 19 deletions or exon 21 L858R m",
             "section": "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1",
-            "version": "Effective 11/07/2014; last review 10/27/2026; next review 07/22/2027",
-            "chunk_id": null,
+            "version": "register version of aetna-cpb-0890",
+            "chunk_ids": [
+              "aetna-cpb-0890#chunk-7"
+            ],
             "document_id": "aetna-cpb-0890"
           },
           "chart_citations": [
@@ -173,6 +180,7 @@
           ],
           "reasons": "scripted met",
           "verification_note": "verified",
+          "caution": null,
           "nccn_confirmed_by": null,
           "nccn_confirmed_at": null
         },
@@ -186,12 +194,15 @@
           "verified": true,
           "structured_evidence": true,
           "policy_citation": {
+            "url": "https://policies.example.test/aetna-cpb-0890",
             "page": null,
-            "as_of": "2026-11-29",
+            "as_of": "2026-11-20",
             "quote": "The requested medication will be used in combination with pe",
             "section": "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1.c",
-            "version": "Effective 11/07/2014; last review 10/27/2026; next review 07/22/2027",
-            "chunk_id": null,
+            "version": "register version of aetna-cpb-0890",
+            "chunk_ids": [
+              "aetna-cpb-0890#chunk-8"
+            ],
             "document_id": "aetna-cpb-0890"
           },
           "chart_citations": [
@@ -208,6 +219,7 @@
           ],
           "reasons": "scripted met",
           "verification_note": "verified",
+          "caution": null,
           "nccn_confirmed_by": null,
           "nccn_confirmed_at": null
         },
@@ -221,17 +233,21 @@
           "verified": true,
           "structured_evidence": false,
           "policy_citation": {
+            "url": "https://policies.example.test/aetna-cpb-0890",
             "page": null,
-            "as_of": "2026-11-29",
+            "as_of": "2026-11-20",
             "quote": "Members who have experienced disease progression while on pr",
             "section": "Policy > Pembrolizumab (Keytruda) > Exclusions, I.B",
-            "version": "Effective 11/07/2014; last review 10/27/2026; next review 07/22/2027",
-            "chunk_id": null,
+            "version": "register version of aetna-cpb-0890",
+            "chunk_ids": [
+              "aetna-cpb-0890#chunk-10"
+            ],
             "document_id": "aetna-cpb-0890"
           },
           "chart_citations": [],
           "reasons": "scripted not_met",
           "verification_note": "exclusion not found in the chart (absence)",
+          "caution": null,
           "nccn_confirmed_by": null,
           "nccn_confirmed_at": null
         }

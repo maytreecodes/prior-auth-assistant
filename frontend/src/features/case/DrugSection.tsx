@@ -114,6 +114,12 @@ function CriterionItem({ caseId, result, editable }: { caseId: string; result: C
       {result.verification_note && result.verification_note !== "verified" && (
         <Muted className="block text-xs">Check: {result.verification_note}</Muted>
       )}
+      {result.caution && (
+        <p className="rounded-sm border-l-2 border-amber-500 bg-amber-50 px-2 py-1 text-xs dark:bg-amber-950/40">
+          <span className="font-medium">Reviewer's note: </span>
+          {result.caution}
+        </p>
+      )}
       {result.status === "met_fda_stand_in" && <NccnBox caseId={caseId} result={result} editable={editable} />}
     </li>
   );

@@ -2,6 +2,8 @@
   "demo-1": {
     "patient_id": "023d1fdc-faa0-dd49-bb75-95de866a3c67",
     "title": "Aetna · metastatic nonsquamous NSCLC · carboplatin + pemetrexed + pembrolizumab",
+    "cancer": "Malignant neoplasm of upper lobe, right bronchus or lung",
+    "expected_path": "Ready for review",
     "payer": "aetna",
     "plan": "aetna-commercial",
     "drugs": [
@@ -14,6 +16,8 @@
   "demo-2": {
     "patient_id": "2163d940-1786-5e9d-0b7b-7ceaa8dec213",
     "title": "Aetna · metastatic colorectal cancer · pembrolizumab (MSI/MMR result pending at outside lab)",
+    "cancer": "Malignant neoplasm of sigmoid colon",
+    "expected_path": "Needs documents: the MSI/MMR result is requested from the outside lab",
     "payer": "aetna",
     "plan": "aetna-commercial",
     "drugs": [
@@ -24,6 +28,8 @@
   "demo-3": {
     "patient_id": "21d38ce9-19dc-4cc9-b9c3-fdf567e268b8",
     "title": "UHC · metastatic colorectal cancer · FOLFOX + Avastin (non-preferred)",
+    "cancer": "Malignant neoplasm of ascending colon",
+    "expected_path": "Not met: Avastin is non-preferred; the care-team note suggests Mvasi or a peer-to-peer review",
     "payer": "uhc",
     "plan": "uhc-commercial",
     "drugs": [
@@ -37,6 +43,8 @@
   "demo-4": {
     "patient_id": "007c369c-6a06-3bb9-d952-0adf0050e573",
     "title": "Traditional Medicare · metastatic colorectal cancer · FOLFOX + Zirabev",
+    "cancer": "Malignant neoplasm of transverse colon",
+    "expected_path": "No PA required (traditional Medicare)",
     "payer": "cms",
     "plan": "medicare-traditional",
     "drugs": [
@@ -50,6 +58,8 @@
   "demo-5": {
     "patient_id": "2a56f430-d46f-53d0-7ce4-1c14fc3eaa1a",
     "title": "UHC · metastatic colorectal cancer · FOLFOX + Mvasi (approved) → FOLFIRI + Mvasi",
+    "cancer": "Malignant neoplasm of rectum",
+    "expected_path": "Authorization drift: the approved FOLFOX + Mvasi doesn't cover irinotecan, so a new authorization is needed",
     "payer": "uhc",
     "plan": "uhc-commercial",
     "drugs": [
@@ -63,6 +73,8 @@
   "g10-unsupported-drug": {
     "patient_id": "32bd03b9-e977-8b9e-cb93-8e3f5e25ad20",
     "title": "Aetna · nonsquamous NSCLC · nivolumab (unsupported drug) + chemotherapy",
+    "cancer": "Malignant neoplasm of upper lobe, right bronchus or lung",
+    "expected_path": null,
     "payer": "aetna",
     "plan": "aetna-commercial",
     "drugs": [
@@ -75,6 +87,8 @@
   "g11-egfr-positive": {
     "patient_id": "42c98fed-6a09-98fe-b6fc-c3b2b5cc78cf",
     "title": "Aetna · nonsquamous NSCLC · EGFR exon 19 deletion · carboplatin + pemetrexed + pembrolizumab",
+    "cancer": "Malignant neoplasm of lower lobe, left bronchus or lung",
+    "expected_path": null,
     "payer": "aetna",
     "plan": "aetna-commercial",
     "drugs": [
@@ -87,6 +101,8 @@
   "g12-prior-pd1-progression": {
     "patient_id": "43dbb5e5-26a4-168d-69b3-b0775bc0048e",
     "title": "Aetna · nonsquamous NSCLC · progressed on prior nivolumab · pembrolizumab requested",
+    "cancer": "Malignant neoplasm of upper lobe, right bronchus or lung",
+    "expected_path": null,
     "payer": "aetna",
     "plan": "aetna-commercial",
     "drugs": [
@@ -99,6 +115,8 @@
   "g14-uhc-mvasi": {
     "patient_id": "2be9a987-ffc2-7252-5614-0659f1aff208",
     "title": "UHC · metastatic colorectal cancer · FOLFOX + Mvasi (preferred)",
+    "cancer": "Malignant neoplasm of descending colon",
+    "expected_path": null,
     "payer": "uhc",
     "plan": "uhc-commercial",
     "drugs": [
@@ -112,6 +130,8 @@
   "g15-branded-backbone": {
     "patient_id": "4f85a662-02cf-46e4-7f84-3c6838f2b51b",
     "title": "Aetna · nonsquamous NSCLC · carboplatin + Pemfexy (branded pemetrexed) + pembrolizumab",
+    "cancer": "Malignant neoplasm of upper lobe, right bronchus or lung",
+    "expected_path": null,
     "payer": "aetna",
     "plan": "aetna-commercial",
     "drugs": [
@@ -124,6 +144,8 @@
   "g6-keytruda-to-qlex": {
     "patient_id": "52a05b4d-4bc0-f5af-1425-754b8916a9d0",
     "title": "Aetna · nonsquamous NSCLC · Keytruda approved, switching to Keytruda Qlex",
+    "cancer": "Malignant neoplasm of lower lobe, right bronchus or lung",
+    "expected_path": null,
     "payer": "aetna",
     "plan": "aetna-commercial",
     "drugs": [
@@ -136,6 +158,8 @@
   "g7-policy-silent": {
     "patient_id": "40d21d8c-1b90-731e-ff08-b28e2da96950",
     "title": "Aetna · metastatic colorectal cancer · second-line FOLFIRI + Mvasi (policy states no line of therapy)",
+    "cancer": "Malignant neoplasm of cecum",
+    "expected_path": null,
     "payer": "aetna",
     "plan": "aetna-commercial",
     "drugs": [
@@ -149,6 +173,8 @@
   "g8-conflicting-egfr": {
     "patient_id": "56c72bfc-f95b-a94f-a144-1a7303e5d3b4",
     "title": "Aetna · nonsquamous NSCLC · conflicting EGFR results (tissue vs liquid biopsy)",
+    "cancer": "Malignant neoplasm of upper lobe, left bronchus or lung",
+    "expected_path": null,
     "payer": "aetna",
     "plan": "aetna-commercial",
     "drugs": [
@@ -161,6 +187,8 @@
   "g9-unsupported-payer": {
     "patient_id": "57e3b14d-44d4-abad-3fb4-77c5ef55cfd5",
     "title": "Cigna (unsupported insurer) · nonsquamous NSCLC · carboplatin + pemetrexed + pembrolizumab",
+    "cancer": "Malignant neoplasm of upper lobe, right bronchus or lung",
+    "expected_path": null,
     "payer": "cigna",
     "plan": "cigna-commercial",
     "drugs": [
@@ -173,6 +201,8 @@
   "spare-1": {
     "patient_id": "5ba486ef-8165-126d-a3bb-6077d8d9498a",
     "title": "Aetna · no oncology history (for custom orders)",
+    "cancer": null,
+    "expected_path": null,
     "payer": "aetna",
     "plan": "aetna-commercial",
     "drugs": [],

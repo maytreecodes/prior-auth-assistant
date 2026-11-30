@@ -6,13 +6,15 @@ response (its keys, recursively) no longer matches the committed fixture, so a b
 can't silently break the UI's assumptions. Limit: it compares keys, not value types, nullability or
 enum values; the frontend's own tests cover how values are shown.
 
+The policy register values in the recorded citations (version, URL, retrieval date) come from
+the test retriever (`register_row` in tests/workflow/conftest.py), so they're synthetic.
+
 Re-record after an intended API change:  RECORD_UI_FIXTURES=1 uv run pytest tests/integration/test_ui_contract.py
 """
 
 import json
 import os
 import re
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -73,11 +75,11 @@ def _ok(client: TestClient, url: str) -> Any:
     return r.json()
 
 
-def test_case_fixtures_match_the_api(client: TestClient, engine: Engine, tmp_path: Path) -> None:
+def test_case_fixtures_match_the_api(client: TestClient, engine: Engine) -> None:
     ready = client.post("/events/ehr-order", json=order("demo-1"), headers=ME).json()["case_id"]
-    _work(engine, tmp_path, {"criterion_eval": [verdicts(DEMO1)]})  # reviewed copy: hand-off-able
+    _work(engine, {"criterion_eval": [verdicts(DEMO1)]})  # criteria are signed off: hand-off-able
     docs = client.post("/events/ehr-order", json=order("demo-2"), headers=ME).json()["case_id"]
-    _run_worker(  # the committed, unreviewed criteria under the demo switch
+    _run_worker(  # demo-2: missing MSI result -> Needs docs (signed-off criteria)
         engine,
         {
             "criterion_eval": [
@@ -90,7 +92,7 @@ def test_case_fixtures_match_the_api(client: TestClient, engine: Engine, tmp_pat
     changed = client.post(
         "/simulation/regimen-change", json={"case_id": approved, "preset": "demo-5"}, headers=ME
     ).json()["case_id"]
-    _work(engine, tmp_path, {"criterion_eval": [verdicts(CRC)]})
+    _work(engine, {"criterion_eval": [verdicts(CRC)]})
 
     _check("queue", _ok(client, "/cases"))
     _check("case-ready", _ok(client, f"/cases/{ready}"))

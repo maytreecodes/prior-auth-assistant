@@ -27,5 +27,5 @@ class WorkflowDeps:
     criteria: CriteriaSource
     llm_backend: ChatBackend
     recorder: Recorder
-    # Optional: links each criterion to its policy chunk for display (RAG job (a), design §6.2).
-    retriever: PolicyRetriever | None = None
+    # Required: every policy citation is checked against its document's chunks (Task 8 AC8).
+    retriever: PolicyRetriever

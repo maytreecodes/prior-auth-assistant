@@ -46,6 +46,15 @@ def _approval(conn: Connection, event: EhrOrderEvent) -> Any:
     ).first()
 
 
+def _retired_by(conn: Connection, case_id: str) -> str | None:
+    """The approved case whose approval this (new) case already retired, if any."""
+    found: str | None = conn.execute(
+        text("SELECT case_id FROM approvals WHERE drifted_by_case_id = :c LIMIT 1"),
+        {"c": case_id},
+    ).scalar()
+    return found
+
+
 def _current_plan(deps: WorkflowDeps, patient_id: str) -> str | None:
     try:
         return deps.eligibility.check(patient_id).plan_id
@@ -53,7 +62,9 @@ def _current_plan(deps: WorkflowDeps, patient_id: str) -> str | None:
         return None
 
 
-def _record_drift(conn: Connection, row: Any, result: DriftResult, event: EhrOrderEvent) -> str:
+def _record_drift(
+    conn: Connection, row: Any, result: DriftResult, event: EhrOrderEvent, new_case_id: str
+) -> str:
     quote = f' — "{result.citation.quote}"' if result.citation else ""
     reason = f"drift: {result.reason}{quote}"
     insert_transition(
@@ -65,7 +76,10 @@ def _record_drift(conn: Connection, row: Any, result: DriftResult, event: EhrOrd
         text("UPDATE cases SET reasons = reasons || CAST(:r AS jsonb) WHERE id = :c"),
         {"r": json.dumps([reason]), "c": row.case_id},
     )
-    conn.execute(text("UPDATE approvals SET active = false WHERE id = :id"), {"id": row.id})
+    conn.execute(
+        text("UPDATE approvals SET active = false, drifted_by_case_id = :n WHERE id = :id"),
+        {"n": new_case_id, "id": row.id},
+    )
     conn.execute(
         text(
             "INSERT INTO outbox (case_id, kind, recipient, drug_id, subject, body, status,"
@@ -87,8 +101,16 @@ def check_drift(
 ) -> DriftCheck:
     new_codes = [d.hcpcs for d in event.drugs]
     with engine.begin() as conn:
-        row = _approval(conn, event)
-        if row is None:
+        retired = _retired_by(conn, case_id)
+        row = None if retired else _approval(conn, event)
+        if retired:
+            # A retry of this job: the drift was recorded on the first run. Don't drift again,
+            # and evaluate the new regimen as normal.
+            check = DriftCheck(
+                retired,
+                DriftResult(True, (), (), "drift already recorded for this case (retry)", None),
+            )
+        elif row is None:
             check = DriftCheck(
                 None,
                 None,
@@ -109,10 +131,14 @@ def check_drift(
                 )
             else:
                 result = compare_regimens(
-                    row.codes, new_codes, deps.pa_lists.for_plan(row.plan_id), event.ordered_on
+                    row.codes,
+                    new_codes,
+                    deps.pa_lists.for_plan(row.plan_id),
+                    event.ordered_on,
+                    molecule_of=deps.catalog.molecule_by_code(),
                 )
             if result.drift:
-                _record_drift(conn, row, result, event)
+                _record_drift(conn, row, result, event, case_id)
                 check = DriftCheck(row.case_id, result)
             else:
                 stop = f"covered by existing approval {row.case_id}: {result.reason}"

@@ -7,12 +7,17 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import yaml
+
 from app.adapters.chart.mock import MockChart, MockEligibility
 from app.adapters.criteria.file_store import FileCriteriaStore
 from app.adapters.llm.fake import FakeLlm
 from app.adapters.pa_requirements import FilePaRequirements
+from app.adapters.rag.mock import MockPolicyRetriever
 from app.config import REPO_ROOT, load_settings
+from app.domain.criteria import CriteriaSet
 from app.ports.llm import ChatMessage
+from app.ports.policy import PolicyChunk, PolicyDocumentInfo
 from app.registry.catalog import load_catalog
 from app.workflow.deps import WorkflowDeps
 from app.workflow.recorder import InMemoryRecorder
@@ -29,6 +34,7 @@ class Verdict:
     status: str
     evidence: Sequence[Evidence] = ()
     policy_quote: str | None = None  # None → the first 60 chars of the criterion text
+    exception_applies: bool | None = None  # None → the key is left out of the reply
 
 
 def _criteria_texts(text: str) -> dict[str, str]:
@@ -55,18 +61,110 @@ def verdicts(
                     {"resource": line["ref"], "path": line["path"], "quote": line["value"]}
                 )
             policy = v.policy_quote if v.policy_quote is not None else texts.get(cid, "")[:60]
-            results.append(
-                {
-                    "criterion_id": cid,
-                    "status": v.status,
-                    "policy_quote": policy,
-                    "chart_evidence": charts,
-                    "reasons": f"scripted {v.status}",
-                }
-            )
+            item: dict[str, object] = {
+                "criterion_id": cid,
+                "status": v.status,
+                "policy_quote": policy,
+                "chart_evidence": charts,
+                "reasons": f"scripted {v.status}",
+            }
+            if v.exception_applies is not None:
+                item["exception_applies"] = v.exception_applies
+            results.append(item)
         return json.dumps({"results": results, "self_confidence": self_confidence})
 
     return reply
+
+
+CRITERIA_DIR = REPO_ROOT / "data" / "criteria"
+
+
+def committed_criteria() -> dict[str, CriteriaSet]:
+    """Every committed criteria file, by file stem, in file-name order."""
+    return {
+        path.stem: CriteriaSet.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+        for path in sorted(CRITERIA_DIR.glob("*.yaml"))
+    }
+
+
+@dataclass(frozen=True)
+class CitationTarget:
+    """Where a criterion must be cited from: its document, section label, page and text."""
+
+    document: str
+    section: str
+    page: int | None
+    text: str
+
+
+def citation_targets(criteria: CriteriaSet) -> dict[str, CitationTarget]:
+    """Criterion id → the text the workflow verifies (the FDA label text for an NCCN stand-in)."""
+    targets = {}
+    for c in criteria.all_criteria():
+        ref = c.fda_label_ref
+        if c.defers_to == "nccn" and ref is not None:
+            targets[c.id] = CitationTarget(ref.document, ref.section, None, ref.text)
+        else:
+            targets[c.id] = CitationTarget(
+                c.document or criteria.policy_id, c.section, c.page, c.text
+            )
+    return targets
+
+
+def unsigned_criteria_dir(directory: Path) -> Path:
+    """Copies of the committed criteria files with the sign-off (`reviewed_by` / `reviewed_on`)
+    removed, so the unreviewed-criteria paths stay tested after Maitri signed the files off."""
+    directory.mkdir(parents=True, exist_ok=True)
+    for path in sorted(CRITERIA_DIR.glob("*.yaml")):
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        kept = [ln for ln in lines if not ln.startswith(("reviewed_by:", "reviewed_on:"))]
+        assert len(kept) == len(lines) - 2, f"{path.name}: expected a sign-off to remove"
+        (directory / path.name).write_text("".join(kept), encoding="utf-8")
+    return directory
+
+
+def register_row(document_id: str) -> PolicyDocumentInfo:
+    """A synthetic source-register row; deliberately unlike the criteria files' own values."""
+    return PolicyDocumentInfo(
+        id=document_id,
+        version=f"register version of {document_id}",
+        url=f"https://policies.example.test/{document_id}",
+        retrieved="2026-11-20",
+    )
+
+
+def committed_retriever(
+    *,
+    without: Sequence[str] = (),
+    extra: Sequence[PolicyChunk] = (),
+    adjust: Callable[[PolicyChunk], PolicyChunk | None] | None = None,
+) -> MockPolicyRetriever:
+    """Policy chunks built from the committed criteria files: one chunk per criterion text (and
+    per FDA-label stand-in text), in the criterion's own document, section and page, in
+    file-name order. `without` drops documents (not ingested); `extra` chunks go first;
+    `adjust` may change a built chunk or drop it (return None)."""
+    chunks: list[PolicyChunk] = list(extra)
+    seen: set[tuple[str, str, str]] = set()
+    for criteria in committed_criteria().values():
+        for target in citation_targets(criteria).values():
+            key = (target.document, target.section, target.text)
+            if target.document in without or key in seen:
+                continue
+            seen.add(key)
+            n = sum(c.document_id == target.document for c in chunks)
+            chunks.append(
+                PolicyChunk(
+                    f"{target.document}#chunk-{n}",
+                    target.document,
+                    target.section,
+                    target.page,
+                    target.text,
+                )
+            )
+    if adjust is not None:
+        chunks = [a for a in (adjust(c) for c in chunks) if a is not None]
+    documents = sorted({c.document_id for c in chunks} | {d.id for d in load_catalog().documents})
+    return MockPolicyRetriever(chunks=chunks, documents=[register_row(d) for d in documents])
 
 
 @dataclass
@@ -74,9 +172,8 @@ class Harness:
     llm: FakeLlm
     recorder: InMemoryRecorder = field(default_factory=InMemoryRecorder)
     demo: bool = True
-    # Test-only: a temp copy of the committed criteria marked reviewed, so handoff paths can be
-    # tested. The committed files stay unreviewed until Maitri signs them off.
-    reviewed_dir: Path | None = None
+    retriever: MockPolicyRetriever = field(default_factory=committed_retriever)
+    criteria_dir: Path = CRITERIA_DIR
 
     def deps(self) -> WorkflowDeps:
         settings = load_settings(env={})
@@ -87,12 +184,10 @@ class Harness:
             chart=chart,
             eligibility=MockEligibility(chart),
             pa_lists=FilePaRequirements(),
-            criteria=FileCriteriaStore(
-                self.reviewed_dir or REPO_ROOT / "data" / "criteria",
-                demo_allow_unreviewed=self.demo,
-            ),
+            criteria=FileCriteriaStore(self.criteria_dir, demo_allow_unreviewed=self.demo),
             llm_backend=self.llm,
             recorder=self.recorder,
+            retriever=self.retriever,
         )
 
 
@@ -119,14 +214,3 @@ def order(case_id: str) -> dict[str, object]:
         "ordered_on": INDEX[case_id]["ordered_on"],
         "drugs": drugs,
     }
-
-
-def reviewed_criteria_copy(target: Path) -> Path:
-    """Copy data/criteria into `target`, marked reviewed by a test user (never the real files)."""
-    target.mkdir(parents=True, exist_ok=True)
-    for src in (REPO_ROOT / "data" / "criteria").glob("*.yaml"):
-        text = src.read_text(encoding="utf-8")
-        text = text.replace("reviewed_by: null", "reviewed_by: test-fixture")
-        text = text.replace("reviewed_on: null", "reviewed_on: 2026-11-29")
-        (target / src.name).write_text(text, encoding="utf-8")
-    return target

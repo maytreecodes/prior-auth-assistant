@@ -128,7 +128,7 @@ Every transition is persisted.
 **Could**
 - **FR-17:** Use the real CMS Coverage API for the traditional Medicare case.
 - **FR-18:** A Cigna (or Anthem) policy as a backup for the UHC/NCCN gap.
-- **FR-19:** Aetna's preferred-biosimilar rule, via the Aetna Commercial Clinical Program Summary.
+- **FR-19:** Aetna's preferred-biosimilar rule, via the Aetna Commercial Clinical Program Summary. *Pulled forward into Task 4 by Maitri, 2026-11-30 (criteria review).*
 - **FR-20 (added 2026-11-29, Maitri's decision in the PR #3 review):** An AI-drafted **clinical summary** (letter-of-medical-necessity style) for Ready-for-review cases. It may use **only** facts from the verified criteria results and chart citations. The coordinator reviews and edits it before handoff, and it is attached to the case packet only after approval.
 
 ## 8. Demo experience
@@ -220,8 +220,8 @@ All are public documents. **`data/policies/` is gitignored**, so the files thems
 | Aetna participating provider precertification list | `aetna-2026-precert-list.pdf` | Updated December 1, 2026 | https://www.aetna.com/content/dam/aetna/pdfs/aetnacom/healthcare-professionals/2026_Precert_List.pdf | 2026-11-29 (by Claude) | `04f8293ac6c48019` |
 
 Note: the CPB 0890 copy in the repo is image-only (no text layer). Ingestion should use the public HTML page instead.
-| Aetna 2026 Commercial Clinical Program Summary | 2026 | https://www.aetna.com/content/dam/aetna/pdfs/aetnacom/individuals-families-health-insurance/document-library/pharmacy/medical-drugs/2026_Aetna_Commercial_Clinical_Program_Summary.pdf | Not yet read | Could (FR-19) |
-| FDA labels for pembrolizumab and bevacizumab (DailyMed) | To be recorded | DailyMed, exact URLs to be recorded | Not yet retrieved | Needed for the NCCN stand-in |
+| Aetna 2026 Commercial Clinical Program Summary | 2026 | https://www.aetna.com/content/dam/aetna/pdfs/aetnacom/individuals-families-health-insurance/document-library/pharmacy/medical-drugs/2026_Aetna_Commercial_Clinical_Program_Summary.pdf | Read 2026-11-30 (October 2026 edition) | FR-19, in Task 4 |
+| FDA labels for Keytruda, Keytruda Qlex and Avastin (DailyMed) | See `data/sources.md` | DailyMed SPL URLs in `data/sources.md` | Retrieved 2026-11-29 (Keytruda, Avastin) and 2026-11-30 (Keytruda Qlex) | Needed for the NCCN stand-in |
 
 ## 13. Open questions
 

@@ -74,6 +74,11 @@ const casePath = (caseId: string, action: string) => `/cases/${encodeURIComponen
 export const useConfirmNccn = (caseId: string) =>
   useWrite<number, ActionResult>(() => casePath(caseId, "nccn-confirmations"), (resultId) => ({ result_id: resultId }));
 export const useApproveHandoff = (caseId: string) => useWrite<void, ActionResult>(() => casePath(caseId, "approve-handoff"));
+export const useResubmit = (caseId: string) =>
+  useWrite<string, ActionResult>(
+    () => casePath(caseId, "resubmit"),
+    (information) => ({ additional_information: information }),
+  );
 export const useSimulateDecision = (caseId: string) =>
   useWrite<"APPROVED" | "DENIED" | "PENDED", ActionResult>(
     () => casePath(caseId, "simulate-decision"),
