@@ -146,7 +146,7 @@ Built: Tasks 1–15 (backend, workflow and worker, API, drift detection, UI, gol
 **One-time setup** (and after pulling changes to the policies, criteria or migrations), in PowerShell:
 
 ```powershell
-docker compose up -d db                      # Postgres + pgvector, 127.0.0.1 only
+docker compose up -d --wait db               # Postgres + pgvector, 127.0.0.1 only; waits until it's ready
 cd backend
 uv sync                                      # install pinned dependencies
 uv run alembic upgrade head                  # create/upgrade the schema
@@ -157,16 +157,30 @@ cd ../frontend
 npm install
 ```
 
-**Then three terminals, each left running:**
+**Then open three separate terminals.** Each command below keeps running until you stop it, so give each one its own PowerShell window. `<project folder>` is where you cloned the repo. The [beginner's guide](docs/beginners-guide.md) (section 4) shows what each one prints when it's ready.
+
+Terminal 1, the API on http://127.0.0.1:8000 (try `/health`):
 
 ```powershell
-# Terminal 1, in backend/: the API on http://127.0.0.1:8000 (try /health)
+cd <project folder>\backend
 uv run uvicorn app.main:app --host 127.0.0.1 --reload
-# Terminal 2, in backend/: the worker that runs the case workflow
+```
+
+Terminal 2, the worker that runs the case workflow:
+
+```powershell
+cd <project folder>\backend
 uv run python -m app.worker
-# Terminal 3, in frontend/: the UI on http://127.0.0.1:5173
+```
+
+Terminal 3, the UI on http://127.0.0.1:5173:
+
+```powershell
+cd <project folder>\frontend
 npm run dev
 ```
+
+**Stopping and restarting:** press Ctrl+C in each terminal. If starting the API fails with `WinError 10013`, or the UI says `Found another Vite dev process`, an old copy is still running, often in a window you left open. Close that window, or find the old copy's process ID with `Get-NetTCPConnection -LocalPort 8000 -State Listen` (use `5173` for the UI) and stop it with `Stop-Process -Id <id>`.
 
 In the UI, use **Simulate EHR order** in the header to send a demo case. The criteria files are signed off, so cases run end to end. The [demo script](docs/demo-script.md) walks through all 5 demo cases.
 
@@ -174,7 +188,7 @@ In the UI, use **Simulate EHR order** in the header to send a demo case. The cri
 
 ```powershell
 docker compose down -v                       # -v also removes the database volume
-docker compose up -d db
+docker compose up -d --wait db               # a fresh database takes a few seconds to set up; --wait holds until it's ready
 cd backend
 uv run alembic upgrade head
 uv run python ../scripts/sync_registry.py

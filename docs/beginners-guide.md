@@ -81,9 +81,9 @@ You did the one-time setup from the README already. Below, `<project folder>` me
 2. **Start the database.** In the project folder:
    ```powershell
    cd <project folder>
-   docker compose up -d db
+   docker compose up -d --wait db
    ```
-   You should see a line ending in `Started` or `Running` for the `db` container.
+   You should see a line ending in `Healthy` for the `db` container. `--wait` holds until the database is ready to accept connections.
 3. **Terminal 1, the API.** Open a new PowerShell window:
    ```powershell
    cd <project folder>\backend
@@ -92,6 +92,7 @@ You did the one-time setup from the README already. Below, `<project folder>` me
    Wait for `Uvicorn running on http://127.0.0.1:8000`. Leave this window open. Check http://127.0.0.1:8000/health in a browser: look for `"db":"up"`. If it says `"db":"down"`, Docker or the database isn't running.
 4. **Terminal 2, the worker.** A new window, same `backend` folder:
    ```powershell
+   cd <project folder>\backend
    uv run python -m app.worker
    ```
    You should see a JSON line containing `worker_started`. Leave it open.
