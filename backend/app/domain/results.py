@@ -26,7 +26,7 @@ class PolicyCitation:
     page: int | None = None
     version: str | None = None
     as_of: str | None = None
-    chunk_id: str | None = None
+    chunk_ids: tuple[str, ...] = ()  # 1–3 consecutive chunks of one section (design D10)
 
 
 @dataclass(frozen=True)
@@ -38,6 +38,8 @@ class CriterionResult:
     policy: PolicyCitation | None
     charts: tuple[ChartCitation, ...]
     reasons: str
+    # The model says the chart shows the criterion's `human_review_if` exception.
+    exception_reported: bool = False
 
 
 @dataclass(frozen=True)
@@ -52,3 +54,4 @@ class VerifiedResult:
     charts: tuple[ChartCitation, ...]
     reasons: str
     verification_note: str
+    caution: str | None = None  # the reviewer's note on the criterion, shown with the result

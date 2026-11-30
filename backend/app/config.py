@@ -91,6 +91,11 @@ class EmbeddingSettings(BaseModel):
     dim: int = Field(default=384, gt=0)
 
 
+# Policy citations join neighbouring chunks by finding the text they share
+# (app/domain/citations.py). A smaller overlap than this can't be told apart from a coincidence.
+MIN_OVERLAP_CHARS = 20
+
+
 class RetrievalSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -103,6 +108,8 @@ class RetrievalSettings(BaseModel):
     def _overlap(self) -> Self:
         if self.chunk_overlap >= self.chunk_chars:
             raise ValueError("chunk_overlap must be smaller than chunk_chars")
+        if 0 < self.chunk_overlap < MIN_OVERLAP_CHARS:
+            raise ValueError(f"chunk_overlap must be 0 or at least {MIN_OVERLAP_CHARS}")
         return self
 
 

@@ -391,7 +391,7 @@ A task is done only when **all** of these are true:
   - storing transitions (Task 8)
 
 **Acceptance criteria**
-1. **Strict citations.** *Given* a criterion result, *when* its citations are verified (D10), *then* it stays verified only if the policy quote is found in the cited chunk and the chart quote is found at the cited FHIR resource and field (after whitespace and case normalisation). Otherwise it becomes **Unknown**, with the reason. An empty quote fails. A "Met" without a chart citation is Unknown (FR-4).
+1. **Strict citations.** *Given* a criterion result, *when* its citations are verified (D10), *then* it stays verified only if the policy quote is found in the cited chunks (AC8) and the chart quote is found at the cited FHIR resource and field (after whitespace and case normalisation). Otherwise it becomes **Unknown**, with the reason. An empty quote fails. A "Met" without a chart citation is Unknown (FR-4).
 2. **Confidence by rule.** *Given* the results, *when* confidence is computed (§9), *then*:
    - structured evidence only → **High**
    - free-text notes, an FDA stand-in or a citation of absence → **Medium**
@@ -412,6 +412,12 @@ A task is done only when **all** of these are true:
    - a referral note → **referring provider**
    - otherwise → **internal staff**
 
+**Added 2026-11-30 (Maitri's PR #12 review decision, option (i), and the Task 4 criterion fields):**
+
+8. **A citation names its policy chunks.** *Given* a criterion's text and its document's chunks in order, *when* the citing chunks are chosen, *then* they are the shortest run of 1–3 consecutive chunks, all in one section, whose joined text (overlap between neighbours removed) contains the criterion text. If no such run exists, none are chosen. `PolicyCitation.chunk_id` becomes `chunk_ids`. *When* a policy citation is verified, *then* the quote must be found in the joined text of its cited chunks **and** in the reviewed criterion text. No chunk IDs, an ID not in the document, chunks that aren't consecutive or span two sections, or more than 3 chunks → **Unknown**, with the reason.
+9. **Policy exception → human review.** *Given* a criterion with `human_review_if`, *when* the result reports that the chart shows the exception, *then* the result is **Unknown** (so the case goes to human review), with the exception quoted in the reason. This holds even for a verified Met. A criterion without `human_review_if` ignores the report.
+10. **Caution travels with the result.** *Given* a criterion with `caution`, *then* the verified result carries it unchanged, whatever its status. It doesn't change the status or the confidence.
+
 **Test cases**
 - AC1:
   - quote found → verified
@@ -424,6 +430,13 @@ A task is done only when **all** of these are true:
 - AC5: every combination of drug outcomes; empty list
 - AC6: every allowed transition passes; every other raises; both hand-off guards
 - AC7: the three recipient cases
+- AC8:
+  - text in one chunk → that chunk only; text across two or three neighbours (with overlap) → that run; the shortest run wins
+  - text that needs 4 chunks, crosses a section boundary or isn't in the document → no chunks
+  - empty document → no chunks
+  - verify: quote in the cited chunks and the criterion text → verified; quote in the chunks but not the criterion text → Unknown; quote across the boundary of two cited chunks → verified; no IDs, unknown ID, gap between IDs, two sections, 4 IDs → Unknown
+- AC9: verified Met + exception reported → Unknown with the quote; no report → unchanged; report on a criterion without `human_review_if` → unchanged
+- AC10: caution carried on Met, Not met, Unknown; no caution → none; status and confidence unchanged
 
 **Done when:** the rules that decide trust and routing exist as tested functions that cover every outcome in PRD §5 and design §8–9, ready for the workflow to call.
 

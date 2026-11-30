@@ -5,7 +5,8 @@ Chart quotes:
 - a coded/structured field (allow-listed below) must be quoted **whole**: a fragment like
   "detected" out of "EGFR exon 19 deletion detected" proves nothing;
 - free text (notes, anything not allow-listed) needs a substantial quote on word boundaries.
-Policy quotes must be a real quote (Task 4 rules) of the reviewed criterion's own text.
+Policy quotes must be a real quote (Task 4 rules) of the reviewed criterion's own text, found in
+the 1–3 consecutive chunks of one section that the citation names (Task 7 AC8).
 For biomarker criteria, a Met needs a verified citation for every biomarker group, each from an
 Observation of that biomarker. Anything that fails becomes **Unknown**, with the reason.
 """
@@ -14,9 +15,10 @@ import base64
 import binascii
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
+from app.config import MIN_OVERLAP_CHARS
 from app.domain.criteria import normalise, quote_found
 from app.domain.results import (
     ChartCitation,
@@ -25,6 +27,7 @@ from app.domain.results import (
     VerifiedResult,
 )
 from app.ports.chart import FhirBundle
+from app.ports.policy import PolicyChunk
 
 _REF = re.compile(r"^([A-Za-z]+)/([A-Za-z0-9\-.]+)$")
 _STEP = re.compile(r"^([A-Za-z]+)(?:\[(\d+)\])?$")
@@ -46,6 +49,13 @@ _STRUCTURED: dict[str, re.Pattern[str]] = {
     "Coverage": re.compile(r"^(class\[\d+\]\.value|payor\[\d+\]\.display)$"),
 }
 MIN_FREE_TEXT_QUOTE = 15
+MAX_CITED_CHUNKS = 3
+# Neighbouring chunks repeat the end of the previous one (app/ingest/chunking.py); the config
+# refuses a chunk overlap below MIN_OVERLAP_CHARS. A shared run shorter than the detection limit
+# is treated as coincidence. It sits below MIN_OVERLAP_CHARS because normalising can shorten an
+# overlap (e.g. a leading space is dropped). With chunk_overlap 0, a coincidental repeat of 10+
+# characters between neighbours is still cut; that can only fail a quote (Unknown), never pass one.
+_MIN_DETECTED_OVERLAP = MIN_OVERLAP_CHARS // 2
 
 
 @dataclass(frozen=True)
@@ -54,6 +64,7 @@ class Verification:
     reason: str = ""
     structured: bool = False
     biomarker: str | None = None
+    policy: PolicyCitation | None = None  # a verified policy citation, metadata from its chunks
 
 
 def resolve_path(resource: dict[str, Any], path: str) -> str | None:
@@ -130,12 +141,126 @@ def verify_chart_citation(bundle: FhirBundle, citation: ChartCitation) -> Verifi
     return Verification(True, structured=False, biomarker=_biomarker(resource))
 
 
-def verify_policy_citation(citation: PolicyCitation, criterion_text: str) -> Verification:
+def _overlap(left: str, right: str) -> int:
+    """Length of the longest end of `left` that `right` starts with (0 if too short to count).
+
+    Longest wins, so if the text right after a real overlap repeats it, a little too much may be
+    cut. That can only make a quote fail (Unknown), never pass: the quote must also be in the
+    reviewed criterion text.
+    """
+    for size in range(min(len(left), len(right)), _MIN_DETECTED_OVERLAP - 1, -1):
+        if left.endswith(right[:size]):
+            return size
+    return 0
+
+
+def _append(joined: str, text: str) -> str:
+    """Add one normalised chunk, dropping the overlap it repeats, as often as it repeats it.
+
+    The chunker can repeat it twice (a long sentence is split with overlap, then the window adds
+    its tail again). After an overlap that ends mid-word the rest is glued on without a space.
+    """
+    rest, glue = text, " "
+    while joined and rest:
+        cut = _overlap(joined, rest)
+        if not cut:
+            break
+        glue = " " if rest[cut:].startswith(" ") else ""
+        rest = rest[cut:].lstrip()
+    return f"{joined}{glue}{rest}".strip() if rest else joined
+
+
+def _join_normalised(texts: Sequence[str]) -> str:
+    joined = ""
+    for text in texts:
+        joined = _append(joined, text)
+    return joined
+
+
+def join_chunks(chunks: Sequence[PolicyChunk]) -> str:
+    """The normalised text of consecutive chunks, with each repeated overlap kept once."""
+    return _join_normalised([normalise(c.text) for c in chunks])
+
+
+def _one_section(run: Sequence[PolicyChunk]) -> bool:
+    return len({(c.document_id, c.section) for c in run}) == 1
+
+
+def citing_chunks(criterion_text: str, chunks: Sequence[PolicyChunk]) -> tuple[str, ...]:
+    """The shortest run of 1–3 consecutive same-section chunks holding the criterion text.
+
+    `chunks` is the document's chunks in order. Ties go to the first run in the document.
+    Empty if no run holds it, which the verifier then treats as Unknown.
+    """
+    if not normalise(criterion_text):
+        return ()
+    texts = [normalise(c.text) for c in chunks]  # once per document, not once per run
+    for size in range(1, MAX_CITED_CHUNKS + 1):
+        for start in range(len(chunks) - size + 1):
+            run = chunks[start : start + size]
+            joined = _join_normalised(texts[start : start + size])
+            if _one_section(run) and quote_found(criterion_text, joined):
+                return tuple(c.id for c in run)
+    return ()
+
+
+def _cited_run(
+    chunk_ids: Sequence[str], document_chunks: Sequence[PolicyChunk]
+) -> tuple[list[PolicyChunk], str]:
+    """The cited chunks, or an empty list and the reason they can't be used."""
+    if not chunk_ids:
+        return [], "policy citation names no chunk"
+    if len(chunk_ids) > MAX_CITED_CHUNKS:
+        return [], f"policy citation names {len(chunk_ids)} chunks (at most {MAX_CITED_CHUNKS})"
+    position = {c.id: i for i, c in enumerate(document_chunks)}
+    unknown = next((cid for cid in chunk_ids if cid not in position), None)
+    if unknown is not None:
+        return [], f"chunk {unknown} is not in the cited document"
+    first = position[chunk_ids[0]]
+    if [position[cid] for cid in chunk_ids] != list(range(first, first + len(chunk_ids))):
+        return [], "cited chunks are not consecutive in the document"
+    run = [document_chunks[position[cid]] for cid in chunk_ids]
+    if not _one_section(run):
+        return [], "cited chunks span more than one section"
+    return run, ""
+
+
+def verify_policy_citation(
+    citation: PolicyCitation, criterion_text: str, document_chunks: Sequence[PolicyChunk]
+) -> Verification:
     if not citation.quote.strip():
         return Verification(False, "empty policy quote")
-    if quote_found(citation.quote, criterion_text):
-        return Verification(True)
-    return Verification(False, "policy quote is not a quote of the reviewed criterion text")
+    run, reason = _cited_run(citation.chunk_ids, document_chunks)
+    if not run:
+        return Verification(False, reason)
+    if not quote_found(citation.quote, join_chunks(run)):
+        return Verification(False, "policy quote not found in the cited chunks")
+    if not quote_found(citation.quote, criterion_text):
+        return Verification(False, "policy quote is not a quote of the reviewed criterion text")
+    mismatch = _metadata_mismatch(citation, run)
+    if mismatch:
+        return Verification(False, mismatch)
+    first = run[0]
+    filled = replace(
+        citation, document_id=first.document_id, section=first.section, page=first.page
+    )
+    return Verification(True, policy=filled)
+
+
+def _metadata_mismatch(citation: PolicyCitation, run: Sequence[PolicyChunk]) -> str:
+    """Why the citation's document, section or page disagrees with its chunks ("" if it doesn't).
+
+    The chunks are the source of truth: the page is the first cited chunk's page.
+    """
+    first = run[0]
+    for field, claimed, actual in (
+        ("document", citation.document_id, first.document_id),
+        ("section", citation.section, first.section),
+        ("page", citation.page, first.page),
+    ):
+        if claimed is not None and claimed != actual:
+            return f"cited {field} {claimed!r} does not match the cited chunks ({actual!r})"
+    return ""
 
 
 def _unknown(result: CriterionResult, note: str) -> VerifiedResult:
@@ -169,8 +294,35 @@ def verify_criterion_result(
     evidence_groups: Sequence[Sequence[str]] = (),
     *,
     exclusion: bool = False,
+    document_chunks: Sequence[PolicyChunk],
+    human_review_if: str | None = None,
+    caution: str | None = None,
 ) -> VerifiedResult:
-    """Verify one result. Rules:
+    """Verify one result, then attach the criterion's `caution` (if any) whatever the outcome.
+
+    `document_chunks` is the cited document's chunks in order. It is required on purpose: with
+    none, every policy citation fails, and a forgotten argument should be a type error instead.
+
+    A reported `human_review_if` exception makes the result Unknown, so a person decides (AC9).
+    """
+    if human_review_if and result.exception_reported:
+        verified = _unknown(result, f'policy exception may apply: "{human_review_if}"')
+    else:
+        verified = _verify(
+            result, bundle, criterion_text, evidence_groups, exclusion, document_chunks
+        )
+    return replace(verified, caution=caution)
+
+
+def _verify(
+    result: CriterionResult,
+    bundle: FhirBundle,
+    criterion_text: str,
+    evidence_groups: Sequence[Sequence[str]],
+    exclusion: bool,
+    document_chunks: Sequence[PolicyChunk],
+) -> VerifiedResult:
+    """The citation rules:
     - Met / Not met need a verified policy citation and at least one verified chart citation;
       a Met also needs one per biomarker group the criterion lists.
     - For an exclusion, "not_met" (the exclusion doesn't apply) may rest on absence: nothing in
@@ -181,10 +333,12 @@ def verify_criterion_result(
     if result.status == "unknown":
         return _unknown(result, "model reported unknown")
     absence_allowed = exclusion and result.status == "not_met"
+    policy = result.policy
     if result.policy is not None:
-        policy_check = verify_policy_citation(result.policy, criterion_text)
+        policy_check = verify_policy_citation(result.policy, criterion_text, document_chunks)
         if not policy_check.ok:
             return _unknown(result, policy_check.reason)
+        policy = policy_check.policy
     elif result.status != "missing_evidence" and not absence_allowed:
         return _unknown(result, "no policy citation")
     checks = [verify_chart_citation(bundle, c) for c in result.charts]
@@ -204,7 +358,7 @@ def verify_criterion_result(
         status=result.status,
         verified=True,
         structured_evidence=bool(checks) and all(c.structured for c in checks),
-        policy=result.policy,
+        policy=policy,
         charts=result.charts,
         reasons=result.reasons,
         verification_note=note,

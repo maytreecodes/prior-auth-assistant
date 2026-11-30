@@ -10,9 +10,17 @@ _None right now._
 
 1. **Review and merge the PR stack bottom-up** (`feat/00-guardrails` first), using "Create a merge commit". Squash merging breaks the stack.
 2. **Follow-ups for later PRs from the round-2 changes (no action needed from you yet).** I'll apply these when we review each PR:
-   - **Tasks 7/8 (PRs #12, #13):** fetch a criterion's own `document`; `human_review_if` shown in the chart → Unknown (human review); show `caution` with the result; apply Aetna's new product rules; take each citation's version and URL from the cited document.
+   - **Task 7 (PR #12): done 2026-11-30.** Rules for `human_review_if` (a reported exception → Unknown) and `caution` (carried on the result), and citations naming 1–3 consecutive chunks (your option (i)).
+   - **Task 8 (PR #13):** fetch a criterion's own `document`; add a port method that returns a document's chunks in order and pass them to the verifier (no chunks → every Met is Unknown); record `retrieved_chunk_ids` on the audit step; ask the model whether the chart shows the `human_review_if` exception (`exception_reported`) and pass `human_review_if` and `caution` to the verifier; tell the model to cite the page of the first cited chunk (a later page is refused); apply Aetna's new product rules; take each citation's version and URL from the cited document.
    - **Registry sync:** also check that an `fda_label_ref` points at a real FDA label (today only `document:` is checked).
-   - **Task 14 (PR #16):** regimen drug IDs come from the HCPCS lookup, so a Qlex order is `pembrolizumab-qlex`. A Keytruda → Qlex switch must stay a "product code changed" drift (G6), not a "drug added", at both payers. (Task 6 checked on 2026-11-30: its G6 overlay stores only the original J9271 order, so it needs no change.)
+   - **Policy ingest (Task 3 code; found by the Task 7 `reviewer`, 2026-11-30):** the chunker splits sentences at line breaks first, so a PDF line-break hyphen ("treat-" / "ment") ends up as "treat- ment" inside a chunk, and the quote normaliser can no longer rejoin it. A criterion quoting "treatment" would then find no chunk and become Unknown (fails safe). The fix is to rejoin hyphenated line breaks before splitting, then re-ingest.
+   - **Task 11 (PR #16):** regimen drug IDs come from the HCPCS lookup, so a Qlex order is `pembrolizumab-qlex`. A Keytruda → Qlex switch must stay a "product code changed" drift (G6), not a "drug added", at both payers. (Task 6 checked on 2026-11-30: its G6 overlay stores only the original J9271 order, so it needs no change.)
+2a. **PR #12 (`feat/07-domain`), proposals to decide:**
+   - the policy quote must be in the cited chunks **and** in the reviewed criterion text
+   - when two runs of chunks are equally short, the first in the document wins
+   - the model reports a `human_review_if` exception with a yes/no flag (the prompt question is added in Task 8)
+   - from round 1: fail-safe signals (parse failure, conflicting chart data, unsupported payer or drug) rank above *Not met*, so an untrustworthy result is never shown as a confident denial; an exclusion is cleared when nothing in the chart shows it (Medium confidence)
+2b. **Where should semantic search be used? (your decision, no rush; raised 2026-11-30)** Under option (i), the workflow finds a criterion's policy chunks by exact text match, so the hybrid search from Task 3 isn't on the main path. My recommendation: keep exact matching for citations (it can't cite the wrong text), and use search only to show staff the surrounding policy text and for "not in the policy" checks like G7.
 3. **Optional:** install the frontend-design plugin (`/plugin`) for a UI polish pass.
 4. **PR 01 (`feat/01-skeleton`), small things to confirm:**
    - Four helper packages were added beyond the pinned list in the design (`uvicorn`, `pyyaml`, `httpx`, `types-pyyaml`). They're needed to run the planned commands and read the YAML config.
