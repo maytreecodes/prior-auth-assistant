@@ -36,6 +36,8 @@ Phases: `00-idea` → `01-prd` → `02-design` → `03-build` → `04-testing`. 
 ## Build journal: proof of what Maitri did vs what Claude did
 Three layers of evidence:
 1. **`docs/journal/activity.jsonl`**: written automatically by hooks (Maitri's prompts and Claude's file edits). Never edit or delete it.
+   - **Not committed** (decided 2026-11-30): it's gitignored and lives only on disk as one continuous file. Committed per branch, every stacked branch appended to it, which blocked branch switches and caused merge conflicts.
+   - Before checking out a branch in the main folder, make sure that branch has this change merged in. Otherwise git would replace the log on disk with that branch's older copy.
 2. **`docs/BUILD_JOURNAL.md`**: written by Claude. Append an entry after every completed task, phase gate, or significant decision. Never rewrite past entries.
 3. **Git history**: one commit per task, with a `Co-Authored-By: Claude` trailer.
 
