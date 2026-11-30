@@ -6,7 +6,7 @@ CoverMyMeds/FastAuth already handles PA submission at US Oncology. This agent do
 
 ## Project status
 
-**Current phase:** `03-build`. Tasks 1–15 are built (2026-11-30), as a stack of PRs waiting for Maitri's review: Tasks 1–7 are merged into `main`; Tasks 8–15 are open PRs #13, #14, #15, #16, #18, #25, #26 and #27, followed by #28 (the beginner's guide), to merge in that order. PR #24 (the `tech-lead` PR-style rule) is separate and goes straight into `main`. **Next:** Maitri reviews and merges the stack, then approves the build; then `04-testing`.
+**Current phase:** `04-testing`. Maitri merged the whole build into `main` and approved it on 2026-11-30. The first full test run is in [docs/04-test-report.md](docs/04-test-report.md): all engineering checks pass (backend 955, frontend 48, end-to-end 8/8), and the golden set meets 3 of the 6 PRD §9 targets (no invented facts, every "met" cited, but path 12/15 and about 89 s per case). Every miss failed safe to human review. **Next:** Maitri reads the report and decides the open items in [docs/REVIEW_QUEUE.md](docs/REVIEW_QUEUE.md) (item 2m), then approves the testing phase.
 
 **How the build is delivered:** as a **stack of feature PRs**, `feat/00-guardrails` → `main`, then `feat/01-skeleton` → `feat/00-…`, and so on.
 - Each PR is opened by Claude Code on Maitri's behalf, with tests written first, the `reviewer` subagent's findings, and CI results.
@@ -18,8 +18,8 @@ CoverMyMeds/FastAuth already handles PA submission at US Oncology. This agent do
 | 00 — Idea | Done | [docs/00-idea.md](docs/00-idea.md) |
 | 01 — PRD | **Approved 2026-11-29** | [docs/01-prd.md](docs/01-prd.md) |
 | 02 — Design | **Approved 2026-11-29** | [docs/02-design.md](docs/02-design.md) |
-| 03 — Build | **Built, in review** (Tasks 1–15) | [docs/03-tasks.md](docs/03-tasks.md), feature PRs, [build journal](docs/BUILD_JOURNAL.md), [review queue](docs/REVIEW_QUEUE.md), [demo script](docs/demo-script.md) |
-| 04 — Testing | Not started | `docs/04-test-report.md` |
+| 03 — Build | **Approved 2026-11-30** (Tasks 1–15, merged) | [docs/03-tasks.md](docs/03-tasks.md), feature PRs, [build journal](docs/BUILD_JOURNAL.md), [review queue](docs/REVIEW_QUEUE.md), [demo script](docs/demo-script.md) |
+| 04 — Testing | **First run done, waiting for Maitri** | [docs/04-test-report.md](docs/04-test-report.md) |
 
 Each phase ends at a gate. Maitri approves it before the next phase starts. See [CLAUDE.md](CLAUDE.md) for how we work.
 

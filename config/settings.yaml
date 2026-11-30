@@ -19,7 +19,7 @@ confidence:
 # Models chosen by scripts/llm_smoke.py on 2026-11-29 (Task 2; results in evals/results/);
 # confirmed later by the golden set.
 llm:
-  timeout_seconds: 90
+  timeout_seconds: 150  # raised from 90 on 2026-11-30 (Maitri, REVIEW_QUEUE 2g): the free NIM model takes ~90 s on the longest prompt
   backoff_seconds: 2
   providers:
     - name: nim
