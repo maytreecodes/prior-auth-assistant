@@ -15,11 +15,6 @@ _None right now._
    - **Registry sync:** also check that an `fda_label_ref` points at a real FDA label (today only `document:` is checked).
    - **Policy ingest (Task 3 code; found by the Task 7 `reviewer`, 2026-11-30):** the chunker splits sentences at line breaks first, so a PDF line-break hyphen ("treat-" / "ment") ends up as "treat- ment" inside a chunk, and the quote normaliser can no longer rejoin it. A criterion quoting "treatment" would then find no chunk and become Unknown (fails safe). The fix is to rejoin hyphenated line breaks before splitting, then re-ingest.
    - **Task 11 (PR #16):** regimen drug IDs come from the HCPCS lookup, so a Qlex order is `pembrolizumab-qlex`. A Keytruda → Qlex switch must stay a "product code changed" drift (G6), not a "drug added", at both payers. (Task 6 checked on 2026-11-30: its G6 overlay stores only the original J9271 order, so it needs no change.)
-2a. **PR #12 (`feat/07-domain`), proposals to decide:**
-   - the policy quote must be in the cited chunks **and** in the reviewed criterion text
-   - when two runs of chunks are equally short, the first in the document wins
-   - the model reports a `human_review_if` exception with a yes/no flag (the prompt question is added in Task 8)
-   - from round 1: fail-safe signals (parse failure, conflicting chart data, unsupported payer or drug) rank above *Not met*, so an untrustworthy result is never shown as a confident denial; an exclusion is cleared when nothing in the chart shows it (Medium confidence)
 2b. **Where should semantic search be used? (your decision, no rush; raised 2026-11-30)** Under option (i), the workflow finds a criterion's policy chunks by exact text match, so the hybrid search from Task 3 isn't on the main path. My recommendation: keep exact matching for citations (it can't cite the wrong text), and use search only to show staff the surrounding policy text and for "not in the policy" checks like G7.
 3. **Optional:** install the frontend-design plugin (`/plugin`) for a UI polish pass.
 4. **PR 01 (`feat/01-skeleton`), small things to confirm:**
@@ -34,5 +29,6 @@ _None right now._
    - **New sources registered** in `data/sources.md`: the Aetna CPB 0890 HTML (same version as your PDF) and the FDA labels for Keytruda and Avastin (from DailyMed).
 ## ✅ Resolved
 
+- **2026-11-30 — PR #12 (`feat/07-domain`), five proposals:** Maitri accepted all ("accept all"). (1) The policy quote must be in the cited chunks and in the reviewed criterion text. (2) Equally short chunk runs: the first in the document wins. (3) The model reports a `human_review_if` exception with a yes/no flag (the prompt question comes in Task 8). (4) Fail-safe signals rank above *Not met*. (5) An exclusion is cleared when nothing in the chart shows it (Medium confidence).
 - **2026-11-30 — PR #10 (`feat/05-pa-requirements`), three readings of the payer lists:** Maitri accepted all three as built. UHC "drugs that have a Q code" is read as any Q code (Medium); UHC's miscellaneous-code rule is mapped to J3490/J3590 (Medium); Aetna "not on the list" is Medium, not High. PR #10 merged.
 - **2026-11-30 — PR #9 (`feat/04-criteria`):** Maitri signed off all six criteria files and merged the PR.

@@ -465,3 +465,10 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 - Green: **663 passed**, ruff and `mypy --strict` clean. Real data: all 31 criteria find their chunks (22 in one, 9 across two).
 - `tech-lead` task gate: CHANGES REQUIRED, 3 items, fixed, then **APPROVE**. (1) Config imported a domain constant while the domain already imports config, so `MIN_OVERLAP_CHARS` moved into `app/config.py`. (2) Design D10 still said one chunk; it was amended to match Maitri's decision. (3) The PR description had a dangling pointer, missed the tie-break proposal and the search question, and was too long. Claude's first fix also dropped the two round-1 proposals from the PR; Claude caught that and restored them, and they're now in REVIEW_QUEUE 2a. Advisories taken: a comment on the detection limit; Task 8 tells the model to cite the first chunk's page.
 **Production note:** chunk-level citations need stable chunk IDs across re-ingests; production should version chunks with the document version, so an old case's citation still resolves.
+
+### 2026-11-30 09:10 — 03-build — Task 7: Maitri accepts the PR #12 proposals
+**Maitri asked/decided:** "accept all" to the five open PR #12 proposals: the quote must be in the cited chunks and the criterion text; ties go to the first run; a yes/no exception flag; fail-safe signals above *Not met*; exclusions cleared by absence (Medium).
+**Claude did:** moved REVIEW_QUEUE item 2a to Resolved; removed the list from the PR description. No code change.
+**Claude proposed, Maitri changed/rejected:** none.
+**Verification:** documentation only; 663 tests still pass on this branch (unchanged code).
+**Production note:** none.
