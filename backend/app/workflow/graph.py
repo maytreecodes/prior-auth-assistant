@@ -243,6 +243,17 @@ def _case_confidence(
     return level, min(score for _, score in levels)
 
 
+def _blocker_notes(results: list[DrugResult]) -> list[str]:
+    """The notes that explain why a person must review the case, labelled with their drug.
+    Other drug notes stay on their drug only, so the case header doesn't repeat them."""
+    return [
+        f"{r.product}: {note}"
+        for r in results
+        if r.outcome == "NEEDS_HUMAN_REVIEW"
+        for note in r.notes
+    ]
+
+
 def run_case(
     deps: WorkflowDeps,
     case_id: str,
@@ -261,12 +272,18 @@ def run_case(
         transitions.append(start)
     final: CaseState = build_graph(deps).invoke({"case_id": case_id, "event": event, "reasons": []})
     results = final.get("results", [])
-    reasons = list(final.get("reasons", [])) + [n for r in results for n in r.notes]
+    # The header shows blockers only; the audit transition keeps every note (Task 23).
+    case_reasons = list(final.get("reasons", []))
+    reasons = case_reasons + _blocker_notes(results)
+    audit_reasons = case_reasons + [n for r in results for n in r.notes]
     outcomes: list[Outcome] = [r.outcome for r in results if r.outcome is not None]
     status = "NEEDS_HUMAN_REVIEW" if final.get("halted") else route_case(outcomes)
     level, score = _case_confidence(results, deps.settings.confidence)
     end = transition(
-        CaseStatus.CHECKING, CaseStatus(status), actor="agent", reason="; ".join(reasons) or status
+        CaseStatus.CHECKING,
+        CaseStatus(status),
+        actor="agent",
+        reason="; ".join(audit_reasons) or status,
     )
     transitions.append(end)
     return CaseRunResult(

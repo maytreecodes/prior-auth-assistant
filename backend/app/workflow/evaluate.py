@@ -370,6 +370,8 @@ def evaluate_target_drug(
     # A refused prompt (chart text with a data delimiter) would be refused again for each re-check.
     if cascade and first.step.validation != "prompt_refused":
         kept, parse_failure = _cascade(ctx, result, items, first, final)
+    if parse_failure and first.note is None:  # a refused prompt already says why
+        result.notes.append(_no_answer_note(first.step.validation))
     result.results += [final[i.criterion.id] for i in items]
     retry = any(c.retried for c in kept)
     self_rating = _lowest(c.self_rating for c in kept)
@@ -406,6 +408,18 @@ def evaluate_target_drug(
         ),
         result.confidence.level,
     )
+
+
+def _no_answer_note(validation: str | None) -> str:
+    """Why a drug's criteria call gave no usable answer, so the case header can say so."""
+    if validation == "parse_failure":
+        return (
+            "the model's answer couldn't be read, even after a retry;"
+            " its criteria are marked unknown"
+        )
+    if validation in ("provider_error", "provider_unavailable"):
+        return "the model couldn't be reached; its criteria are marked unknown"
+    return f"the model gave no usable answer ({validation}); its criteria are marked unknown"
 
 
 def _chunk_ids(items: list[_Item], item_chunks: dict[str, tuple[str, ...]]) -> tuple[str, ...]:
