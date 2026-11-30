@@ -472,3 +472,12 @@ Append-only. Each entry records what Maitri asked or decided and what Claude did
 **Claude proposed, Maitri changed/rejected:** none.
 **Verification:** documentation only; 663 tests still pass on this branch (unchanged code).
 **Production note:** none.
+
+### 2026-11-30 08:55 — 03-build — Activity log partly lost on a branch switch (Claude's mistake); tech-lead PR rules
+**Maitri asked/decided:** at bedtime she asked that PR descriptions say what Claude did, what problems it hit and where to focus her review, and approved updating the `tech-lead` agent to enforce it.
+**Claude did:**
+- Switched the main folder to the local `main` branch to start this PR. That local `main` was stale (from before #23) and still tracked `docs/journal/activity.jsonl`, so the switch overwrote the log on disk, and the `git pull --ff-only` that followed deleted it. 68 hook lines are lost: 641 just before the switch, 573 in the backup. They run from 06:47:29 to 08:19 UTC, the moment of the overwrite. The hook restarted the log at 08:52 UTC. (The times in today's earlier journal headings were estimated and run ahead of the clock; they are left as written, since the journal is append-only.) Claude didn't rebuild them: writing the log is denied, and rebuilding would be fabrication. The 06:47 backup was copied to `docs/journal/activity.backup-2026-11-30-0647.jsonl` (git-excluded). Logged as urgent in REVIEW_QUEUE. One push notification was sent; it gave the window as 06:47–11:00 UTC, which was wrong (it is 06:47–08:19 UTC). The `tech-lead` caught the wrong times.
+- `.claude/agents/tech-lead.md`: the PR-description rule now asks for What I did / Problems I hit / Where to focus your review / Tests and results / Reviews / Needs Maitri's attention, at about 300–400 words.
+**Claude proposed, Maitri changed/rejected:** proposal: CLAUDE.md still says "about 250 words" for PR descriptions; Maitri may want to align it (Claude may not edit CLAUDE.md).
+**Verification:** documentation and agent text only; no code change.
+**Production note:** an evidence log kept only on one developer's disk is fragile. Production audit logs belong in an append-only store with retention, not a working-tree file.

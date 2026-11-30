@@ -4,7 +4,12 @@ What needs Maitri's review or decision. Claude updates this after every build ta
 
 ## 🔴 Urgent (blocks progress)
 
-_None right now._
+1. **The activity log lost 68 lines (2026-11-30, 06:47–08:19 UTC). Claude's mistake.** It doesn't block the build, but it affects your evidence trail, and only you can decide what to do.
+   - **What happened:** to make this PR, Claude switched your folder to the local `main` branch. That local copy was stale, from before PR #23, and still tracked `docs/journal/activity.jsonl`. The switch replaced the log on disk with that old copy, and the `git pull` that followed deleted it. Claude's safety check had looked at GitHub's `main`, not the stale local copy.
+   - **What's safe:** `docs/journal/activity.backup-2026-11-30-0647.jsonl` (573 lines, the log exactly as it was at 06:47 UTC) and the older `activity.backup-2026-11-30.jsonl`. Both are excluded from git. The hook recreated `activity.jsonl` at its next entry, and it has recorded as usual since 08:52 UTC (the overwrite happened at 08:19 UTC).
+   - **What's lost:** 68 hook lines (the log had 641 lines just before the switch; the backup has 573), for your prompts and Claude's edits between 06:47 and 08:19 UTC (the PR #12 review and PR #13 work). The BUILD_JOURNAL entries for that period are intact.
+   - **Your call:** (a) join the files yourself, backup first and then the new log, accepting the gap; or (b) leave them separate. Claude can't write the log (a deny rule), so it hasn't tried to rebuild anything.
+   - **Fixed for the future:** Claude now switches to `main` with `git checkout -B main origin/main`, so a stale local copy is never checked out, and checks the *local* branch's tree before any switch.
 
 ## 🟡 When you're back
 
