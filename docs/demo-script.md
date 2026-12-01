@@ -50,12 +50,12 @@ How to show the prototype in about 15 minutes: what to click, what appears, and 
 **On screen:**
 - All four drugs need PA as **one regimen request** (UHC's rule).
 - The diagnosis criterion is **Met (FDA-label stand-in)**. NCCN isn't public, so the FDA label stands in, and the coordinator must confirm NCCN.
-- UHC's preferred-product rules (intolerance to the preferred product, prescriber attestation) are **Not met**: the chart documents neither.
+- UHC's preferred-product rules: intolerance to the preferred product is **Not met** (the chart doesn't document it), and the prescriber's attestation is **Information missing** (ask the prescriber for it).
 - The **Outbox** has a care-team note: consider the insurer's preferred product, Mvasi (Q5107), or request a peer-to-peer review.
 
 - Both preferred-product criteria show an amber **Reviewer's note**: UHC's rule covers members new to therapy, so the coordinator checks whether this patient already is.
 
-**Say:** "UHC's preferred bevacizumab is Mvasi." (The screen shows the rule, not the product name; see the review queue.)
+**Say:** "UHC's preferred bevacizumab is Mvasi, and the care-team note names it."
 
 **Point:** a denial-in-waiting is caught before submission, with the reason and the fix.
 
