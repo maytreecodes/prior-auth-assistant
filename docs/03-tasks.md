@@ -1298,6 +1298,7 @@ Maitri answered every open REVIEW_QUEUE item on 2026-12-01 ("Ask me one by one e
 - Move business rules from `app/workflow/` to `app/domain/`: the FDA stand-in adjustment, product rules decided by code, "text in no chunk → Unknown", case confidence, "PA needed but no criteria → review", and "plan changed → drift".
 - Move raw SQL from `api/simulation.py` and `workflow/drift_check.py` into `app/db/`.
 - Give `drug_id` one meaning. No behaviour change, and all tests stay green.
+- Sent packet tab (Task 25): when a later re-check drops a "not covered" (exclusion) rule from the case, the older packet shows it as "Doesn't meet" instead of "Doesn't apply", because the stored packet has no rule kind. Look the kind up from the criteria files. Maitri chose on 2026-12-01 to leave this out of PR #46 and fix it here.
 
 ### Proposed Task 35: policy ingest and version checks (REVIEW_QUEUE item 2)
 - Rejoin words split across PDF lines ("treat-" / "ment") before chunking, then re-ingest.
