@@ -106,7 +106,8 @@ def test_ac2_conflicting_biomarker_on_a_blocked_drug_is_labelled() -> None:
     result = _run("g8-conflicting-egfr", {"criterion_eval": [verdicts(G8_SPEC)]})
     keytruda = _drug(result, "pembrolizumab")
     assert keytruda.outcome == "NEEDS_HUMAN_REVIEW"
-    assert keytruda.notes and any("conflicting EGFR" in n for n in keytruda.notes)
+    # Task 26 AC5: the conflict note is in plain words, with no Observation IDs.
+    assert "the chart has results for EGFR that disagree" in keytruda.notes
     assert result.reasons == [f"Keytruda: {n}" for n in keytruda.notes]
 
 
