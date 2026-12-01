@@ -1,7 +1,8 @@
 """Load the reviewed files in git into the registry tables (design §11, "coverage registry").
 
 The files stay the source of truth in the prototype. This refuses:
-- a document whose local file hash doesn't match `data/sources.md` (status `hash_mismatch`)
+- a document whose fingerprint (`registry/fingerprint.py`: page text for HTML, whole file
+  otherwise) doesn't match `data/sources.md` (status `hash_mismatch`)
 - a document with no register row (`not_registered`) or no local file (`missing`)
 - a criteria file that fails the schema, or whose quotes (including FDA-label quotes and
   `human_review_if`) are not verbatim in the hash-verified document they cite, or that cites
@@ -37,6 +38,7 @@ from app.domain.criteria import criteria_set_id, review_state, unverified_quotes
 from app.ingest.parsers import parse_document
 from app.logging_setup import get_logger
 from app.registry.catalog import Catalog
+from app.registry.fingerprint import document_fingerprint
 from app.registry.sources import SourceEntry
 from app.registry.sync_pa import sync_pa_lists
 
@@ -62,12 +64,12 @@ def _upsert(session: Session, model: Any, rows: list[dict[str, Any]], keys: list
     session.execute(stmt.on_conflict_do_update(index_elements=keys, set_=updates))
 
 
-def _document_status(path: Path, source: SourceEntry | None) -> str:
+def _document_status(path: Path, fmt: str, source: SourceEntry | None) -> str:
     if source is None:
         return "not_registered"
     if not path.is_file():
         return "missing"
-    return "current" if _sha256(path) == source.sha256 else "hash_mismatch"
+    return "current" if document_fingerprint(path, fmt) == source.sha256 else "hash_mismatch"
 
 
 def _sync_catalog(session: Session, catalog: Catalog) -> None:
@@ -126,7 +128,7 @@ def _sync_documents(
     rows = []
     for doc in catalog.documents:
         source = sources.get(doc.file)
-        status = _document_status(policies_dir / doc.file, source)
+        status = _document_status(policies_dir / doc.file, doc.format, source)
         statuses[doc.id] = status
         if status != "current":
             log.warning("policy_document_refused", document_id=doc.id, status=status)
