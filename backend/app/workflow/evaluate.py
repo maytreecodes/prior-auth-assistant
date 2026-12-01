@@ -18,7 +18,8 @@ from app.domain.citations import (
     verify_policy_citation,
 )
 from app.domain.confidence import Confidence, ConfidenceInputs, score_confidence
-from app.domain.conflicts import find_conflicts
+from app.domain.conflict_override import force_unknown_on_conflicts
+from app.domain.conflicts import Conflict, find_conflicts
 from app.domain.criteria import (
     AmbiguousIndication,
     CriteriaError,
@@ -404,17 +405,9 @@ def evaluate_target_drug(
     retry = any(c.retried for c in kept)
     self_rating = _lowest(c.self_rating for c in kept)
 
-    markers = {
-        tag.split(":", 1)[1]
-        for item in items
-        for entry in item.criterion.evidence_needed
-        for tag in entry.split("|")
-        if tag.startswith("biomarker:")
-    }
-    conflicts = find_conflicts(bundle, markers)
-    result.notes += [
-        f"conflicting {c.biomarker} results: {', '.join(c.resources)}" for c in conflicts
-    ]
+    conflicts = find_conflicts(bundle, {m for i in items for m in i.criterion.biomarkers})
+    if conflicts:
+        _apply_conflicts(ctx, result, items, conflicts)
     main = [r for r in result.results if result.kinds[r.criterion_id] != "exclusion"]
     exclusions = [r for r in result.results if result.kinds[r.criterion_id] == "exclusion"]
     result.confidence = score_confidence(
@@ -436,6 +429,46 @@ def evaluate_target_drug(
         ),
         result.confidence.level,
     )
+
+
+def _apply_conflicts(
+    ctx: "_Context",
+    result: DrugResult,
+    items: list[_Item],
+    conflicts: list[Conflict],
+) -> None:
+    """Task 26: the rules a conflict touches become Unknown. The drug note is plain words; the
+    Observation references and what each rule said before go in an audit step only, never on
+    screen or in the log."""
+    ruled = {i.criterion.id: i.criterion.biomarkers for i in items if i.kind != "product"}
+    original = result.results
+    result.results = force_unknown_on_conflicts(original, ruled, conflicts)
+    forced = {
+        new.criterion_id: {"status": old.status, "note": old.verification_note}
+        for old, new in zip(original, result.results, strict=True)
+        if new is not old
+    }
+    ctx.deps.recorder.step(
+        ctx.case_id,
+        StepRecord(
+            node="conflict_check",
+            inputs={"drug": ctx.drug.drug_id, "hcpcs": ctx.drug.hcpcs},
+            output={
+                "conflicts": [
+                    {"biomarker": c.biomarker, "resources": list(c.resources)} for c in conflicts
+                ],
+                "forced_unknown": forced,
+            },
+        ),
+    )
+    for c in conflicts:
+        result.notes.append(f"the chart has results for {c.biomarker} that disagree")
+        log.warning(
+            "conflicting_results",
+            case_id=ctx.case_id,
+            drug=ctx.drug.drug_id,
+            biomarker=c.biomarker,
+        )
 
 
 def _no_answer_note(validation: str | None) -> str:
