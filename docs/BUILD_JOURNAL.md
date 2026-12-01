@@ -1100,3 +1100,30 @@ Claude's check of her `.env` was denied by the permission classifier; it's left 
 - AC4, by hand: the sync over the real `data/policies/` marked all 11 documents `current`, with criteria and PA lists active. Ingest (HashEmbedder, test database) stored chunks for all 11.
 - AC5, by hand: fresh downloads of both Aetna pages differ from Maitri's copies byte for byte, but their fingerprints match the recorded ones (`da17c0df…` for 0890, `38834c73…` for 0685).
 **Production note:** structure-only HTML edits (wrapping text in `<nav>`, changing heading levels) aren't detected. Production should fingerprint the parser's output and pull policies from payer feeds rather than scraped pages.
+
+### 2026-12-01 03:54 UTC — 04-testing — Specs for Tasks 26–35
+**Maitri asked/decided:** "First write all the tasks user stories so they can be picked up by test author agent 1 by 1." Her popup answers:
+- Task 26: "Any rule about it"
+- Task 27: "Note, no rules"
+- Task 28: "PA answers only"
+- Task 35: "Warn only" (Claude had recommended human review)
+- PR #46: leave the exclusion label, fix it in Task 34
+- PR #47: update the design doc wording (§11)
+**Claude did:**
+- Wrote full specs (user story, business context, scope, ACs, test cases with edge cases, done-when, dependencies) for Tasks 26–35 in `docs/03-tasks.md`, checked against the code. The short proposals now point to them. README status updated.
+- Merged `main` into PR #46 and PR #47 to resolve journal conflicts after PR #45. This branch merges both, so its diff shrinks once they're merged.
+**Claude proposed, Maitri changed/rejected:** Task 35: Claude recommended human review on a version change, and Maitri chose warn only. Claude's own choices are labelled as proposals in each spec. The main ones:
+- Task 26: a plain drug note
+- Task 28: a nullable `drug_id` and role `unsupported` for unsupported rows
+- Task 29: a code rule rather than a prompt change
+- Task 31: regimens in `config/payers.yaml`
+- Task 35: the hyphen rule, and moving it after Task 33
+**Verification:** `tech-lead` spec review returned CHANGES REQUIRED with 12 findings. Examples:
+- new Unknown notes would count as rejected citations in the eval
+- the unsupported-drug row values were undefined
+- the hyphen rule contradicted itself
+- `data/sources.md` would trigger false version warnings
+- two quotes were attributed to Maitri that were Claude's words
+
+All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories, both applied: the sources.md remark goes in the table note, not the title cell; and Task 26 gets a `conflicting_results` log line.
+**Production note:** none (docs only).
