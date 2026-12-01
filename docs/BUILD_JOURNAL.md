@@ -1386,3 +1386,15 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - **`reviewer`:** no required code findings; required: this journal entry. Should-fix, fixed: one criteria-dir constant and a display-only reader; "re-recorded" wording. Nits fixed: import block noqa, `CaseRegimen` rename and `registry_state.py`, the chunk-note constant, the `drug_id` comment, docstring on read-time kinds. Kept: `kind?: string` on the packet type (a test sends an unknown value; case results use `string` too).
 - **`tech-lead`:** CHANGES REQUIRED → R1 adapter read instead of `demo_allow_unreviewed=True` in a route, R2 real test counts, R3 fixture wording, R4 PR text: all fixed. Advisories A1, A2, A3 (rename/move), A4, A7 applied; A3 row dataclass, A5, A6 left.
 **Production note:** none new. The packet `kind` reads the criteria file as it is now, which may differ from the one used when the packet was sent (display only).
+
+### 2026-12-01 14:42 UTC — 04-testing — Task 34 merged; phase 04 approved
+**Maitri asked/decided:**
+- merged PR #58 (Task 34) at 14:41 UTC: "merged, run the migration and restart the app"
+- "approved phase 4"
+**Claude did:**
+- `main` checked out; `uv run alembic upgrade head`: dev database 0008 → 0009
+- stopped the old API, worker and UI (started from older code) and restarted all three from `main`; the API health check, the UI and the case list answered
+- README: all phases done, phase 04 approved, current status and checks; review queue: Task 34 and phase 04 moved to Resolved
+**Claude proposed, Maitri changed/rejected:** none.
+**Verification:** API `/health` 200, UI 200, worker started (`demo_allow_unreviewed_criteria: false`); alembic current = 0009 (head).
+**Production note:** none.
