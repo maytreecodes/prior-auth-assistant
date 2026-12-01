@@ -61,6 +61,7 @@ NOT_A_REJECTION = (
     "careful re-check failed",
     "careful re-check gave no result",
     "conflicting ",  # Task 26: "conflicting <MARKER> results in the chart"
+    "the model couldn't be reached",  # Task 33: timeout or provider error
 )
 
 

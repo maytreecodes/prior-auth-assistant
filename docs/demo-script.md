@@ -51,7 +51,7 @@ How to show the prototype in about 15 minutes: what to click, what appears, and 
 - All four drugs need PA as **one regimen request** (UHC's rule).
 - The diagnosis criterion is **Met (FDA-label stand-in)**. NCCN isn't public, so the FDA label stands in, and the coordinator must confirm NCCN.
 - UHC's preferred-product rules (intolerance to the preferred product, prescriber attestation) are **Not met**: the chart documents neither.
-- The **Outbox** has a care-team note: consider the insurer's preferred product, or request a peer-to-peer review.
+- The **Outbox** has a care-team note: consider the insurer's preferred product, Mvasi (Q5107), or request a peer-to-peer review.
 
 - Both preferred-product criteria show an amber **Reviewer's note**: UHC's rule covers members new to therapy, so the coordinator checks whether this patient already is.
 
@@ -85,5 +85,5 @@ How to show the prototype in about 15 minutes: what to click, what appears, and 
 ## If something goes wrong
 
 - **A case sits in Checking for more than 3 minutes:** the worker may not be running. Start it with `uv run python -m app.worker`.
-- **A case unexpectedly goes to Needs human review with every criterion Unknown ("parse failure"):** the free model probably timed out. To confirm, open **Audit trail**, then the `evaluate_criteria` step's "Inputs and output", and look for a timeout or provider error. Then, in the case's **Next step** panel, choose **Re-check the case**, type a reason (e.g. "model timed out") and click **Resolve**; or send a fresh order with **Send order**. Don't use "Resend last event": it reuses the same event, so nothing runs again.
+- **A case unexpectedly goes to Needs human review with every criterion Unknown ("the assistant couldn't reach the AI model"):** the free model probably timed out. To confirm, open **Audit trail**, then the `evaluate_criteria` step's "Inputs and output", and look for a timeout or provider error. Then, in the case's **Next step** panel, choose **Re-check the case**, type a reason (e.g. "model timed out") and click **Resolve**; or send a fresh order with **Send order**. Don't use "Resend last event": it reuses the same event, so nothing runs again.
 - **No `case-seed-demo-5` in the queue:** run `uv run python ../scripts/seed_demo.py`. **It already drifted** (from a rehearsal): reset the database with the README's reset steps; re-seeding alone won't bring it back.

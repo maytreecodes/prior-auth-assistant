@@ -169,8 +169,10 @@ def test_ac3_provider_failure_gives_the_existing_note_and_empty_model_reasons() 
     keytruda = _drug(_run("G01", [down, down]), KEYTRUDA)
     assert set(keytruda.unknown_reasons) == set(DEMO1)
     for cid in DEMO1:
-        # The provider-failure wording changes in Task 33, not here.
-        assert keytruda.unknown_reasons[cid] == {"note": "parse failure", "model_reasons": ""}
+        assert keytruda.unknown_reasons[cid] == {
+            "note": "the model couldn't be reached",
+            "model_reasons": "",
+        }  # Task 33 wording
 
 
 def test_ac3_model_gave_no_result_gives_that_note_and_empty_model_reasons() -> None:

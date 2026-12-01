@@ -8,7 +8,7 @@ from app.adapters.mocks import MockCoverMyMeds, MockNotifier
 from app.api import actions, cases, events, registry, simulation, system
 from app.config import Settings, load_criteria_labels, load_settings
 from app.db.session import make_engine
-from app.logging_setup import configure_logging, get_logger
+from app.logging_setup import configure_logging, get_logger, log_recorded_llm_mode
 from app.registry.catalog import load_catalog
 
 
@@ -23,6 +23,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             demo_allow_unreviewed_criteria=settings.demo_allow_unreviewed_criteria,
             auto_submit=settings.auto_submit,
         )
+        log_recorded_llm_mode(settings.llm.recorded_responses)
         yield
         app.state.engine.dispose()
 

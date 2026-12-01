@@ -10,19 +10,20 @@ None.
 
 1. **Overnight build (2026-12-01):** Tasks 26–35 are being built while you sleep ("complete all pending tasks overnight"). `gh pr merge` stays denied in `.claude/settings.json`, so you chose "Stack instead". Every PR targets `main` and says which PR to merge first. Merge them bottom-up.
 2. **Task 32 question:** when the careful re-check (the slower second look at a risky answer) fails or gives no result, the Unknown is saved with no model reasons, although the first, fast answer had some. Keep the first answer's reasons on it (labelled "first pass")? It goes beyond Task 32's ACs, so I left it.
-3. **Task 29 question:** a missing prescriber statement now reads "Information missing", but the result stays "verified", so the plain reason ("no statement from the prescriber was found in the chart") never shows on screen; "Show proof" shows the raw note instead. Should it be marked "not verified", or should the note show on "Information missing" cards? The model's own "Why" text may also still say "not met".
-4. **Task 28:**
+3. **Task 33:** please confirm two proposals: the log reason-code names (e.g. `wrong_status`, `nccn_unconfirmed`), and that an order that both adds a drug needing PA and swaps a product logs `new_drug`. Also: `drift_checked` isn't written on a job retry or when `replaces_case_id` isn't an active approval (no comparison runs); add a code for those?
+4. **Task 29 question:** a missing prescriber statement now reads "Information missing", but the result stays "verified", so the plain reason ("no statement from the prescriber was found in the chart") never shows on screen; "Show proof" shows the raw note instead. Should it be marked "not verified", or should the note show on "Information missing" cards? The model's own "Why" text may also still say "not met".
+5. **Task 28:**
    - **Proposal:** downgrading migration 0007 deletes unsupported-code rows.
    - **Your dev database is at migration 0007.** I upgraded it and restarted the dev worker for the screenshot. Before you check out a branch without 0007, run `uv run alembic downgrade 0006` in `backend/`.
-5. **Task 27:**
+6. **Task 27:**
    - **Proposal:** the PRD §9 G14 wording is mine. It now reads: "No preferred-product rules apply: a note says Mvasi is the insurer's preferred product (Task 27)." You only chose "Note, no rules".
    - **Follow-up:** if a Mvasi order fails (parse failure or citation failure) and goes to human review, the case header lists the preferred-product note as a review reason, although it explains nothing. Should informational notes stay out of the header? Not in the task's ACs.
    - **Follow-up:** the recorded UI fixture `frontend/src/test/fixtures/case-after-drift.json` still shows Mvasi with "met by code" `PPC-*` results, which the backend can no longer produce. Proposed for Task 34: re-record it, and point the caution tests at G03 Avastin.
-6. **Task 26 (PR #49, merged):** please confirm the new `conflict_check` audit step and the two-conflict note wording ("conflicting EGFR and ALK results in the chart"). Both are my proposals.
-7. **Task 30 (PR #50):** please confirm two proposals: the patient label without "· insurer", and Regimen on its own row.
-8. **Phase 04:** not yet approved.
-9. **Old cases** keep their old note wording until you rerun them (Tasks 23–24).
-10. **Task 36 (PR #47):** please review the single-space join in the `data/sources.md` note (Claude's proposal). The `docs/02-design.md` §11 wording was resolved on 2026-12-01: Maitri approved "fingerprint (page text for HTML, whole file otherwise)", and it's updated in the PR.
+7. **Task 26 (PR #49, merged):** please confirm the new `conflict_check` audit step and the two-conflict note wording ("conflicting EGFR and ALK results in the chart"). Both are my proposals.
+8. **Task 30 (PR #50):** please confirm two proposals: the patient label without "· insurer", and Regimen on its own row.
+9. **Phase 04:** not yet approved.
+10. **Old cases** keep their old note wording until you rerun them (Tasks 23–24).
+11. **Task 36 (PR #47):** please review the single-space join in the `data/sources.md` note (Claude's proposal). The `docs/02-design.md` §11 wording was resolved on 2026-12-01: Maitri approved "fingerprint (page text for HTML, whole file otherwise)", and it's updated in the PR.
 
 ## ✅ Resolved
 

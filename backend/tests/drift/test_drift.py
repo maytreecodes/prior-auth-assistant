@@ -3,7 +3,7 @@
 import pytest
 
 from app.adapters.pa_requirements import FilePaRequirements
-from app.domain.drift import compare_regimens
+from app.domain.drift import compare_regimens, drift_reason_code
 from app.registry.catalog import load_catalog
 
 UHC = FilePaRequirements().for_plan("uhc-commercial")
@@ -126,3 +126,12 @@ def test_without_a_molecule_map_every_added_code_is_a_new_drug() -> None:
     assert result.drift is True
     assert result.product_changes == ()
     assert result.citation is not None and UHC_NEW_DRUG_QUOTE in result.citation.quote
+
+
+def test_product_swap_plus_a_new_drug_that_needs_no_pa_logs_product_code_change() -> None:
+    # Task 33 review: an added code that needs no PA (carboplatin on Aetna) isn't a "new drug".
+    old, new = ["J9305", "J9271"], ["J9045", "J9305", "J9277"]
+    result = compare_regimens(old, new, AETNA, molecule_of=MOLECULES)
+    assert result.drift is True
+    assert result.new_drugs == ()
+    assert drift_reason_code(result, plan_changed=False) == "product_code_change"

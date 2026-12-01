@@ -18,6 +18,7 @@ from app.db.case_store import insert_transition
 from app.domain.packet import build_packet, cited_conditions, handoff_problems
 from app.domain.state_machine import (
     CaseStatus,
+    HandoffBlocked,
     HandoffGuard,
     InvalidTransition,
     transition,
@@ -33,10 +34,14 @@ SENDABLE_IN = {"document_request": CaseStatus.NEEDS_DOCS, "care_team_note": Case
 
 
 class ActionError(Exception):
-    def __init__(self, status_code: int, detail: str) -> None:
+    """A refused coordinator action. `reason_code` (snake case) goes in the `action_refused`
+    log line (Task 33); `detail` is the message shown to the person."""
+
+    def __init__(self, status_code: int, detail: str, reason_code: str) -> None:
         super().__init__(detail)
         self.status_code = status_code
         self.detail = detail
+        self.reason_code = reason_code
 
 
 def _lock_case(conn: Connection, case_id: str) -> dict[str, Any]:
@@ -46,7 +51,7 @@ def _lock_case(conn: Connection, case_id: str) -> dict[str, Any]:
         .first()
     )
     if row is None:
-        raise ActionError(404, "case not found")
+        raise ActionError(404, "case not found", "case_not_found")
     return dict(row)
 
 
@@ -70,8 +75,10 @@ def _move(
 ) -> None:
     try:
         t = transition(CaseStatus(case["status"]), target, actor=actor, reason=reason, guard=guard)
+    except HandoffBlocked as exc:
+        raise ActionError(409, str(exc), exc.reason_code) from None
     except InvalidTransition as exc:
-        raise ActionError(409, str(exc)) from None
+        raise ActionError(409, str(exc), "wrong_status") from None
     insert_transition(conn, case["id"], t)
 
 
@@ -102,9 +109,11 @@ def confirm_nccn(engine: Engine, case_id: str, result_id: int, actor: str) -> No
             {"r": result_id, "c": case_id},
         ).first()
         if row is None:
-            raise ActionError(404, "criterion result not found on this case")
+            raise ActionError(404, "criterion result not found on this case", "result_not_found")
         if row.status != "met_fda_stand_in":
-            raise ActionError(409, "only FDA-label stand-in results need the NCCN confirmation")
+            raise ActionError(
+                409, "only FDA-label stand-in results need the NCCN confirmation", "not_a_stand_in"
+            )
         if row.nccn_confirmed_by is None:
             conn.execute(
                 text(
@@ -178,7 +187,11 @@ def _hand_off(
     drugs = _drugs_with_results(conn, case_id)
     problems = handoff_problems(drugs)
     if problems:
-        raise ActionError(409, "not every result is met and verified: " + "; ".join(problems))
+        raise ActionError(
+            409,
+            "not every result is met and verified: " + "; ".join(problems),
+            "not_all_met_and_verified",
+        )
     doses = {d["hcpcs"]: d.get("dose") for d in _event(conn, case_id)["drugs"]}
     diagnoses = _diagnoses(chart, case["patient_id"], cited_conditions(drugs))
     packet = build_packet(case, drugs, doses, diagnoses)
@@ -206,11 +219,15 @@ def approve_handoff(
         case = _lock_case(conn, case_id)
         if case["status"] == CaseStatus.PENDED.value:
             raise ActionError(
-                409, "a PENDED case goes back with more information: use resubmit, not approve"
+                409,
+                "a PENDED case goes back with more information: use resubmit, not approve",
+                "wrong_status",
             )
         if case["status"] != CaseStatus.READY_FOR_REVIEW.value:
             raise ActionError(
-                409, f"only a READY_FOR_REVIEW case can be handed off (it is {case['status']})"
+                409,
+                f"only a READY_FOR_REVIEW case can be handed off (it is {case['status']})",
+                "wrong_status",
             )
         reference = _hand_off(
             conn, case, actor, "handoff approved by coordinator", submitter, chart
@@ -233,7 +250,9 @@ def resubmit_pended(
         case = _lock_case(conn, case_id)
         if case["status"] != CaseStatus.PENDED.value:
             raise ActionError(
-                409, f"only a PENDED case can be resubmitted (it is {case['status']})"
+                409,
+                f"only a PENDED case can be resubmitted (it is {case['status']})",
+                "wrong_status",
             )
         reference = _hand_off(
             conn,
@@ -251,7 +270,7 @@ def resubmit_pended(
 def simulate_decision(engine: Engine, case_id: str, decision: CaseStatus, actor: str) -> None:
     """The clearly labelled "Simulate insurer decision" control (FR-9)."""
     if decision not in DECISIONS:
-        raise ActionError(422, "decision must be APPROVED, DENIED or PENDED")
+        raise ActionError(422, "decision must be APPROVED, DENIED or PENDED", "invalid_decision")
     with engine.begin() as conn:
         case = _lock_case(conn, case_id)
         _move(conn, case, decision, actor, f"simulated insurer decision: {decision.value}")
@@ -300,13 +319,17 @@ def send_draft(engine: Engine, outbox_id: int, actor: str, notifier: Notifier) -
             .first()
         )
         if row is None:
-            raise ActionError(404, "message not found")
+            raise ActionError(404, "message not found", "message_not_found")
         if row["status"] != "draft":
-            raise ActionError(409, "message already sent")
+            raise ActionError(409, "message already sent", "already_sent")
         case = _lock_case(conn, row["case_id"])
         needed = SENDABLE_IN[row["kind"]]
         if case["status"] != needed.value:
-            raise ActionError(409, f"the case is {case['status']}; this draft is no longer current")
+            raise ActionError(
+                409,
+                f"the case is {case['status']}; this draft is no longer current",
+                "draft_not_current",
+            )
         reference = notifier.send(row["recipient"], row["subject"], row["body"])
         conn.execute(
             text("UPDATE outbox SET status = 'sent', sent_by = :a, sent_at = now() WHERE id = :id"),
@@ -337,11 +360,13 @@ def resolve_review(
 ) -> None:
     """A coordinator resolves NEEDS_HUMAN_REVIEW (design §8). → CHECKING also re-runs the case."""
     if target not in RESOLVE_TARGETS:
-        raise ActionError(422, "resolve to CHECKING, READY_FOR_REVIEW or NOT_MET")
+        raise ActionError(422, "resolve to CHECKING, READY_FOR_REVIEW or NOT_MET", "invalid_target")
     with engine.begin() as conn:
         case = _lock_case(conn, case_id)
         if case["status"] != CaseStatus.NEEDS_HUMAN_REVIEW.value:
-            raise ActionError(409, "only a case in NEEDS_HUMAN_REVIEW can be resolved")
+            raise ActionError(
+                409, "only a case in NEEDS_HUMAN_REVIEW can be resolved", "wrong_status"
+            )
         _move(conn, case, target, actor, reason)
         if target == CaseStatus.CHECKING:
             conn.execute(
