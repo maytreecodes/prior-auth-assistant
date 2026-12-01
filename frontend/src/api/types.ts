@@ -198,6 +198,13 @@ export type Scenario = {
   label_is_simulation: boolean;
 };
 
+/** A custom-order regimen from config (GET /simulation/regimens), with each code's product name. */
+export type Regimen = {
+  name: string;
+  codes: string[];
+  products: { hcpcs: string; name: string }[];
+};
+
 export type DemoUser = { id: string; name: string; role: string };
 
 export type Health = { status: string; db: string; demo_allow_unreviewed_criteria: boolean };

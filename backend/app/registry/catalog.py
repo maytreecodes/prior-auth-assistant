@@ -1,7 +1,9 @@
-"""`config/payers.yaml`: payers, plans, drugs with HCPCS codes, documents, coverage (design §11).
+"""`config/payers.yaml`: payers, plans, drugs with HCPCS codes, documents, coverage (design §11),
+and the regimens the custom-order simulation offers.
 
 Validated on load: codes are well-formed and unique across drugs, and every cross-reference
-(coverage → plan/drug/document, document → payer) points at something that exists.
+(coverage → plan/drug/document, document → payer, regimen → product code) points at something
+that exists.
 """
 
 import re
@@ -83,16 +85,29 @@ class Coverage(_Strict):
     document: str
 
 
+class Regimen(_Strict):
+    """A regimen the custom-order simulation offers (Task 31): a name and its product codes."""
+
+    name: str = Field(min_length=1)
+    codes: tuple[str, ...]
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip_name(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value  # "  " is not a name
+
+
 class Catalog(_Strict):
     payers: tuple[Payer, ...]
     drugs: tuple[Drug, ...]
     documents: tuple[Document, ...]
     coverage: tuple[Coverage, ...] = ()
+    regimens: tuple[Regimen, ...] = ()
 
-    @field_validator("coverage", mode="before")
+    @field_validator("coverage", "regimens", mode="before")
     @classmethod
-    def _empty_coverage(cls, value: object) -> object:
-        return () if value is None else value  # an empty `coverage:` key means none
+    def _empty_list(cls, value: object) -> object:
+        return () if value is None else value  # an empty `coverage:` or `regimens:` key means none
 
     @property
     def plans(self) -> list[Plan]:
@@ -178,6 +193,26 @@ def _check_references(catalog: Catalog) -> None:
         ):
             if value not in known:
                 raise CatalogError(f"coverage names unknown {kind} {value!r}")
+    all_product_codes = set(seen)  # every HCPCS code in drugs:
+    _check_regimens(catalog.regimens, all_product_codes)
+
+
+def _check_regimens(regimens: tuple[Regimen, ...], product_codes: set[str]) -> None:
+    names: set[str] = set()
+    for regimen in regimens:
+        where = f"regimen {regimen.name!r}"
+        if regimen.name in names:
+            raise CatalogError(f"duplicate {where}")
+        names.add(regimen.name)
+        if not regimen.codes:
+            raise CatalogError(f"{where} has no codes")
+        codes: set[str] = set()
+        for code in regimen.codes:
+            if code in codes:
+                raise CatalogError(f"{where} lists {code} twice")
+            if code not in product_codes:
+                raise CatalogError(f"{where} names {code}, which is not a product in drugs:")
+            codes.add(code)
 
 
 def load_catalog(path: Path = DEFAULT_CATALOG_PATH) -> Catalog:

@@ -151,3 +151,11 @@ coverage:
   - {plan: uhc-commercial, drug: pembrolizumab, document: uhc-oncology-medication}
   - {plan: uhc-commercial, drug: pembrolizumab-qlex, document: uhc-oncology-medication}
   - {plan: uhc-commercial, drug: bevacizumab, document: uhc-oncology-medication}
+
+# Regimens the "Simulate EHR order" custom order offers, in this order (GET /simulation/regimens).
+# Every code must be a product in drugs: above.
+regimens:
+  - {name: Carboplatin + pemetrexed + Keytruda, codes: [J9045, J9305, J9271]}
+  - {name: Keytruda alone, codes: [J9271]}
+  - {name: FOLFOX + Mvasi, codes: [J9263, J0640, J9190, Q5107]}
+  - {name: FOLFIRI + Mvasi, codes: [J9206, J0640, J9190, Q5107]}

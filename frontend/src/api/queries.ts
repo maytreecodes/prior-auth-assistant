@@ -15,6 +15,7 @@ import type {
   LogLine,
   OutboxItem,
   QueueItem,
+  Regimen,
   Scenario,
   SentPacket,
   SimulatedOrder,
@@ -27,6 +28,12 @@ export const useScenarios = () =>
   useQuery({
     queryKey: ["scenarios"],
     queryFn: () => api.get<Scenario[]>("/simulation/scenarios"),
+    staleTime: Infinity,
+  });
+export const useRegimens = () =>
+  useQuery({
+    queryKey: ["regimens"],
+    queryFn: () => api.get<Regimen[]>("/simulation/regimens"),
     staleTime: Infinity,
   });
 export const useCoverage = () =>

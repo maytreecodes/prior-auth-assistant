@@ -9,6 +9,7 @@ from app.api import actions, cases, events, registry, simulation, system
 from app.config import Settings, load_criteria_labels, load_settings
 from app.db.session import make_engine
 from app.logging_setup import configure_logging, get_logger
+from app.registry.catalog import load_catalog
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -29,6 +30,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.criteria_labels = load_criteria_labels(settings.criteria_labels_file)
     app.state.engine = make_engine(settings.database_url)
+    app.state.catalog = load_catalog()  # a bad config/payers.yaml stops the API at startup
     # Ports for the coordinator actions: swap these for real adapters in production.
     app.state.submitter = MockCoverMyMeds()
     app.state.notifier = MockNotifier()
