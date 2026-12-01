@@ -1238,6 +1238,46 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 
 ---
 
+## Task 36 — Fingerprint policy web pages by their text (`feat/32-policy-text-fingerprint`)
+
+*Added 2026-12-01. Claude's README fresh-clone test found that the two Aetna HTML pages never download byte-identical: Aetna embeds an anti-bot script with a random path, while the policy text stays the same. Maitri chose "Fingerprint the page text" and then "All of 26–36". The details are Claude's proposal.*
+
+**User story:** As a **new collaborator**, I want to download the public policy pages myself and have the registry accept them, so that **I can set up the project without asking Maitri for her copies**.
+
+**Business context:** `registry/sync.py` (`_document_status`) and `ingest/ingest.py` compare the SHA-256 of the whole file with `data/sources.md`. For HTML that includes scripts that change on every download.
+
+**Scope**
+- **In:** one shared fingerprint function; the registry sync and the ingest use it; the HTML rows in `data/sources.md`; the README known-issue note.
+- **Out:** PDF and XML documents (they keep the whole-file hash and were reproducible); criteria file hashes; how chunks are parsed.
+
+**Acceptance criteria**
+1. **One fingerprint function.** `document_fingerprint(path, format)` returns:
+   - for `html`: the SHA-256 of the page's readable text. `script`, `style` and `noscript` elements are removed, then the text is extracted and its whitespace collapsed.
+   - for any other format: the SHA-256 of the whole file, as today.
+2. **Used everywhere a document hash is checked:** the registry sync's document status and the ingest's "changed since sync" check. They can't disagree.
+3. **Scripts don't matter, text does.**
+   - Two copies of a page that differ only in a `<script>` (its `src` or its body) get the same fingerprint.
+   - A change to the visible policy text (one word) gives a different fingerprint, and the sync marks the document `hash_mismatch`.
+4. **`data/sources.md`:** the HTML rows hold the new text fingerprint, and a note says that HTML rows are text fingerprints. The registry sync over Maitri's current files marks every document `current`.
+5. **Fresh download works:** a fresh download of both Aetna pages has the same fingerprint as the recorded one. This is checked once by hand and noted in the journal, because unit tests don't call the internet.
+6. **README:** the known-issue note about the two Aetna pages is removed. The PDF note stays.
+
+**Test cases** (unit tests with small synthetic HTML files in `tmp_path`; registry sync tests against the test database):
+- each AC above
+- edge cases:
+  - an empty HTML file has a stable fingerprint and gives no error
+  - an HTML file with only scripts fingerprints the same as an empty page
+  - whitespace-only differences (indentation, line breaks) give the same fingerprint
+  - a missing file still gives the status `missing`
+  - a PDF changed by one byte still gives `hash_mismatch` (whole-file hash unchanged)
+  - non-UTF-8 bytes in HTML are read with replacement, as the parser does today, with no crash
+
+**Done when:** the tests pass, lint and typecheck are clean, and the registry sync and ingest over the real `data/policies/` report every document `current`.
+
+**Depends on:** Task 3 (registry and ingest).
+
+---
+
 ## To do: proposed, not started (added 2026-11-30 at Maitri's request)
 
 Maitri asked to put these on the to-do list ("Can you add this and speed cascade to todo list"). Neither is approved to build yet. Each becomes a full task (ACs, tests first, reviewer, tech-lead, its own PR) when she says go.
@@ -1304,6 +1344,4 @@ Maitri answered every open REVIEW_QUEUE item on 2026-12-01 ("Ask me one by one e
 - Rejoin words split across PDF lines ("treat-" / "ment") before chunking, then re-ingest.
 - Warn when a citation's document version differs from the version its criteria file was reviewed against (`policy_version`).
 
-### Proposed Task 36: fingerprint policy web pages by their text (README fresh-clone test)
-- **Why:** on a fresh clone (2026-12-01), the two Aetna HTML pages never downloaded byte-identical. Aetna embeds an anti-bot script with a random path, while the policy text stays the same. The registry sync's SHA-256 of the whole file then refuses them, so a colleague's setup stops there. Maitri chose "Fingerprint the page text".
-- **Proposal:** for HTML documents, the registry hashes the readable policy text (scripts and styles removed, whitespace normalised), not the raw file. PDFs and XML keep the whole-file hash. Update the hashes in `data/sources.md`, re-run the sync and confirm a fresh download matches. A real policy edit still fails the check.
+### Task 36: promoted 2026-12-01, now the full Task 36 above the to-do list.

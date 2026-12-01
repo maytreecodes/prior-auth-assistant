@@ -11,6 +11,7 @@ None.
 1. **To do:** Task 25 is being built now (Maitri: "start build task 25"). Proposed Task 36 (the README blocker, see Resolved) is suggested next. Tasks 18, 20 and 26–35 wait for your go; all are at the end of `docs/03-tasks.md`.
 2. **Phase 04:** not yet approved.
 3. **Old cases** keep their old note wording until you rerun them (Tasks 23–24).
+4. **Task 36 (PR #47):** please review the single-space join in the `data/sources.md` note (Claude's proposal). The `docs/02-design.md` §11 wording was resolved on 2026-12-01: Maitri approved "fingerprint (page text for HTML, whole file otherwise)", and it's updated in the PR.
 
 ## ✅ Resolved
 

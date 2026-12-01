@@ -383,7 +383,7 @@ Migrations use Alembic. The README's reset block (`docker compose down -v`, migr
 
 **How the coverage registry works (Proposal, from Maitri's PR #3 comment):**
 - **In the prototype, the reviewed files in git stay the source of truth**: `config/payers.yaml`, `data/sources.md`, `data/criteria/`, `data/pa-requirements/`. Changes to them go through a PR, which is how Maitri reviews them.
-- A `scripts/sync_registry.py` loads them into the registry tables at startup. It **refuses** a criteria file without `reviewed_by`, and **refuses** a document whose file hash doesn't match `data/sources.md`.
+- A `scripts/sync_registry.py` loads them into the registry tables at startup. It **refuses** a criteria file without `reviewed_by`, and **refuses** a document whose fingerprint (page text for HTML, whole file otherwise; Task 36) doesn't match `data/sources.md`.
 - The app then reads payers, drugs and coverage **from the database**:
   - every criterion result records the `policy_documents` row it relied on, so the audit trail keeps the exact version even after a policy changes
   - adding an insurer or drug becomes a data change, not a code change
