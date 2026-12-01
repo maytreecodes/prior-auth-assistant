@@ -17,15 +17,23 @@ from typing import Any, TypedDict  # noqa: E402
 
 from langgraph.graph import END, START, StateGraph  # noqa: E402
 
-from app.config import Thresholds  # noqa: E402
-from app.domain.confidence import Level  # noqa: E402
+from app.domain.confidence import DrugScore, Level, case_confidence  # noqa: E402
 from app.domain.pa_requirements import (  # noqa: E402
     InvalidCode,
     PaListNotActive,
     UnsupportedPlan,
     decide,
 )
-from app.domain.routing import DrugInputs, Outcome, drug_outcome, route_case  # noqa: E402
+from app.domain.routing import (  # noqa: E402
+    NOT_CHECKED_NOTE as NOT_CHECKED_NOTE,  # re-exported: a test reads it from the graph
+)
+from app.domain.routing import (  # noqa: E402
+    UNSUPPORTED_NOTE,
+    Outcome,
+    non_target_outcome,
+    route_case,
+    unsupported_order_outcome,
+)
 from app.domain.state_machine import CaseStatus, Transition, transition  # noqa: E402
 from app.logging_setup import get_logger  # noqa: E402
 from app.ports.chart import EligibilityResult, FhirBundle, PatientNotFound, UnsupportedCoverage  # noqa: E402
@@ -38,12 +46,8 @@ from app.workflow.recorder import StepRecord  # noqa: E402
 
 log = get_logger()
 
-_LEVEL_RANK: dict[Level, int] = {"low": 0, "medium": 1, "high": 2}
-
 # Task 28: an order with a code the catalog doesn't support gets PA answers only.
 UNSUPPORTED_ROLE = "unsupported"
-UNSUPPORTED_NOTE = "this drug isn't supported yet, so no PA answer or rules check"
-NOT_CHECKED_NOTE = "not checked: the order includes a drug that isn't supported"
 
 
 class CaseState(TypedDict, total=False):
@@ -209,11 +213,9 @@ def build_graph(deps: WorkflowDeps) -> Any:
                     drugs[result.hcpcs],
                     result,
                 )
-            elif bundled_target:
-                result.notes.append("part of the regimen request; decided with the target drug")
             else:
-                result.outcome = "NEEDS_HUMAN_REVIEW"
-                result.notes.append("PA is required but no reviewed criteria exist for this drug")
+                result.outcome, note = non_target_outcome(bundled_target)
+                result.notes.append(note)
         return {"results": results}
 
     def needs_evaluation(state: CaseState) -> str:
@@ -229,12 +231,9 @@ def build_graph(deps: WorkflowDeps) -> Any:
         for result in state["results"]:
             if result.role == UNSUPPORTED_ROLE:
                 continue
-            # pa_required and unsupported decide the outcome; confidence never comes into it.
-            result.outcome = drug_outcome(
-                DrugInputs(pa_required=result.pa_required, unsupported=True), "low"
-            )
-            if result.outcome == "NEEDS_HUMAN_REVIEW":
-                result.notes.append(NOT_CHECKED_NOTE)
+            result.outcome, note = unsupported_order_outcome(result.pa_required)
+            if note:
+                result.notes.append(note)
         return {"results": state["results"]}
 
     def no_pa(state: CaseState) -> CaseState:
@@ -285,34 +284,16 @@ def build_graph(deps: WorkflowDeps) -> Any:
     return graph.compile()
 
 
-def _case_confidence(
-    results: list[DrugResult], thresholds: Thresholds
-) -> tuple[Level | None, float | None]:
-    """Lowest drug confidence. A drug decided only by its PA answer scores at its level's
-    threshold; a drug sent to human review without an evaluation counts as Low."""
-    levels: list[tuple[Level, float]] = []
-    for r in results:
-        if r.confidence is not None:
-            levels.append((r.confidence.level, r.confidence.score))
-        elif r.outcome == "NEEDS_HUMAN_REVIEW":
-            levels.append(("low", 0.0))
-        elif r.pa is not None and r.outcome is not None:
-            score = thresholds.high if r.pa.confidence == "high" else thresholds.medium
-            levels.append((r.pa.confidence, score))
-    if not levels:
-        return None, None
-    level = min((lvl for lvl, _ in levels), key=_LEVEL_RANK.__getitem__)
-    return level, min(score for _, score in levels)
-
-
 def _blocker_notes(results: list[DrugResult]) -> list[str]:
     """The notes that explain why a person must review the case, labelled with their drug.
-    Other drug notes stay on their drug only, so the case header doesn't repeat them."""
+    Other drug notes, and notes that only inform (Task 34), stay on their drug only, so the
+    case header doesn't repeat them."""
     return [
         f"{r.product}: {note}"
         for r in results
         if r.outcome == "NEEDS_HUMAN_REVIEW"
         for note in r.notes
+        if note not in r.info_notes
     ]
 
 
@@ -340,7 +321,17 @@ def run_case(
     audit_reasons = case_reasons + [n for r in results for n in r.notes]
     outcomes: list[Outcome] = [r.outcome for r in results if r.outcome is not None]
     status = "NEEDS_HUMAN_REVIEW" if final.get("halted") else route_case(outcomes)
-    level, score = _case_confidence(results, deps.settings.confidence)
+    level, score = case_confidence(
+        [
+            DrugScore(
+                confidence=r.confidence,
+                human_review=r.outcome == "NEEDS_HUMAN_REVIEW",
+                pa_level=r.pa.confidence if r.pa is not None and r.outcome is not None else None,
+            )
+            for r in results
+        ],
+        deps.settings.confidence,
+    )
     end = transition(
         CaseStatus.CHECKING,
         CaseStatus(status),

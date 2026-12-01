@@ -79,7 +79,7 @@ export type CriterionResult = {
 
 export type CaseDrug = {
   id: number;
-  drug_id: string | null; // null: a code the catalog doesn't support (Task 28)
+  drug_id: string | null; // the catalog drug ID; null: a code the catalog doesn't support (Tasks 28, 34)
   hcpcs: string;
   product: string;
   role: string;
@@ -153,7 +153,10 @@ export type OutboxItem = {
   id: number;
   kind: string;
   recipient: string;
+  /** Null for a drift alert: it is about the regimen, not one drug (Task 34). */
   drug_id: string | null;
+  /** The codes a drift alert is about; empty for other messages. */
+  codes: string[];
   subject: string;
   body: string;
   status: "draft" | "sent";
@@ -240,6 +243,8 @@ export type PacketCriterion = {
   verified: boolean;
   policy_citation: PacketCitation | null;
   chart_citations: ChartCitation[];
+  /** The rule's kind, looked up on read from its criteria file; absent when the file is gone (Task 34). */
+  kind?: string;
 };
 export type PacketDrug = {
   product: string;

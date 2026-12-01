@@ -1,6 +1,6 @@
 """Criterion result types shared by citation checks, confidence and routing (design §7–§9)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 # "met_fda_stand_in" is set by code, never by the model: a UHC criterion that defers to the
@@ -56,3 +56,27 @@ class VerifiedResult:
     reasons: str
     verification_note: str
     caution: str | None = None  # the reviewer's note on the criterion, shown with the result
+
+
+def adjust_stand_in(v: VerifiedResult) -> VerifiedResult:
+    """FR-4a: met against the FDA label → "Met (FDA-label stand-in)"; anything else → Unknown."""
+    if v.status == "met":
+        return replace(v, status="met_fda_stand_in")
+    if v.status == "unknown":
+        return v
+    return replace(v, status="unknown", verification_note="FDA label stand-in doesn't support it")
+
+
+# Why a criterion has no answer (Task 33). The eval imports these to tell them from a rejection.
+NO_RESULT_NOTE = "the model gave no result"
+PARSE_FAILURE_NOTE = "parse failure"
+UNREACHABLE_NOTE = "the model couldn't be reached"
+_UNREACHABLE_KINDS = frozenset({"provider_error", "provider_unavailable"})
+
+
+def missing_answer_note(failed: bool, validation: str | None) -> str:
+    """A failed call is "parse failure" only when the answer was unreadable (or the prompt was
+    refused, as before); a timeout or provider error says so."""
+    if not failed:
+        return NO_RESULT_NOTE
+    return UNREACHABLE_NOTE if validation in _UNREACHABLE_KINDS else PARSE_FAILURE_NOTE

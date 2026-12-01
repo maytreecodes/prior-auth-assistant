@@ -10,7 +10,7 @@
   "plan_in_program": true,
   "ordered_on": "2026-11-30",
   "confidence_level": "medium",
-  "confidence_score": 0.95,
+  "confidence_score": 0.85,
   "reasons": [],
   "used_unreviewed_criteria": false,
   "unconfirmed_stand_ins": 1,
@@ -100,87 +100,17 @@
       "bundle": "regimen",
       "outcome": "READY_FOR_REVIEW",
       "confidence_level": "medium",
-      "confidence_score": 0.95,
+      "confidence_score": 0.85,
       "confidence_reasons": [
         "uses the FDA-label stand-in for NCCN (needs the coordinator's check)"
       ],
-      "notes": [],
+      "notes": [
+        "Mvasi is the insurer's preferred product, so the preferred-product rules don't apply"
+      ],
       "policy_id": "uhc-oncology-medication",
       "criteria_sha256": "f4dbcde1a07c3100f83e1898752d5b76e4dcd75009bab132656771ef78b194b8",
       "unreviewed_criteria": false,
       "results": [
-        {
-          "id": 7,
-          "case_drug_id": 14,
-          "criterion_id": "PPC-intolerance",
-          "kind": "product",
-          "criterion_text": "History of intolerance or contraindication to one of the UnitedHealthcare's preferred oncology products",
-          "status": "met",
-          "verified": true,
-          "structured_evidence": true,
-          "policy_citation": {
-            "url": "https://policies.example.test/uhc-oncology-medication",
-            "page": 2,
-            "as_of": "2026-11-20",
-            "quote": "History of intolerance or contraindication to one of the UnitedHealthcare's preferred oncology products",
-            "section": "Coverage Rationale > Preferred Product Criteria",
-            "version": "register version of uhc-oncology-medication",
-            "chunk_ids": [
-              "uhc-oncology-medication#chunk-0"
-            ],
-            "document_id": "uhc-oncology-medication",
-            "document_title": "UHC Oncology Medication Clinical Coverage (Commercial and Individual Exchange)"
-          },
-          "chart_citations": [
-            {
-              "path": "medicationCodeableConcept.coding[0].code",
-              "quote": "Q5107",
-              "resource": "MedicationRequest/2a56f430-d46f-53d0-7ce4-1c14fc3eaa1a-mr-bevacizumab"
-            }
-          ],
-          "reasons": "Mvasi (Q5107) is the insurer's preferred product",
-          "verification_note": "decided by rule: ordered product is preferred",
-          "caution": "The policy states this rule for members new to therapy and gives no rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result.",
-          "nccn_confirmed_by": null,
-          "nccn_confirmed_at": null,
-          "plain_label": "If not preferred: side effects or a medical reason rule out the preferred one"
-        },
-        {
-          "id": 8,
-          "case_drug_id": 14,
-          "criterion_id": "PPC-attestation",
-          "kind": "product",
-          "criterion_text": "Physician attests that, in their clinical opinion, the same intolerance, contraindication, or adverse event would not be expected to occur with the respective non-preferred product",
-          "status": "met",
-          "verified": true,
-          "structured_evidence": true,
-          "policy_citation": {
-            "url": "https://policies.example.test/uhc-oncology-medication",
-            "page": 2,
-            "as_of": "2026-11-20",
-            "quote": "Physician attests that, in their clinical opinion, the same intolerance, contraindication, or adverse event would not be expected to occur with the respective non-preferred product",
-            "section": "Coverage Rationale > Preferred Product Criteria",
-            "version": "register version of uhc-oncology-medication",
-            "chunk_ids": [
-              "uhc-oncology-medication#chunk-1"
-            ],
-            "document_id": "uhc-oncology-medication",
-            "document_title": "UHC Oncology Medication Clinical Coverage (Commercial and Individual Exchange)"
-          },
-          "chart_citations": [
-            {
-              "path": "medicationCodeableConcept.coding[0].code",
-              "quote": "Q5107",
-              "resource": "MedicationRequest/2a56f430-d46f-53d0-7ce4-1c14fc3eaa1a-mr-bevacizumab"
-            }
-          ],
-          "reasons": "Mvasi (Q5107) is the insurer's preferred product",
-          "verification_note": "decided by rule: ordered product is preferred",
-          "caution": "The policy states this rule for members new to therapy and gives no rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result.",
-          "nccn_confirmed_by": null,
-          "nccn_confirmed_at": null,
-          "plain_label": "If not preferred: doctor confirms the same problem won't happen on this one"
-        },
         {
           "id": 9,
           "case_drug_id": 14,

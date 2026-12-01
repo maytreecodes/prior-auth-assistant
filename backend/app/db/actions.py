@@ -10,7 +10,7 @@ insurer asked for (Task 10 AC2, AC8).
 
 import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import Connection, Engine, text
 
@@ -20,6 +20,7 @@ from app.domain.state_machine import (
     CaseStatus,
     HandoffBlocked,
     HandoffGuard,
+    HandoffReason,
     InvalidTransition,
     transition,
 )
@@ -33,11 +34,27 @@ RESOLVE_TARGETS = (CaseStatus.CHECKING, CaseStatus.READY_FOR_REVIEW, CaseStatus.
 SENDABLE_IN = {"document_request": CaseStatus.NEEDS_DOCS, "care_team_note": CaseStatus.NOT_MET}
 
 
+# Why a coordinator action was refused, for the `action_refused` log line (Task 33).
+ActionReason = Literal[
+    "already_sent",
+    "case_not_found",
+    "draft_not_current",
+    "invalid_decision",
+    "invalid_target",
+    "message_not_found",
+    "not_a_stand_in",
+    "not_all_met_and_verified",
+    "result_not_found",
+    "wrong_status",
+    HandoffReason,
+]
+
+
 class ActionError(Exception):
     """A refused coordinator action. `reason_code` (snake case) goes in the `action_refused`
     log line (Task 33); `detail` is the message shown to the person."""
 
-    def __init__(self, status_code: int, detail: str, reason_code: str) -> None:
+    def __init__(self, status_code: int, detail: str, reason_code: ActionReason) -> None:
         super().__init__(detail)
         self.status_code = status_code
         self.detail = detail

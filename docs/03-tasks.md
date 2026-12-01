@@ -1647,35 +1647,53 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 
 ---
 
-## Task 34 — Code-structure cleanup (`feat/NN-code-cleanup`)
+## Task 34 — Code-structure cleanup (`feat/43-code-cleanup`)
 
-*Maitri chose "Add a cleanup task" (REVIEW_QUEUE 2l, 2026-12-01). The Sent packet label fix was added at her choice on PR #46 (2026-12-01). The rest is Claude's proposal.*
+*Who decided what:*
+- *Maitri chose "Add a cleanup task" (REVIEW_QUEUE 2l, 2026-12-01).*
+- *The Sent packet label fix (AC4) was added at her choice on PR #46 (2026-12-01).*
+- *Informational notes out of the case header (AC6): Maitri chose "Yes, add to Task 34" (popup, 2026-12-01).*
+- *Drift alerts store no `drug_id` and keep their codes in a new `codes` field (AC3): Maitri chose "Empty drug_id + codes list" (popup, 2026-12-01).*
+- *The rest is Claude's proposal, including the session-audit follow-ups folded in on 2026-12-01 (REVIEW_QUEUE item 2: the last three AC1 moves, AC5 and AC7) and which notes count as informational (AC6).*
 
 **User story:** As **a developer joining the project**, I want business rules in `app/domain/` and SQL in `app/db/`, so that **I can find and test each rule in one place**.
 
-**Business context:** the review found business rules in `app/workflow/`, raw SQL in `api/simulation.py` and `workflow/drift_check.py`, and `drug_id` used with three meanings: the catalog ID, a product name in seeded rows, and HCPCS codes in drift alerts (`outbox.drug_id`).
+**Business context:** the review found business rules in `app/workflow/`, raw SQL in `api/simulation.py`, `workflow/drift_check.py` and `workflow/factory.py`, and `drug_id` used with three meanings: the catalog ID, a product name in seeded rows, and HCPCS codes in drift alerts (`outbox.drug_id`).
 
 **Scope**
 - **In:**
-  - the moves and the rename below, with no behaviour change
-  - one small behaviour fix (AC4)
+  - the moves, helpers and the rename below, with no behaviour change
+  - two small behaviour fixes (AC4, AC6)
 - **Out:** new features; prompt or retrieval changes.
 
 **Acceptance criteria**
-1. **Rules move to `app/domain/`:**
-   - the FDA stand-in adjustment
-   - the preferred-product note rule (Task 27)
-   - "criterion text in no chunk → Unknown"
-   - case confidence
-   - "PA needed but no criteria → review"
-   - "plan changed → drift"
+1. **Rules move to `app/domain/`** as pure functions:
+   - the FDA stand-in adjustment (`_adjust_stand_in`, `workflow/evaluate.py`)
+   - "criterion text in no chunk → Unknown, keeping the model's reasons" (`_verify_item`)
+   - case confidence (`_case_confidence`, `workflow/graph.py`)
+   - "PA needed but no criteria → review" (`evaluate_criteria` node)
+   - "plan changed → drift" (`workflow/drift_check.py`)
+   - which preferred products the care-team note names (`alternatives`, `workflow/drafts.py`)
+   - the unsupported-code outcome loop (`pa_answers_only` node)
+   - the provider-failure label (`_missing_note`)
 
-   Each move keeps its tests green, and each rule gets a direct unit test where it now lives.
-2. **SQL moves to `app/db/`** from `api/simulation.py` and `workflow/drift_check.py`. A test checks that no module in `app/api/` or `app/workflow/` calls SQLAlchemy `text(`.
-3. **`drug_id` means the catalog drug ID everywhere,** or null for an unsupported code's row (Task 28). Seeded rows store the catalog ID, and drift alerts store it (with the codes in a separate field). An Alembic migration converts existing rows. The design doc says what `drug_id` means.
-4. **Sent packet label (the one intended behaviour change).** `GET /cases/{id}/packets` adds `kind` to every packet criterion, looked up from the criteria files, without changing the stored packet. The tab uses it when a rule is no longer on the case, so an unmet exclusion shows "Doesn't apply", not "Doesn't meet".
-5. **Nothing else changes:**
-   - the full backend and frontend suites pass unchanged, apart from tests moved with their code and the new tests for AC3 and AC4
+   The preferred-product note rule (Task 27) is already in the domain (`CriteriaSet.preferred_product_note`), so it's dropped from this list. Each move keeps its tests green, and each rule gets a direct unit test where it now lives.
+2. **SQL moves to `app/db/`** from `api/simulation.py`, `workflow/drift_check.py` and `workflow/factory.py`. A test checks that no module in `app/api/` or `app/workflow/` calls SQLAlchemy `text(`.
+3. **`drug_id` means the catalog drug ID everywhere,** or null where no single catalog drug applies:
+   - an unsupported code's row (Task 28): null, as today
+   - seeded rows (`case_drugs`, role `seeded`): the catalog ID looked up from the code, not the lower-cased product name
+   - drift alerts (`outbox`, kind `drift_alert`): null, with the codes the alert is about in a new `codes` list field (the added codes; for a plan change, every code of the new order, as stored today); other outbox rows keep their drug ID and an empty `codes`
+
+   An Alembic migration converts existing rows, and its downgrade restores them. The design doc says what `drug_id` means.
+4. **Sent packet label.** `GET /cases/{id}/packets` adds `kind` to every packet criterion, looked up from the criteria files, without changing the stored packet. The tab uses it when a rule is no longer on the case, so an unmet exclusion shows "Doesn't apply", not "Doesn't meet".
+5. **Small helpers:**
+   - one `Catalog.products_by_code()`, used wherever code builds that map today
+   - the eval imports the verification-note texts from where they're defined, instead of copying them
+   - the action refusal reason codes are typed as a `Literal`
+6. **Informational notes stay out of the case header.** A note that only informs (the preferred-product note, Task 27) stays on its drug's card and in the audit transition, but isn't listed as a reason for review in the case header, even when that drug goes to human review.
+7. **UI fixture:** `frontend/src/test/fixtures/case-after-drift.json` is re-recorded (it still shows Mvasi with "met by code" results the backend can no longer produce), and the caution tests that used it point at G03 Avastin instead.
+8. **Nothing else changes:**
+   - the full backend and frontend suites pass unchanged, apart from tests moved with their code and the new tests for AC3–AC7
    - the end-to-end test passes
    - a `FakeLlm` golden run gives the same outcomes as before the task
 
@@ -1683,12 +1701,14 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 - each AC above
 - edge cases:
   - the migration on a database with seeded rows, drift alerts and normal rows; downgrade restores them
+  - a seeded code the catalog doesn't know → `drug_id` null, never a product name
   - a packet criterion whose criteria file is gone → no `kind`, and the tab falls back to ordinary wording as today
   - the "no `text(` outside `app/db/`" check fails if one is added back (the test's own fixture shows it)
+  - a drug in human review with only the preferred-product note → that note isn't in the header; a blocker note on the same drug still is
 
 **Done when:** the tests pass, lint and typecheck are clean, and the `FakeLlm` golden outcomes are identical.
 
-**Depends on:** all of Tasks 25–33, 35 and 36 merged.
+**Depends on:** all of Tasks 25–33, 35 and 36 merged (done 2026-12-01).
 
 ---
 

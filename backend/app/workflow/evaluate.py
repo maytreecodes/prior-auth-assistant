@@ -14,6 +14,7 @@ from app.domain.attestation import attestation_missing
 from app.domain.cascade import RiskInput, Rule, SelfRating, risky
 from app.domain.citations import (
     citing_chunks,
+    not_in_policy_chunks,
     verify_criterion_result,
 )
 from app.domain.confidence import Confidence, ConfidenceInputs, score_confidence
@@ -25,6 +26,7 @@ from app.domain.criteria import (
     CriteriaNotFound,
     CriteriaSet,
     Criterion,
+    CriterionKind,
     IncompleteReview,
     Indication,
     InvalidCriteria,
@@ -40,18 +42,19 @@ from app.domain.results import (
     CriterionResult,
     PolicyCitation,
     VerifiedResult,
+    adjust_stand_in,
+    missing_answer_note,
 )
 from app.domain.routing import DrugInputs, Outcome, drug_outcome
 from app.logging_setup import get_logger
 from app.ports.chart import FhirBundle
-from app.ports.llm import ChatBackend, FailureKind, LlmSuccess
+from app.ports.llm import ChatBackend, LlmSuccess
 from app.ports.policy import PolicyChunk, PolicyDocumentInfo, PolicyRetriever
 from app.prompts import PromptError, load_prompt
 from app.workflow.chart_view import case_facts, render_chart
 from app.workflow.deps import WorkflowDeps
 from app.workflow.recorder import StepRecord
 
-Kind = Literal["criterion", "exclusion", "product"]
 log = get_logger()
 
 # The note on a drug for each answer to a rule that isn't on its reviewed list. The eval counts it.
@@ -98,12 +101,14 @@ class DrugResult:
     pa: PaDecision | None
     outcome: Outcome | None = None  # None: part of a regimen request decided by its target drug
     results: list[VerifiedResult] = field(default_factory=list)
-    kinds: dict[str, Kind] = field(default_factory=dict)
+    kinds: dict[str, CriterionKind] = field(default_factory=dict)
     texts: dict[str, str] = field(default_factory=dict)
     # product rule id → the products it names as preferred (Task 33: named in the care-team note)
     preferred: dict[str, tuple[str, ...]] = field(default_factory=dict)
     confidence: Confidence | None = None
     notes: list[str] = field(default_factory=list)
+    # Notes that only inform (Task 34 AC6): shown on the drug, never as a case-header blocker.
+    info_notes: set[str] = field(default_factory=set)
     policy_id: str | None = None
     criteria_sha256: str | None = None
     unreviewed_criteria: bool = False
@@ -183,7 +188,7 @@ class _Sources:
 @dataclass(frozen=True)
 class _Item:
     criterion: Criterion
-    kind: Kind
+    kind: CriterionKind
     text: str  # what the model judges and the policy quote is verified against
     stand_in: bool  # defers to NCCN → judged against the FDA label (FR-4a)
     source_doc: str  # the criterion's own `document`, the file's policy, or the FDA label
@@ -193,7 +198,7 @@ class _Item:
 
 def _items(criteria: CriteriaSet, indication: Indication, drug: OrderedDrug) -> list[_Item]:
     items = []
-    groups: list[tuple[Kind, tuple[Criterion, ...]]] = [
+    groups: list[tuple[CriterionKind, tuple[Criterion, ...]]] = [
         ("criterion", indication.criteria),
         ("exclusion", criteria.exclusions),
         (
@@ -255,21 +260,6 @@ def _unknown(item: _Item, note: str) -> VerifiedResult:
     )
 
 
-def _adjust_stand_in(v: VerifiedResult) -> VerifiedResult:
-    """FR-4a: met against the FDA label → "Met (FDA-label stand-in)"; anything else → Unknown."""
-    if v.status == "met":
-        return VerifiedResult(**{**v.__dict__, "status": "met_fda_stand_in"})
-    if v.status == "unknown":
-        return v
-    return VerifiedResult(
-        **{
-            **v.__dict__,
-            "status": "unknown",
-            "verification_note": "FDA label stand-in doesn't support it",
-        }
-    )
-
-
 def _criteria_error_note(exc: CriteriaError) -> str:
     """Task 24 AC11/AC14: why a drug's rules can't be used, in plain words with no file or policy
     ID and no drug name (the drug card and the header label name it). The raw error is logged."""
@@ -321,6 +311,7 @@ def evaluate_target_drug(
     note = criteria.preferred_product_note(drug.hcpcs, drug.product)
     if note:
         result.notes.append(note)
+        result.info_notes.add(note)
         log.info("preferred_product_note", case_id=case_id, hcpcs=drug.hcpcs)
     items = _items(criteria, indication, drug)
     item_chunks = {
@@ -343,7 +334,7 @@ def evaluate_target_drug(
         result.kinds[cid], result.texts[cid] = item.kind, item.text
         if isinstance(item.criterion, ProductCriterion):
             result.preferred[cid] = item.criterion.preferred_products
-        missing = _missing_note(first)
+        missing = missing_answer_note(first.failed, first.step.validation)
         final[cid] = _verify_item(ctx, item, first.verdicts.get(cid), missing)
     _drop_invented(result, case_id, first.verdicts, {i.criterion.id for i in items})
 
@@ -454,18 +445,6 @@ def _check_policy_version(
         StepRecord(node="policy_version_check", inputs={"document_id": doc}, output=versions),
     )
     log.warning("policy_version_changed", case_id=case_id, document_id=doc, **versions)
-
-
-UNREACHABLE = "the model couldn't be reached"
-_UNREACHABLE_KINDS: frozenset[FailureKind] = frozenset({"provider_error", "provider_unavailable"})
-
-
-def _missing_note(call: "_Call") -> str:
-    """Why a criterion has no answer. A failed call is "parse failure" only when the answer was
-    unreadable (or the prompt refused, as before); a timeout or provider error says so (Task 33)."""
-    if not call.failed:
-        return "the model gave no result"
-    return UNREACHABLE if call.step.validation in _UNREACHABLE_KINDS else "parse failure"
 
 
 def _no_answer_note(validation: str | None) -> str:
@@ -596,11 +575,10 @@ def _verify_item(
     """One criterion's answer, checked by code (FR-4/FR-5)."""
     chunks = ctx.item_chunks[item.criterion.id]
     if not chunks:
-        # The reviewed text isn't in the ingested document, so nothing the model says about
-        # it can be checked, even a verdict with no quote (missing evidence, absence). The
-        # model's reasons are kept so the Unknown can be explained afterwards.
-        unknown = _unknown(item, f"criterion text not found in the chunks of {item.source_doc}")
-        return replace(unknown, reasons=verdict.reasons) if verdict else unknown
+        reasons = verdict.reasons if verdict else ""
+        return not_in_policy_chunks(
+            item.criterion.id, item.source_doc, item.criterion.caution, reasons
+        )
     if verdict is None:
         return _unknown(item, missing_note)
     verified = verify_criterion_result(
@@ -613,7 +591,7 @@ def _verify_item(
         human_review_if=item.criterion.human_review_if,
         caution=item.criterion.caution,
     )
-    return _adjust_stand_in(verified) if item.stand_in else verified
+    return adjust_stand_in(verified) if item.stand_in else verified
 
 
 def _drop_invented(

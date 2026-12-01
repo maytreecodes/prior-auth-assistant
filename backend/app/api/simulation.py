@@ -9,10 +9,10 @@ from typing import Annotated, Any, Self
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import text
 
 from app.adapters.chart.mock import DEFAULT_BUILD_DIR, MockChart
 from app.api.deps import CatalogDep, EngineDep, UserDep
+from app.db.approvals import case_regimen
 from app.db.case_store import accept_event, plan_names
 from app.db.seeds import load_seed_file
 from app.logging_setup import get_logger
@@ -104,12 +104,12 @@ class RegimenOut(BaseModel):
 def regimens(catalog: CatalogDep) -> list[RegimenOut]:
     """The custom-order regimens from `config/payers.yaml`, in config order. Each code is a
     catalog product (checked when the catalog loads), so every one has a product name."""
-    products = {p.hcpcs: p for d in catalog.drugs for p in d.products}
+    products = catalog.products_by_code()
     return [
         RegimenOut(
             name=r.name,
             codes=list(r.codes),
-            products=[RegimenProduct(hcpcs=c, name=products[c].name) for c in r.codes],
+            products=[RegimenProduct(hcpcs=c, name=products[c]) for c in r.codes],
         )
         for r in catalog.regimens
     ]
@@ -200,20 +200,12 @@ class RegimenChange(BaseModel):
 def simulate_regimen_change(
     body: RegimenChange, engine: EngineDep, user: UserDep
 ) -> SimulatedOrder:
-    with engine.connect() as conn:
-        case = conn.execute(
-            text("SELECT id, patient_id, status FROM cases WHERE id = :id"), {"id": body.case_id}
-        ).first()
-        if case is None:
-            raise HTTPException(status_code=404, detail="case not found")
-        if case.status != "APPROVED":
-            raise HTTPException(status_code=409, detail="only an APPROVED case can change regimen")
-        approved = [
-            r.hcpcs
-            for r in conn.execute(
-                text("SELECT hcpcs FROM case_drugs WHERE case_id = :c ORDER BY id"), {"c": case.id}
-            )
-        ]
+    case = case_regimen(engine, body.case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="case not found")
+    if case.status != "APPROVED":
+        raise HTTPException(status_code=409, detail="only an APPROVED case can change regimen")
+    approved = case.codes
     if body.preset is not None:
         preset = load_seed_file()["regimen_changes"].get(body.preset)
         scenario = _index().get(body.preset, {})

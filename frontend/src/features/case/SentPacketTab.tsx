@@ -28,7 +28,8 @@ function Rule({
   const p = rule.policy_citation;
   // A rule the case no longer has (re-checked later) is named by its policy text, never its ID.
   const name = result?.plain_label ?? result?.criterion_text ?? p?.quote ?? "Policy rule";
-  const verdict = criterionVerdict(result?.kind ?? "criterion", rule.status);
+  // The case result's kind; for a rule no longer on the case, the packet's (Task 34).
+  const verdict = criterionVerdict(result?.kind ?? rule.kind ?? "criterion", rule.status);
   return (
     <li className="space-y-1 py-2 text-xs">
       <div className="flex flex-wrap items-center gap-2">

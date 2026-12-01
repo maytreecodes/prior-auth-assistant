@@ -207,6 +207,15 @@ class CriteriaSet(_Strict):
             *self.continuation,
         ]
 
+    def kinds(self) -> dict[str, "CriterionKind"]:
+        """Each evaluated rule's kind: an indication criterion, an exclusion or a product rule."""
+        kinds: dict[str, CriterionKind] = {
+            c.id: "criterion" for ind in self.indications for c in ind.criteria
+        }
+        kinds |= {c.id: "exclusion" for c in self.exclusions}
+        kinds |= {c.id: "product" for c in self.product_criteria}
+        return kinds
+
     def preferred_product_note(self, hcpcs: str, product: str) -> str | None:
         """Task 27: the product rules are written about the non-preferred products. An order for
         a product they only name as preferred gets this note instead of rules; a product a rule
@@ -225,6 +234,9 @@ class CriteriaSet(_Strict):
 def criteria_set_id(policy_id: str, drug: str | None) -> str:
     """One policy document can cover several drugs (UHC), so a criteria set is document + drug."""
     return f"{policy_id}--{drug}" if drug else policy_id
+
+
+CriterionKind = Literal["criterion", "exclusion", "product"]
 
 
 def criteria_file_name(policy_id: str, drug: str) -> str:

@@ -66,3 +66,27 @@ def route_case(outcomes: Sequence[Outcome]) -> Outcome:
     if not outcomes:
         return "NEEDS_HUMAN_REVIEW"
     return min(outcomes, key=PRIORITY.index)
+
+
+BUNDLED_NOTE = "part of the regimen request; decided with the target drug"
+NO_CRITERIA_NOTE = "PA is required but no reviewed criteria exist for this drug"
+
+
+def non_target_outcome(bundled_target: bool) -> tuple[Outcome | None, str]:
+    """A drug that needs PA but isn't a target drug has no reviewed criteria of its own: in a
+    regimen request it is decided with the target drug; otherwise a person reviews it."""
+    if bundled_target:
+        return None, BUNDLED_NOTE
+    return "NEEDS_HUMAN_REVIEW", NO_CRITERIA_NOTE
+
+
+# Task 28: an order with a code the catalog doesn't support gets PA answers only.
+UNSUPPORTED_NOTE = "this drug isn't supported yet, so no PA answer or rules check"
+NOT_CHECKED_NOTE = "not checked: the order includes a drug that isn't supported"
+
+
+def unsupported_order_outcome(pa_required: bool) -> tuple[Outcome, str | None]:
+    """A supported drug in an order with an unsupported code: no criteria are checked, so the
+    PA answer decides (confidence never comes into it)."""
+    outcome = drug_outcome(DrugInputs(pa_required=pa_required, unsupported=True), "low")
+    return outcome, NOT_CHECKED_NOTE if outcome == "NEEDS_HUMAN_REVIEW" else None

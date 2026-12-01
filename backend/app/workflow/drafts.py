@@ -5,40 +5,14 @@ only the wording. If the model fails, a plain template is used and marked as suc
 from pydantic import BaseModel, Field
 
 from app.adapters.llm.structured import StructuredLlm
+from app.domain.care_team import alternatives
 from app.domain.doc_requests import choose_recipient
 from app.ports.chart import EligibilityResult, FhirBundle
 from app.ports.llm import LlmSuccess
 from app.prompts import PromptError, load_prompt
-from app.registry.catalog import Catalog
 from app.workflow.deps import WorkflowDeps
 from app.workflow.evaluate import DrugResult
 from app.workflow.recorder import OutboxDraft, StepRecord
-
-ALTERNATIVES = (
-    "Consider the insurer's preferred product if one applies, or request a peer-to-peer "
-    "review with the insurer's medical director."
-)
-_NAMED_ALTERNATIVES = (
-    "Consider the insurer's preferred product, {products}, or request a peer-to-peer review"
-    " with the insurer's medical director."
-)
-
-
-def alternatives(result: DrugResult, catalog: Catalog) -> str:
-    """Task 33: name the preferred products of the drug's unmet ("not met") product rules, in
-    catalog order, with their codes; a code missing from the catalog is named by its code."""
-    codes = {
-        code
-        for r in result.results
-        if r.status == "not_met"
-        for code in result.preferred.get(r.criterion_id, ())
-    }
-    if not codes:
-        return ALTERNATIVES
-    known = [p for d in catalog.drugs for p in d.products if p.hcpcs in codes]
-    names = [f"{p.name} ({p.hcpcs})" for p in known]
-    names += sorted(codes - {p.hcpcs for p in known})
-    return _NAMED_ALTERNATIVES.format(products=" or ".join(names))
 
 
 class DraftText(BaseModel):
@@ -124,7 +98,9 @@ def draft_messages(
                 "drug": result.product,
                 "member_id": eligibility.member_id,
                 "reasons": _lines(result, ("not_met", "met")),
-                "alternatives": alternatives(result, deps.catalog),
+                "alternatives": alternatives(
+                    result.results, result.preferred, deps.catalog.products_by_code()
+                ),
             }
             text, record = _write(deps, case_id, "care_team_note", values)
             deps.recorder.step(case_id, record)

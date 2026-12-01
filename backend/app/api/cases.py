@@ -4,11 +4,13 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
+from app.adapters.criteria.file_store import read_criterion_kinds
 from app.api.deps import ChartDep, CriteriaLabelsDep, EngineDep
-from app.config import CriteriaLabels
+from app.config import CRITERIA_DIR, CriteriaLabels
 from app.db.case_store import (
     case_exists,
     document_titles,
+    drug_policies,
     list_cases,
     load_audit,
     load_case,
@@ -61,6 +63,28 @@ def _with_document_titles(case: dict[str, Any], titles: dict[str, str]) -> dict[
     return case
 
 
+def _with_packet_kinds(
+    sent: list[dict[str, Any]], policies: dict[str, str | None]
+) -> list[dict[str, Any]]:
+    """Task 34 AC4: each packet criterion's `kind`, looked up on read from the criteria file of
+    the case's policy for that drug, as the file is now (it may differ from the one used when the
+    packet was sent). The stored packet is unchanged. Unknown → no `kind`."""
+    for item in sent:
+        for drug in item["packet"].get("drugs", []):
+            drug_id = drug.get("drug_id")
+            policy_id = policies.get(drug_id or "")
+            kinds = (
+                read_criterion_kinds(CRITERIA_DIR, policy_id, drug_id)
+                if policy_id and drug_id
+                else {}
+            )
+            for criterion in drug.get("criteria", []):
+                kind = kinds.get(criterion.get("criterion_id", ""))
+                if kind is not None:
+                    criterion["kind"] = kind
+    return sent
+
+
 def _with_packet_titles(sent: list[dict[str, Any]], titles: dict[str, str]) -> list[dict[str, Any]]:
     """Task 25: titles on each sent packet's citations, added on read (stored row unchanged)."""
     for item in sent:
@@ -84,7 +108,8 @@ def case_detail(case_id: str, engine: EngineDep, labels: CriteriaLabelsDep) -> d
 def packets(case_id: str, engine: EngineDep) -> list[dict[str, Any]]:
     """Task 25: what was sent to CoverMyMeds, newest first."""
     _require(engine, case_id)
-    return _with_packet_titles(load_packets(engine, case_id), document_titles(engine))
+    sent = _with_packet_titles(load_packets(engine, case_id), document_titles(engine))
+    return _with_packet_kinds(sent, drug_policies(engine, case_id))
 
 
 @router.get("/cases/{case_id}/audit")

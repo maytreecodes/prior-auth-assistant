@@ -15,6 +15,7 @@ from sqlalchemy import Engine, text
 from app.adapters.pa_requirements import FilePaRequirements
 from app.config import REPO_ROOT
 from app.domain.pa_requirements import decide
+from app.registry.catalog import Catalog, load_catalog
 
 SEEDS = REPO_ROOT / "data" / "seeds" / "approvals.yaml"
 INDEX = REPO_ROOT / "data" / "patients" / "build" / "index.json"
@@ -25,10 +26,17 @@ def load_seed_file(path: Path = SEEDS) -> dict[str, Any]:
     return data
 
 
+def _catalog_drug(catalog: Catalog, hcpcs: str) -> str | None:
+    """The catalog drug ID of a seeded code; None for a code the catalog doesn't know."""
+    drug = catalog.drug_for_code(hcpcs)
+    return drug.id if drug else None
+
+
 def load_seed_approvals(engine: Engine, path: Path = SEEDS) -> dict[str, str]:
     """Returns scenario id → seeded case id."""
     index = json.loads(INDEX.read_text(encoding="utf-8"))
     seeded: dict[str, str] = {}
+    catalog = load_catalog()
     with engine.begin() as conn:
         for item in load_seed_file(path)["approvals"]:
             scenario = item["scenario"]
@@ -80,7 +88,7 @@ def load_seed_approvals(engine: Engine, path: Path = SEEDS) -> dict[str, str]:
                     ),
                     {
                         "c": case_id,
-                        "drug": d["product"].lower(),
+                        "drug": _catalog_drug(catalog, d["hcpcs"]),
                         "h": d["hcpcs"],
                         "prod": d["product"],
                         "pa": needs_pa,  # from the plan's PA list, not assumed
