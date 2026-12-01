@@ -1040,6 +1040,17 @@ Claude's check of her `.env` was denied by the permission classifier; it's left 
 **Verification:** each README setup command ran successfully on the fresh clone, and the demo case ran end to end. Not tested: installing Python, Docker or Node (already on the machine), and the `.env` copy, which a deny rule blocked.
 **Production note:** production would pull policies from the payers' feeds, or a licensed content vendor, rather than scraped pages.
 
+### 2026-12-01 03:02 UTC — 04-testing — Process change: parallel building and joint reviews
+**Maitri asked/decided:** she asked whether Tasks 25–36 depend on each other and how to go faster with parallel agents. Claude mapped the tasks into file groups. She chose:
+- "Pipeline + parallel builders"
+- reviewer and tech-lead: "Run both together"
+- the exact CLAUDE.md wording: "Approve both"
+- scope: "All of 26–36"
+**Claude did:** edited `CLAUDE.md` (Subagents; tech-lead task gate; Leave a trail) with the wording she approved, in its own branch and PR.
+**Claude proposed, Maitri changed/rejected:** Claude recommended pipelining `test-author` only. Maitri chose parallel builders as well, accepting more merge conflicts in shared docs.
+**Verification:** docs only.
+**Production note:** none.
+
 ### 2026-12-01 03:21 UTC — 03-build (added during testing) — Task 25: Sent packet tab
 **Maitri asked/decided:** build all of Tasks 25–36. For Task 25 she chose a new "Sent packet" tab that lists every packet, newest first.
 **Claude did:**
