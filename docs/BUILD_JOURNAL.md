@@ -1234,3 +1234,22 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - `reviewer`: no code blockers. Applied: log only well-formed codes plus a malformed count; explain the drafts guard; note in the migration docstring that a downgraded case's reasons still name the code; route outcomes through the domain rule.
 - `tech-lead`: CHANGES REQUIRED, with 4 required findings: (1) the design diagram and table were stale; (2) the `OutboxDraft.drug_id` type disagreed with the database; (3) positional arguments for the unsupported row; (4) the PR omitted the downgrade proposal and the dev-database note. All fixed. Advisories applied: domain routing, module docstring, the hidden line. Re-check: APPROVE (two polish items applied: a comment on the unused confidence argument, a shorter PR text).
 **Production note:** an unsupported code's row has `drug_id` null; Task 34 settles what `drug_id` means everywhere.
+
+### 2026-12-01 07:00 UTC — 04-testing — Task 29: a missing attestation is "Information missing"
+**Maitri asked/decided:** "complete all pending tasks overnight". The spec's choice is hers: "Information missing" for G03.
+**Claude did:**
+- `test-author` wrote the red tests first, in a worktree, ahead of Task 28's commit; they were moved onto Task 28 and staged:
+  - G03 golden: `PPC-attestation` now expects `missing_evidence`
+  - tests: `tests/domain/test_attestation.py`, `tests/workflow/test_attestation_missing.py`, `tests/evals/test_attestation_golden.py`, `tests/integration/test_attestation_missing_db.py`, `frontend/src/lib/attestation-wording.test.ts`, `frontend/src/features/case/AttestationMissing.test.tsx`
+  - red run: 51 tests (45 backend, 6 Vitest). 37 failed for the expected reason (22 domain tests at collection, because the module was missing). 11 backend and 3 Vitest tests passed red as guards. The G03 edit also turned 2 existing Task 27 tests red.
+- Built:
+  - `app/domain/attestation.py` (`attestation_missing`, a pure function), called in `evaluate_target_drug` after verification and before conflicts, confidence and routing, with an `attestation_missing` log line for each change
+  - the plain wording in `verificationReason`
+  - three Task 27 assertions changed from `not_met` to `missing_evidence`, as AC5 requires
+**Claude proposed, Maitri changed/rejected:** not yet seen by Maitri: the result keeps `verified` as it was. So the plain wording never shows on the real screen; this is in REVIEW_QUEUE as a question.
+**Verification:**
+- backend 1424 passed; frontend 365 passed; ruff, mypy, eslint and tsc clean; e2e 8/8
+- G03 passes its updated expectation with FakeLlm
+- `reviewer`: no blockers. Applied: the docstring now says the rule assumes no exclusion needs an attestation. Logged: the screen-wording gap, and the model's own "Why" text may still say "not met".
+- `tech-lead`: CHANGES REQUIRED, with 2 required findings: (1) no log line when the rule rewrites a result; (2) the PR's test counts and its screen-wording claim were wrong. Both fixed. Advisory applied: a named helper `_rests_on_missing_attestation`. Re-check: APPROVE (a variable renamed afterwards, at its suggestion).
+**Production note:** no prompt change, so no live golden run is needed for this task alone.

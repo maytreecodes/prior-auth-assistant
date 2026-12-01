@@ -17,7 +17,7 @@ expected:
       criteria:
         DSC-crc: met_fda_stand_in
         PPC-intolerance: not_met
-        PPC-attestation: not_met
+        PPC-attestation: missing_evidence  # Task 29: no statement in the chart → ask for it
 notes: >-
   PRD §6 demo 3: UHC Preferred Product Criteria not met (Avastin non-preferred, Mvasi preferred);
   the whole regimen needs PA as one request; diagnosis criterion "Met (FDA-label stand-in)"
