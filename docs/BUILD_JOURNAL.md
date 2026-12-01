@@ -1398,3 +1398,15 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 **Claude proposed, Maitri changed/rejected:** none.
 **Verification:** API `/health` 200, UI 200, worker started (`demo_allow_unreviewed_criteria: false`); alembic current = 0009 (head).
 **Production note:** none.
+
+### 2026-12-01 14:55 UTC — 04-testing (approved) — Docs brought up to date on `main`
+**Maitri asked/decided:** "Read the handoff, and update the docs directly in the main so everything is up to date from a documentation perspective". The code freeze before the interview still holds: docs only.
+**Claude did:**
+- `docs/04-test-report.md`: a final section with the checks at Task 34 (backend 1688, frontend 387, e2e 8/8), the last live golden run (`golden-nim-20261201-085157.json`, every metric passed), the morning's three live runs, and which task closed each earlier gap; a pointer to it at the top
+- `docs/05-production-readiness.md`: scope line; observability row (Task 33 log lines); Sent packet (Task 25); "warn only" policy-version check (Task 35); final speed numbers; the evaluator-notes risk (Task 34 note constants); four new simplifications from Tasks 26, 31, 33 and 34
+- `docs/demo-script.md` and `docs/beginners-guide.md`: today's screen wording (plain verdicts, Show proof, Technical details, "Ref SEED-DEMO-5"), the new tabs (Order & chart, Sent packet), the progress panel and cascade timing, and the `app/db/` SQL modules
+- `README.md`: phase table lists Tasks 21–36; link to the final test results
+- `docs/03-tasks.md`: status row; Tasks 18 and 20 marked on hold; PR #35 noted as closed
+**Claude proposed, Maitri changed/rejected:** none.
+**Verification:** docs only; every new number was copied from the build journal or the results files. No code, test, config or prompt changed, and no live model call was made.
+**Production note:** none.

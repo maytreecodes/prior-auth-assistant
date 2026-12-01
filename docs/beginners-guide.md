@@ -55,7 +55,7 @@ So a working demo needs **four things running**: the database, the API, the work
 | `backend/app/workflow/` | The case workflow: `graph.py` (the steps in order), `evaluate.py` (asking the LLM and checking its answers) |
 | `backend/app/api/` | The API endpoints the UI calls |
 | `backend/app/adapters/` | Connections to outside things: the LLM, policy search, and the `Mock*` stand-ins for the EHR chart, eligibility, CoverMyMeds and notifications |
-| `backend/app/db/` | Database tables and the code that reads and writes cases (`case_store.py`, `actions.py`) |
+| `backend/app/db/` | Database tables and all the SQL: reading and writing cases (`case_store.py`, `actions.py`), approvals for drift (`approvals.py`), reviewed criteria and PA lists (`registry_state.py`). A test keeps raw SQL in this folder. |
 | `backend/app/worker/` | The worker loop |
 | `backend/migrations/` | Database schema changes (Alembic) |
 | `backend/tests/` | The automated tests (pytest) |
@@ -122,12 +122,14 @@ npm install                                 # new UI packages, if any
 ## 5. Using the app
 
 1. Top right, **Acting as**: pick yourself. Every action is recorded under that name.
-2. **Simulate EHR order**, then a demo card, then **Send order**. A case appears in the queue as *New*, then *Checking*. On the free model it takes about 1–2 minutes.
-3. Click the case. You'll see each drug, whether it needs PA, each criterion with its citations, and a **Next step** panel with the action that fits the case's state.
+2. **Simulate EHR order**, then a demo card, then **Send order**. A case appears in the queue as *New*, then *Checking*, with a progress panel listing each step. With the speed cascade on (the default), most cases finish in seconds; one with re-checks can take a few minutes on the free model.
+3. Click the case. You'll see each drug, whether it needs PA, each rule with a plain verdict (the citations are under **Show proof**), and a **Next step** panel with the action that fits the case's state.
 4. The tabs under the case:
-   - **Outbox:** drafted messages; nothing is sent until you click **Send (notification port, mocked)**.
-   - **Audit trail:** every step the system took, the model and prompt version, and who did what.
-   - **Logs:** the technical log lines for this case.
+   - **Outbox:** drafted messages; nothing is sent until you click **Send (simulated)**.
+   - **Sent packet:** what was handed off to CoverMyMeds (mocked), after a person approved it.
+   - **Audit trail:** every step the system took and who did what; the model, prompt version and raw output are under **Technical details**.
+   - **Order & chart:** the simulated EHR order and the synthetic patient's chart (a developer view).
+   - **Logs:** the technical log lines for this case (a developer view).
 
 The [demo script](demo-script.md) walks through all 5 demo cases. **Demo case 5 (drift) runs only once per database:** after the regimen change, the approval is retired, and only a database reset (section 8) brings it back.
 
@@ -166,7 +168,7 @@ If the output says only `deselected` and nothing `passed`, your `-k` filter matc
 Work from the outside in: **what does the screen say → what does the audit trail say → what do the logs say → what does the database hold → which code made the decision.**
 
 ### 7.1 The audit trail (start here)
-On the case page, open **Audit trail**. Each agent step shows what it did. Expand **Inputs and output** on a step to see exactly what went in and came out, including the model's raw answer. For "why is this criterion Unknown?", look at the criterion on the case page: under it, **Check:** gives the reason, for example "policy quote not found in the cited chunks".
+On the case page, open **Audit trail**. Each agent step shows what it did. Expand **Technical details** on a step to see exactly what went in and came out, including the model's raw answer. For "why is this rule Unknown?", look at the rule on the case page: **Why not verified** gives the plain reason (for example "the quoted policy text wasn't found in the policy"), and hovering over it shows the raw note. The golden-set results files also save each Unknown's reason (`unknown_reasons`).
 
 ### 7.2 The logs
 - **In the UI:** the case's **Logs** tab.

@@ -6,7 +6,7 @@ CoverMyMeds/FastAuth already handles PA submission at US Oncology. This agent do
 
 ## Project status
 
-**Current phase:** all five phases are done. Maitri approved `04-testing` on 2026-12-01. `main` has the whole build, Tasks 1–17, 19 and 21–36; Tasks 18 and 20 are on hold. Tasks added during testing at Maitri's request: 17 (progress panel), 19 (speed cascade), 21–24 (plain-language case screen, Order & chart tab, header shows only blockers, no developer IDs outside developer tabs), and 25–36 (review-queue follow-ups and the code-structure cleanup). Latest checks: backend 1688, frontend 387, end-to-end 8/8; the last live NIM golden run passed every metric (path 15/15, 0 invented, mean 71 s). **Next:** none planned; the open review-queue items are confirmations of Claude's proposals ([docs/REVIEW_QUEUE.md](docs/REVIEW_QUEUE.md)). Since Task 31, editing `regimens:` in `config/payers.yaml` needs an API restart.
+**Current phase:** all five phases are done. Maitri approved `04-testing` on 2026-12-01. `main` has the whole build, Tasks 1–17, 19 and 21–36; Tasks 18 and 20 are on hold. Tasks added during testing at Maitri's request: 17 (progress panel), 19 (speed cascade), 21–24 (plain-language case screen, Order & chart tab, header shows only blockers, no developer IDs outside developer tabs), and 25–36 (review-queue follow-ups and the code-structure cleanup). Latest checks: backend 1688, frontend 387, end-to-end 8/8; the last live NIM golden run passed every metric (path 15/15, 0 invented, mean 71 s); the final numbers are in the [test report](docs/04-test-report.md#2026-12-01--final-results-at-phase-04-approval). **Next:** none planned; the open review-queue items are confirmations of Claude's proposals ([docs/REVIEW_QUEUE.md](docs/REVIEW_QUEUE.md)). Since Task 31, editing `regimens:` in `config/payers.yaml` needs an API restart.
 
 **How the build is delivered:** one feature PR per task, each branched from `main`. Tasks 1–15 were first delivered as a stack of PRs.
 - Each PR is opened by Claude Code on Maitri's behalf, with tests written first, the `reviewer` subagent's findings, and CI results.
@@ -18,7 +18,7 @@ CoverMyMeds/FastAuth already handles PA submission at US Oncology. This agent do
 | 00 — Idea | Done | [docs/00-idea.md](docs/00-idea.md) |
 | 01 — PRD | **Approved 2026-11-29** | [docs/01-prd.md](docs/01-prd.md) |
 | 02 — Design | **Approved 2026-11-29** | [docs/02-design.md](docs/02-design.md) |
-| 03 — Build | **Approved 2026-11-30** (Tasks 1–15; Tasks 17, 19, 21–24 added during testing, all merged) | [docs/03-tasks.md](docs/03-tasks.md), feature PRs, [build journal](docs/BUILD_JOURNAL.md), [review queue](docs/REVIEW_QUEUE.md), [demo script](docs/demo-script.md) |
+| 03 — Build | **Approved 2026-11-30** (Tasks 1–15; Tasks 17, 19 and 21–36 added during testing, all merged; 18 and 20 on hold) | [docs/03-tasks.md](docs/03-tasks.md), feature PRs, [build journal](docs/BUILD_JOURNAL.md), [review queue](docs/REVIEW_QUEUE.md), [demo script](docs/demo-script.md) |
 | 04 — Testing | **Approved 2026-12-01** | [docs/04-test-report.md](docs/04-test-report.md) |
 
 Each phase ends at a gate. Maitri approves it before the next phase starts. See [CLAUDE.md](CLAUDE.md) for how we work.

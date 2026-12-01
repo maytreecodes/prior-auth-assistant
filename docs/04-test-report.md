@@ -1,5 +1,7 @@
 # 04 — Test report
 
+**Latest results:** see [the final section](#2026-12-01--final-results-at-phase-04-approval) at the end. Every PRD §9 metric passed on the last live run. The sections in between record how the project got there, oldest first.
+
 ## 2026-11-30 — Phase 04-testing, first full test run
 
 Written by the `evaluator` subagent. Every number below comes straight from the runs. No test, golden-set file, prompt, setting or application code was changed to get them.
@@ -229,3 +231,63 @@ Written by main-session Claude, from the run's own output. Maitri asked to build
 **One run only.** A free hosted model's answers and speed vary from run to run, as G05 showed earlier. Rerun the golden set before relying on these exact numbers.
 
 **Decision (REVIEW_QUEUE 2p):** Maitri turned the cascade on by default ("yes turn it on by default", 2026-11-30); `config/settings.yaml` now has `llm.cascade.enabled: true`.
+
+## 2026-12-01 — Final results at phase 04 approval
+
+Written by main-session Claude from the build journal and the saved results files. Maitri approved phase 04 on 2026-12-01 ("approved phase 4"). `main` is at `f4c27c3` and holds Tasks 1–17, 19 and 21–36. Tasks 18 and 20 are on hold, at her choice.
+
+### Engineering checks (Task 34 build, commit `00efe93`, the last code change)
+
+| Check | Result |
+|---|---|
+| Backend `uv run pytest` | **1688 passed**, on a private test database |
+| Frontend `npm test` | **387 passed** |
+| End-to-end smoke test `npm run e2e` | **8/8 passed** |
+| ruff, mypy, ESLint, `tsc` | clean |
+
+Task 34 changed no AI outcome. A `FakeLlm` golden run before and after it (15 cases, scripted model answers) was identical, apart from the intended case-header change for G05, G07 and G14 (the Mvasi "preferred product" note is no longer listed as a reason for review).
+
+### Golden set: the last live run
+
+- **Command:** `uv run python -m evals.run --provider nim`, after Task 35 (commit `5b36178`).
+- **Model:** NIM `nvidia/nemotron-3.5-lightning-30b-a3b`, prompt `criterion_eval v3`, thinking on for every call. The eval's `--cascade` flag was off, so this run doesn't measure the speed cascade.
+- **Results file:** `evals/results/golden-nim-20261201-085157.json`.
+
+| PRD §9 metric | Target | 2026-11-30 (first test run) | **2026-12-01 (final)** |
+|---|---|---|---|
+| Correct path per case | 100% | 12/15 | **15/15** |
+| "Met" results with a valid citation | 100% | 15/15 | **15/15** |
+| No rejected or missing citations | — | 15/15 | **15/15** |
+| Invented policy criteria or patient facts | 0 | 0 | **0** |
+| Correct "Unknown" / "Not found" (G07–G10) | 100% | 3/4 | **4/4** |
+| Per-drug "PA needed?" | 100% | 42/45 | **45/45** |
+| *(extra)* Every criterion status as expected | — | 11/15 | **15/15** |
+| Processing time per case | under ~60 s | mean 89 s, max 150 s | mean 71 s, max 147 s |
+
+**Verdict:** every accuracy and safety target passed. On time, Maitri decided on 2026-12-01 that the ~60 s target counts as met for the prototype, based on the speed cascade run (mean 47 s, typical case 8 s). The cascade is on by default in the app. The slow tail is a production item ([05-production-readiness.md](05-production-readiness.md)).
+
+### What closed the earlier gaps
+
+| Earlier gap | Fixed by |
+|---|---|
+| G01 and G13 timed out | The speed cascade (Task 19): their fast answers need no re-check |
+| G08: the model picked one of two conflicting EGFR results | Task 26: conflicting results force Unknown (Maitri: "Force Unknown") |
+| G10: one unsupported drug stopped PA decisions for the whole regimen | Task 28: PA is decided for the known drugs (Maitri: "Decide PA for the known drugs") |
+| G03 and the other open expectations (REVIEW_QUEUE 2f) | Maitri's answers on 2026-12-01; Tasks 27 and 29 |
+| The eval didn't save why a criterion was Unknown | Task 32: results files now carry `unknown_reasons` |
+| A timeout was labelled "parse failure" | Task 33: "the model couldn't be reached" |
+
+### All live runs on 2026-12-01
+
+| Run | Results file | Outcome |
+|---|---|---|
+| Full set, after Task 33 | `golden-nim-20261201-073934.json` | Path 14/15: G06 went to *Needs human review* although every criterion was right (141 s). Every other metric passed. Mean 73 s. |
+| G06 only | `golden-nim-20261201-074200.json` | Passed, so the G06 miss was model variance |
+| Full set, after Task 35's final split-word rule | `golden-nim-20261201-085157.json` | Every metric passed (table above) |
+
+### Known limits (still true)
+
+- **Small and synthetic:** 15 made-up cases with hand-written answers. They show the system behaves as designed, not that it's accurate on real patients.
+- **The model's answers vary between runs.** G06 failed once and passed on the rerun the same morning. One clean run isn't a guarantee.
+- **Free-model speed varies by hour.** The slowest single case took 147 s.
+- **The eval measures one provider at a time.** The running app falls back NIM → OpenRouter → Ollama.

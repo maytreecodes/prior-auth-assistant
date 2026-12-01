@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | Phase | `03-build`, started 2026-11-29 |
+| Status (2026-12-01) | Every task is built and merged except Tasks 18 and 20, which are on hold (Maitri: "Neither for now"). Phase 04 approved 2026-12-01. |
 | Source | [01-prd.md](01-prd.md) and [02-design.md](02-design.md) (both approved). The order follows [design §19](02-design.md#19-build-plan-outline-becomes-docs03-tasksmd-at-the-start-of-the-build). |
 | Author | Claude. Maitri decides. Anything that goes beyond the approved PRD or design is marked **Proposal**. |
 | Format | Rewritten 2026-11-29 after Maitri's PR #6 review: each task is a user story with acceptance criteria and a clear meaning of done. Written as the **pre-build specification**, using only the PRD and design, so it can later be compared with what was actually built. |
@@ -1781,6 +1782,7 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 Maitri asked to put these on the to-do list ("Can you add this and speed cascade to todo list"). Neither is approved to build yet. Each becomes a full task (ACs, tests first, reviewer, tech-lead, its own PR) when she says go.
 
 ### Proposed Task 18: edit a drafted message before sending
+*On hold: Maitri chose "Neither for now" for Tasks 18 and 20 (2026-12-01).*
 - **Why:** drafts are saved "unsent for review" (Task 8 AC6), but the coordinator can only send them (Task 10 AC4), not fix them first.
 - **Proposal:** an **Edit** button on draft messages in the Outbox, for the subject and body. Saving keeps the original AI text, and the audit trail records who edited it and when. Sent messages can't be edited, and a blank message is refused.
 - **Size:** about 1½–2 h; backend (a save-edit endpoint and an audit record) plus UI. No change to the AI or case logic.
@@ -1797,7 +1799,7 @@ Maitri asked to put these on the to-do list ("Can you add this and speed cascade
 
 ## To do: from the review-queue walkthrough (added 2026-12-01)
 
-Maitri answered every open REVIEW_QUEUE item on 2026-12-01 ("Ask me one by one everything that is left in review queue"). These are the items she chose to add. On 2026-12-01 she approved building all of them ("All of 26–36"). Each is now a full task (ACs, tests first, reviewer, tech-lead, its own PR). The numbering continues after Task 24; Task 20 is in PR #35.
+Maitri answered every open REVIEW_QUEUE item on 2026-12-01 ("Ask me one by one everything that is left in review queue"). These are the items she chose to add. On 2026-12-01 she approved building all of them ("All of 26–36"). Each is now a full task (ACs, tests first, reviewer, tech-lead, its own PR). The numbering continues after Task 24. Task 20 (a care-team note after an insurer denial) was proposed in PR #35, which Maitri closed; it isn't in this file.
 
 ### Task 25: promoted 2026-12-01, now the full Task 25 above the to-do list.
 
