@@ -93,6 +93,8 @@ class CriteriaSet(Base):
     file_sha256: Mapped[str] = mapped_column(String(64))
     reviewed_by: Mapped[str | None] = mapped_column(String, nullable=True)
     reviewed_on: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The policy version the rules were reviewed against (Task 35: compared on the coverage screen)
+    policy_version: Mapped[str | None] = mapped_column(String, nullable=True)
     status: Mapped[str] = mapped_column(String)
     active: Mapped[bool] = mapped_column(Boolean)
     unreviewed: Mapped[bool] = mapped_column(Boolean)

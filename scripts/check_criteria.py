@@ -14,7 +14,7 @@ sys.path.insert(0, str(BACKEND))
 import yaml  # noqa: E402
 from pydantic import ValidationError  # noqa: E402
 
-from app.config import REPO_ROOT  # noqa: E402
+from app.config import REPO_ROOT, load_settings  # noqa: E402
 from app.domain.criteria import CriteriaSet, quote_checks, unverified_quotes  # noqa: E402
 from app.ingest.parsers import parse_document  # noqa: E402
 from app.registry.catalog import Catalog, load_catalog  # noqa: E402
@@ -44,6 +44,7 @@ def _text(catalog: Catalog, document_id: str) -> str | None:
         doc.format,
         exclude_sections=doc.exclude_sections,
         include_sections=doc.include_sections,
+        hyphen_keep_prefixes=load_settings().ingest.hyphen_keep_prefixes,
     )
     return "\n".join(s.text for s in sections)
 

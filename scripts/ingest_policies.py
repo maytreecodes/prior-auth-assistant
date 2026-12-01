@@ -38,6 +38,7 @@ def main() -> None:
             REPO_ROOT / "data" / "policies",
             max_chars=settings.retrieval.chunk_chars,
             overlap=settings.retrieval.chunk_overlap,
+            hyphen_keep_prefixes=settings.ingest.hyphen_keep_prefixes,
         )
         for doc_id, n in counts.items():
             print(f"  {n:4} chunks  {doc_id}")

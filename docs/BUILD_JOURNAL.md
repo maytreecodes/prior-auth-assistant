@@ -1293,6 +1293,29 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - `tech-lead`: CHANGES REQUIRED, with 3 required findings: (1) wrong test counts in the PR; (2) stale test comments; (3) hand-off refusal codes guessed in the database layer. All fixed. Advisory applied: a typed failure-kind set. Re-check: APPROVE.
 **Production note:** an unexpected exception inside `StructuredLlm` is also reported as a provider error, so it shows "the model couldn't be reached"; its `llm_unexpected_error` log line still tells it apart.
 
+### 2026-12-01 08:15 UTC — 04-testing — Task 35: split words and policy version check (STOPPED: waiting on Maitri)
+**Maitri asked/decided:** "complete all pending tasks overnight". The spec's choices are hers: both reviewer follow-ups, and "Warn only" for a version change.
+**Claude did:**
+- `test-author` wrote the red tests first and they were staged:
+  - files: `tests/ingest/test_hyphen_rejoin.py`, `tests/registry/test_policy_versions.py`, `tests/workflow/test_policy_version_check.py`, `tests/integration/test_policy_version_coverage.py`, `tests/integration/test_reingest_split_words.py`, `frontend/src/features/coverage/CoverageVersion.test.tsx`
+  - a helper change in `tests/workflow/conftest.py` (`register_row`), so existing tests don't hit a false warning; the reviewer confirmed it doesn't weaken `test_ac9_*`
+  - red run: 71 tests (57 unit, 9 integration, 5 Vitest). 48 failed for the expected reason (39 unit, 7 integration, 2 Vitest); 23 passed as guards.
+- Built:
+  - PDF rejoin in `app/ingest/parsers.py` (`_join_split`, `_rejoin`; page edges trimmed; blank lines kept until the rejoin)
+  - `HYPHEN_KEEP_PREFIXES` defined once in `app/config.py` (`Settings.ingest`), passed through ingest, sync and both scripts
+  - `app/domain/policy_version.py`, and `_check_policy_version` in `evaluate.py` (note, `policy_version_check` audit step, `policy_version_changed` warning; `policy_version_missing` info)
+  - migration 0008 (`criteria_sets.policy_version`), filled by the sync; `coverage_matrix` adds `reviewed_version` / `version_changed`; the coverage screen marker
+  - `data/sources.md`: the remark moved to the note above the table; the recorded `coverage.json` fixture gained the two keys (other re-recorded fixtures were restored, to keep the change small)
+- The dev database was upgraded to 0008, re-synced (all 11 documents current, all 6 criteria sets active) and re-ingested.
+**Claude proposed, Maitri changed/rejected:** the AC1 hyphen rule was Claude's proposal, and it turned out to be wrong on real data (below).
+**Verification:**
+- backend 1579 passed (private DB); frontend 374 passed; ruff, mypy, eslint and tsc clean; e2e 8/8 after the final fixes
+- **Live golden run, NIM, covering Tasks 33 and 35** (`evals/results/golden-nim-20261201-073934.json`): correct path 14/15, failing G06 (Needs human review although every criterion was right, 141 s); valid citations 15/15; no rejected citations 15/15; invented 0; correct Unknown 4/4; PA needed 45/45; criteria statuses 15/15; mean 73 s, max 142 s. A G06-only rerun (`golden-nim-20261201-074200.json`) passed, so it was model variance. 2 live runs this session.
+- `reviewer`: **Required — the AC1 rule damages real text.** On the real PDFs, 9 of the 10 dropped hyphens were real: "ustekinumab-aauz" (×3), "ranibizumab-nuna", "hyaluronidase-ocsq", "eli-cel", "microprocessor-controlled", "life-threatening", and two NCCN/FDA URLs. Only "Neulas-ta" was right. Suggested applied: a blank line before a footer blocked a page-break join (fixed by trimming page edges); the coverage marker shows "now".
+- `tech-lead`: CHANGES REQUIRED, with 2 required findings: (1) the prefix list in two places and two scripts ignoring the config; (2) the PR text. Both fixed, plus advisories (clearer names, typed helper, audit label). Re-check: the code passes; the PR description was fixed as asked. It agreed to commit and push with the PR marked "Don't merge yet".
+- **Stopped** under the "When stuck" rule: changing AC1 and its tests is Maitri's decision. It is urgent item 1 in REVIEW_QUEUE, with options; Claude recommends "drop the hyphen only when the joined word appears unhyphenated elsewhere in the document".
+**Production note:** until the rule is decided, the dev database's policy text contains the damaged words. Task 34 waits for this and for all PRs to merge.
+
 ### 2026-12-01 08:25 UTC — 04-testing — Correction: real times of tonight's task entries, and the session audit
 **Maitri asked/decided:** nothing new (she is asleep). This entry corrects the record; past entries aren't rewritten.
 **Claude did:**
@@ -1309,3 +1332,24 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 **Claude proposed, Maitri changed/rejected:** none.
 **Verification:** `tech-lead` session audit: CHANGES REQUIRED, with 6 required findings. 1–5 are fixed here. 6 (design-doc entries for Task 35) goes with the #57 rework, after Maitri decides the split-word rule. The audit re-ran the checks at the top branch: backend 1579, frontend 374, ruff, mypy, eslint and tsc clean. It found no secrets and no PHI in the new log lines; the stacking is linear. Its advisory items (duplicated lookups and strings, rules still in `app/workflow/`, a stale Task 34 AC1 item) are listed for Task 34 in REVIEW_QUEUE.
 **Production note:** none.
+
+### 2026-12-01 09:10 UTC — 04-testing — Task 35 resumed: the split-word rule Maitri chose
+**Maitri asked/decided:** she was back briefly and asked what was needed to continue. In popups she chose:
+- for the AC1 split-word rule, **"Drop only if word seen (Recommended)"**: a hyphen is dropped only when the joined word is written unhyphenated elsewhere in the same document
+- for Task 34, **"Wait until merged"**: Task 34 waits until she has merged the stacked PRs
+
+**Claude did:**
+- AC1 in `docs/03-tasks.md` updated with her decision (attributed) and the detail (whole word, case-insensitive, a hyphen ends a word; Claude's proposal).
+- `test-author` updated the tests first. Older fixtures only gained a line that writes the joined word elsewhere; every assertion is unchanged. It added new cases. Red run: 7 failed, all because the parser still dropped the hyphen (bevacizumab-awwb, life-threatening, ustekinumab-aauz, a split link, the split itself, "pretreatment", across a page break); 49 passed. The tests were staged.
+- Built `_vocabulary` and the "seen" check in `_join_split` (`backend/app/ingest/parsers.py`). After review: letters-only match on the next line, and two guard tests (a word seen only in the running header doesn't count; a non-ASCII next line keeps the hyphen).
+- The design doc gained Task 35's entries (the audit's finding 6) and the new rule.
+- Dev database re-synced (all documents current, every criterion found) and re-ingested.
+- Review queue: the urgent item moved to Resolved; merge-order and dev-database notes updated.
+**Claude proposed, Maitri changed/rejected:** Claude's first AC1 rule was wrong on real data; Maitri chose the replacement rule.
+**Verification:**
+- backend 1593 passed (private DB); frontend 374; ruff, mypy, eslint and tsc clean; e2e 8/8
+- on the real PDFs only "Neu-" + "lasta" → "Neulasta" drops its hyphen; every other join keeps it, all correctly (the reviewer checked each one)
+- **Live golden run, NIM, after the rule change** (`evals/results/golden-nim-20261201-085157.json`): every metric passed: path 15/15, valid citations 15/15, no rejected citations 15/15, invented 0, correct Unknown 4/4, PA needed 45/45, criteria statuses 15/15; mean 71 s, max 147 s. That is the third full live run this session (plus one G06-only run).
+- `reviewer`: no required findings. Its suggestions applied: the design clause, two guard tests, the letters-only match.
+- `tech-lead`: code passes. Its 3 required findings were fixed: the PR text was corrected and trimmed; the golden result file and this journal entry are in the commit. Advisories applied: the edge-case wording and the "pre-treatment" clause in AC1.
+**Production note:** #57 no longer needs to wait; merge it after #56. Task 34 starts after everything is merged.

@@ -379,7 +379,7 @@ The **numeric score** (0–1) is the share of criteria resolved with verified st
 | `drug_codes` | Product → HCPCS code, effective dates (e.g. Keytruda J9271, Keytruda Qlex J9277, Mvasi Q5107) |
 | `policy_documents` | **The source register in the database**: payer, document type (criteria policy / PA list / CMS page), title, version, URL, retrieved date, SHA-256, local file, status (current / superseded) |
 | `policy_coverage` | Which document covers which payer × plan × drug (e.g. Aetna commercial × bevacizumab → CPB 0685) |
-| `criteria_sets` | One row per reviewed criteria YAML: policy document, file hash, `reviewed_by`, `reviewed_on`, active flag |
+| `criteria_sets` | One row per reviewed criteria YAML: policy document, file hash, `reviewed_by`, `reviewed_on`, active flag, and `policy_version`: the policy version the rules were reviewed against (Task 35, migration 0008) |
 | `pa_requirement_rules` | Loaded from `data/pa-requirements/*.yaml`: payer, plan, code or code range, required, bundle rule, citation |
 
 Migrations use Alembic. The README's reset block (`docker compose down -v`, migrations, registry sync, ingest, `seed_demo`) resets the database to its seeded state for demos; there is no `scripts/reset_demo.py` (updated 2026-12-01, approved by Maitri).
@@ -400,7 +400,7 @@ Migrations use Alembic. The README's reset block (`docker compose down -v`, migr
 | `GET /simulation/scenarios` | List the prepared scenarios for the "Simulate EHR order" dialog (§13.1) |
 | `POST /simulation/ehr-order` | Build an EHR order event from a chosen scenario (or a custom patient + regimen) and post it to `/events/ehr-order` |
 | `POST /events/ehr-order` | Receive an EHR order or regimen-change event (idempotent on `event_id`). In production this is where the real EHR integration delivers events. |
-| `GET /registry/coverage` | Coverage matrix: payer × plan × drug → policy document, version, retrieved date, criteria reviewed by/on |
+| `GET /registry/coverage` | Coverage matrix: payer × plan × drug → policy document, version, retrieved date, criteria reviewed by/on, `reviewed_version`, and `version_changed` (the rules were reviewed against a different version, whitespace ignored; Task 35) |
 | `GET /logs?case_id=…&level=…&since=…` | Recent structured log lines, filtered. **Dev/demo only**: enabled by `expose_logs_api` in config (on by default in the prototype, off in production). See §14. |
 | `GET /cases`, `GET /cases/{id}` | Work queue and case detail (drugs, criteria, citations, confidence, plan-in-program note) |
 | `GET /cases/{id}/outbox`, `GET /cases/{id}/audit` | Outbox tab and audit trail tab |
@@ -450,6 +450,8 @@ Two more views (from PR #3 review, Proposal):
 
 - **`config/settings.yaml`:** confidence thresholds, provider order, model names, rate limits, `auto_submit: false`, golden-set paths.
 - **`config/payers.yaml`:** payers, plan types, supported drugs, drug → HCPCS map, and the custom-order regimens (Task 31). Loaded into the coverage registry tables (§11).
+- **`ingest.hyphen_keep_prefixes`** (in `config/settings.yaml`, optional): prefixes whose hyphen is kept when a PDF line split is rejoined (default `non`, `first`, `second`, `third`, `anti`; Task 35). Otherwise the hyphen is dropped only when the joined word is written unhyphenated elsewhere in the same document (Maitri's decision, 2026-12-01), so names like "bevacizumab-awwb" keep theirs. The ingest, the registry sync and the criteria scripts all read it.
+- **Policy version check (Task 35, warn only):** a case whose criteria file was reviewed against an older version of its own policy gets a drug note, a `policy_version_check` audit step and a `policy_version_changed` warning; the case carries on.
 - **Secrets:** env vars only (`NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, `DATABASE_URL`, `OLLAMA_BASE_URL`). `.env.example` is committed and `.env` is gitignored.
 - **Logging:** structured JSON logs (structlog) with `case_id` on every line. **No PHI in logs.** Even though the data is synthetic, logs carry IDs and statuses only, never names, notes or chart text.
 - **Viewing logs (from PR #3 review, Proposal).** The API and worker both write JSON log lines to the console and to a rotating file, `logs/app.jsonl` (gitignored). `GET /logs` reads that file and filters by `case_id`, level and time, so logs can be seen in the UI without a terminal. Because logs contain no PHI by design, exposing them is safe in the prototype. The endpoint is still controlled by `expose_logs_api` and **off in production**, where logs go to a central log platform with access control.

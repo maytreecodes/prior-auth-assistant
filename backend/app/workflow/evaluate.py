@@ -34,6 +34,7 @@ from app.domain.criteria import (
     select_indication,
 )
 from app.domain.pa_requirements import PaDecision
+from app.domain.policy_version import same_policy_version, version_changed_note
 from app.domain.results import (
     ChartCitation,
     CriterionResult,
@@ -316,6 +317,7 @@ def evaluate_target_drug(
     result.unreviewed_criteria = loaded.unreviewed
 
     sources = _Sources(deps.retriever, case_id)
+    _check_policy_version(deps, case_id, criteria, sources, result)
     note = criteria.preferred_product_note(drug.hcpcs, drug.product)
     if note:
         result.notes.append(note)
@@ -426,6 +428,32 @@ def _apply_conflicts(
             drug=ctx.drug.drug_id,
             biomarker=c.biomarker,
         )
+
+
+def _check_policy_version(
+    deps: WorkflowDeps,
+    case_id: str,
+    criteria: CriteriaSet,
+    sources: "_Sources",
+    result: DrugResult,
+) -> None:
+    """Task 35 (warn only): the criteria file's own policy, never a document cited from it, is
+    compared with the version the registry holds now. A change adds a note, an audit step and a
+    warning; the case carries on as normal."""
+    doc = criteria.policy_id
+    info = sources.info(doc)
+    if info is None or not info.version:
+        log.info("policy_version_missing", case_id=case_id, document_id=doc)
+        return
+    if same_policy_version(criteria.policy_version, info.version):
+        return
+    result.notes.append(version_changed_note(criteria.policy_version, info.version))
+    versions = {"reviewed": criteria.policy_version, "now": info.version}
+    deps.recorder.step(
+        case_id,
+        StepRecord(node="policy_version_check", inputs={"document_id": doc}, output=versions),
+    )
+    log.warning("policy_version_changed", case_id=case_id, document_id=doc, **versions)
 
 
 UNREACHABLE = "the model couldn't be reached"

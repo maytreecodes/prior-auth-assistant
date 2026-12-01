@@ -180,6 +180,9 @@ export type CoverageRow = {
   criteria_status: string | null;
   reviewed_by: string | null;
   reviewed_on: string | null;
+  /** The policy version the rules were reviewed against, and whether it differs from `version` (Task 35). */
+  reviewed_version: string | null;
+  version_changed: boolean;
 };
 
 export type Scenario = {

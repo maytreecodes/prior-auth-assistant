@@ -5,11 +5,13 @@ The case tables are the official record (design D3); every SQL statement uses bo
 
 import json
 import uuid
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
+from app.domain.policy_version import same_policy_version
 from app.domain.state_machine import CaseStatus, Transition, transition
 from app.workflow.events import EhrOrderEvent
 from app.workflow.graph import CaseRunResult
@@ -385,7 +387,7 @@ def coverage_matrix(engine: Engine) -> list[dict[str, Any]]:
                 "SELECT p.payer_id, pc.plan_id, p.name AS plan_name, pc.drug_id,"
                 " d.id AS document_id, NULLIF(d.title, d.id) AS title, d.version,"
                 " d.url, d.retrieved, d.status AS document_status, cs.status AS criteria_status,"
-                " cs.reviewed_by, cs.reviewed_on"
+                " cs.reviewed_by, cs.reviewed_on, cs.policy_version AS reviewed_version"
                 " FROM policy_coverage pc"
                 " JOIN plans p ON p.id = pc.plan_id"
                 " JOIN policy_documents d ON d.id = pc.document_id"
@@ -393,7 +395,13 @@ def coverage_matrix(engine: Engine) -> list[dict[str, Any]]:
                 " ORDER BY pc.plan_id, pc.drug_id"
             )
         ).mappings()
-        return [dict(r) for r in rows]
+        return [{**r, "version_changed": _version_changed(r)} for r in map(dict, rows)]
+
+
+def _version_changed(row: Mapping[str, Any]) -> bool:
+    """Task 35 AC4: the rules were reviewed against a different version than the registry's."""
+    reviewed, now = row["reviewed_version"], row["version"]
+    return bool(reviewed and now) and not same_policy_version(reviewed, now)
 
 
 def close_case(engine: Engine, case_id: str, current: CaseStatus, reason: str) -> None:

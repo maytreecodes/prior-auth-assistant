@@ -10,7 +10,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1] / "backend"
 sys.path.insert(0, str(BACKEND))
 
-from app.config import REPO_ROOT  # noqa: E402
+from app.config import REPO_ROOT, load_settings  # noqa: E402
 from app.ingest.parsers import parse_document  # noqa: E402
 from app.registry.catalog import load_catalog  # noqa: E402
 
@@ -24,6 +24,7 @@ def main() -> None:
         doc.format,
         exclude_sections=doc.exclude_sections,
         include_sections=doc.include_sections,
+        hyphen_keep_prefixes=load_settings().ingest.hyphen_keep_prefixes,
     )
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     for section in sections:

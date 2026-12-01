@@ -71,7 +71,15 @@ export function CoveragePage() {
                       </ToneBadge>
                     )}
                   </TableCell>
-                  <TableCell className="max-w-64 whitespace-normal text-xs">{row.version ?? "—"}</TableCell>
+                  <TableCell className="max-w-64 whitespace-normal text-xs">
+                    {row.version ?? "—"}
+                    {row.version_changed && (
+                      <div className="mt-1 text-amber-800">
+                        The policy has changed since its rules were reviewed (reviewed: {row.reviewed_version}; now:{" "}
+                        {row.version})
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell className="text-xs">{row.retrieved}</TableCell>
                   <TableCell>
                     <Review row={row} />

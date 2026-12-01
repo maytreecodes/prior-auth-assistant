@@ -9,12 +9,15 @@
 
 import re
 import warnings
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from bs4 import BeautifulSoup, Tag, XMLParsedAsHTMLWarning
 from bs4.element import NavigableString
 from pypdf import PdfReader
+
+from app.config import HYPHEN_KEEP_PREFIXES
 
 _HEADINGS = ["h1", "h2", "h3", "h4"]
 _DROP = ["script", "style", "nav", "header", "footer", "noscript", "svg", "form"]
@@ -32,10 +35,13 @@ class Section:
     text: str
 
 
-def _clean(text: str) -> str:
+def _lines_with_blanks(text: str) -> list[str]:
     text = text.replace(" ", " ").replace("�", " ")
-    lines = [" ".join(line.split()) for line in text.splitlines()]
-    return "\n".join(line for line in lines if line)
+    return [" ".join(line.split()) for line in text.splitlines()]
+
+
+def _clean(text: str) -> str:
+    return "\n".join(line for line in _lines_with_blanks(text) if line)
 
 
 def _html_sections(path: Path, exclude: set[str]) -> list[Section]:
@@ -108,13 +114,81 @@ def _running_lines(pages: list[list[str]]) -> set[str]:
     return {shape for shape, n in counts.items() if n >= len(pages) / 2}
 
 
-def _pdf_sections(path: Path) -> list[Section]:
-    pages = [_clean(page.extract_text() or "").splitlines() for page in PdfReader(str(path)).pages]
+_SPLIT_END = re.compile(r"([A-Za-z0-9]+)-$")
+_WORD = re.compile(r"[a-z0-9]+")
+
+
+def _join_split(
+    line: str, next_line: str, keep: frozenset[str], seen: frozenset[str]
+) -> str | None:
+    """`line` ending in "<letter or digit>-" and `next_line` starting with a letter are one word
+    split across lines (Task 35). The hyphen is dropped only between lowercase letters, when the
+    word isn't a listed prefix, and when the joined word is written unhyphenated elsewhere in the
+    document (`seen`): "treat-"+"ment" → "treatment". It stays otherwise ("non-small", "PD-L1",
+    "HER2-positive", "bevacizumab-awwb", "life-threatening"). Anything else (a spaced dash, a
+    blank line, a digit or symbol) isn't joined.
+    """
+    match = _SPLIT_END.search(line)
+    if match is None or not next_line or not next_line[0].isalpha():
+        return None
+    stem = match.group(1)
+    word = re.findall(r"[A-Za-z]*$", stem)[0].lower()
+    rest = re.match(r"[a-z]+", next_line.lower())  # None for a non-ASCII letter: kept
+    joined = stem.lower() + rest.group(0) if rest else ""
+    drop = stem[-1].islower() and next_line[0].islower() and word not in keep and joined in seen
+    return line[:-1] + next_line if drop else line + next_line
+
+
+def _vocabulary(pages: list[list[str]]) -> frozenset[str]:
+    """Every whole word (lowercase; a hyphen or punctuation ends a word) in the document's body
+    text. A split word's own fragments are separate words, so a split never counts itself."""
+    return frozenset(w for lines in pages for line in lines for w in _WORD.findall(line.lower()))
+
+
+def _rejoin(pages: list[list[str]], keep: frozenset[str]) -> list[list[str]]:
+    """Rejoin split words, within a page and from a page's last line to the next page's first
+    body line (running headers and footers are already gone, and so are blank lines at a page's
+    edges). The word stays on the first page."""
+    pages = [_trim_blanks(lines) for lines in pages]
+    seen = _vocabulary(pages)
+    for i, lines in enumerate(pages):
+        j = 0
+        while j < len(lines):
+            if j + 1 < len(lines):
+                target_lines, next_index = lines, j + 1  # a blank line here means "not joined"
+            elif i + 1 < len(pages) and pages[i + 1]:
+                target_lines, next_index = pages[i + 1], 0  # the next page's first body line
+            else:
+                break
+            joined = _join_split(lines[j], target_lines[next_index], keep, seen)
+            if joined is None:
+                j += 1
+                continue
+            lines[j] = joined
+            del target_lines[next_index]
+    return pages
+
+
+def _trim_blanks(lines: list[str]) -> list[str]:
+    start = next((k for k, line in enumerate(lines) if line), len(lines))
+    end = len(lines) - next((k for k, line in enumerate(reversed(lines)) if line), len(lines))
+    return lines[start:end]
+
+
+def _pdf_sections(path: Path, keep: frozenset[str]) -> list[Section]:
+    # Blank lines are kept until the split words are rejoined: a blank line stops a join.
+    raw = [_lines_with_blanks(page.extract_text() or "") for page in PdfReader(str(path)).pages]
+    pages = [[line for line in lines if line] for lines in raw]
     running = _running_lines(pages)
-    sections = []
-    for number, lines in enumerate(pages, start=1):
+    bodies = []
+    for lines, with_blanks in zip(pages, raw, strict=True):
         edge = set(_edges(lines))
-        kept = [line for line in lines if not (line in edge and _shape(line) in running)]
+        bodies.append(
+            [line for line in with_blanks if not (line in edge and _shape(line) in running)]
+        )
+    sections = []
+    for number, rejoined in enumerate(_rejoin(bodies, keep), start=1):
+        kept = [line for line in rejoined if line]
         if kept:
             sections.append(Section(kept[0][:120], number, "\n".join(kept)))
     return sections
@@ -146,13 +220,14 @@ def parse_document(
     *,
     exclude_sections: list[str] | tuple[str, ...] = (),
     include_sections: list[str] | tuple[str, ...] = (),
+    hyphen_keep_prefixes: Sequence[str] = HYPHEN_KEEP_PREFIXES,
 ) -> list[Section]:
     if not path.is_file():
         raise ParseError(f"document not found: {path.name}")
     if fmt == "html":
         return _html_sections(path, set(exclude_sections))
     if fmt == "pdf":
-        return _pdf_sections(path)
+        return _pdf_sections(path, frozenset(p.lower() for p in hyphen_keep_prefixes))
     if fmt == "spl_xml":
         return _spl_sections(path, set(include_sections))
     raise ParseError(f"unknown document format {fmt!r}")

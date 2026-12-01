@@ -29,6 +29,7 @@ def main() -> None:
         criteria_dir=REPO_ROOT / "data" / "criteria",
         pa_requirements_dir=REPO_ROOT / "data" / "pa-requirements",
         demo_allow_unreviewed_criteria=settings.demo_allow_unreviewed_criteria,
+        hyphen_keep_prefixes=settings.ingest.hyphen_keep_prefixes,
     )
     print("documents:")
     for doc_id, status in report.documents.items():

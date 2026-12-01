@@ -1,0 +1,658 @@
+{
+  "provider": "nim",
+  "cascade": false,
+  "fast_reasoning_effort": null,
+  "models": [
+    "nvidia/nemotron-3.5-lightning-30b-a3b"
+  ],
+  "prompt_version": "criterion_eval v3",
+  "commit": "9b3b865",
+  "cases": [
+    "G01",
+    "G02",
+    "G03",
+    "G04",
+    "G05",
+    "G06",
+    "G07",
+    "G08",
+    "G09",
+    "G10",
+    "G11",
+    "G12",
+    "G13",
+    "G14",
+    "G15"
+  ],
+  "errors": {},
+  "scorecard": {
+    "path_correct": {
+      "passed": 14,
+      "total": 15,
+      "failing": [
+        "G06"
+      ]
+    },
+    "met_citations_valid": {
+      "passed": 15,
+      "total": 15,
+      "failing": []
+    },
+    "citations_rejected": {
+      "passed": 15,
+      "total": 15,
+      "failing": []
+    },
+    "invented_facts": 0,
+    "correct_unknown": {
+      "passed": 4,
+      "total": 4,
+      "failing": []
+    },
+    "pa_needed_correct": {
+      "passed": 45,
+      "total": 45,
+      "failing": []
+    },
+    "criteria_correct": {
+      "passed": 15,
+      "total": 15,
+      "failing": []
+    },
+    "mean_seconds": 72.64,
+    "max_seconds": 141.5,
+    "slow_cases": [
+      "G01",
+      "G02",
+      "G03",
+      "G06",
+      "G07",
+      "G08",
+      "G11",
+      "G12",
+      "G13"
+    ]
+  },
+  "outcomes": [
+    {
+      "case_id": "G01",
+      "status": "READY_FOR_REVIEW",
+      "drugs": [
+        {
+          "hcpcs": "J9045",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9305",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9271",
+          "pa_required": true,
+          "criteria": {
+            "II.U.1-stage": "met",
+            "II.U.1-drivers": "met",
+            "II.U.1.c": "met",
+            "I.B": "not_met"
+          },
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 74.2,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": null
+    },
+    {
+      "case_id": "G02",
+      "status": "NEEDS_DOCS",
+      "drugs": [
+        {
+          "hcpcs": "J9271",
+          "pa_required": true,
+          "criteria": {
+            "II.H": "missing_evidence",
+            "I.B": "not_met"
+          },
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 93.8,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": null
+    },
+    {
+      "case_id": "G03",
+      "status": "NOT_MET",
+      "drugs": [
+        {
+          "hcpcs": "J9263",
+          "pa_required": true,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J0640",
+          "pa_required": true,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9190",
+          "pa_required": true,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9035",
+          "pa_required": true,
+          "criteria": {
+            "DSC-crc": "met_fda_stand_in",
+            "PPC-intolerance": "not_met",
+            "PPC-attestation": "missing_evidence"
+          },
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 101.2,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": null
+    },
+    {
+      "case_id": "G04",
+      "status": "NO_PA_REQUIRED",
+      "drugs": [
+        {
+          "hcpcs": "J9263",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J0640",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9190",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "Q5118",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 0.0,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": null
+    },
+    {
+      "case_id": "G05",
+      "status": "READY_FOR_REVIEW",
+      "drugs": [
+        {
+          "hcpcs": "J9206",
+          "pa_required": true,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J0640",
+          "pa_required": true,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9190",
+          "pa_required": true,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "Q5107",
+          "pa_required": true,
+          "criteria": {
+            "DSC-crc": "met_fda_stand_in"
+          },
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 51.6,
+      "drift": true,
+      "drift_citation": "Adding a new injectable chemotherapy drug, colony stimulating factor, antiemetic or denosumab to a regimen will require new authorization.",
+      "cases_created": null
+    },
+    {
+      "case_id": "G06",
+      "status": "NEEDS_HUMAN_REVIEW",
+      "drugs": [
+        {
+          "hcpcs": "J9045",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9305",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9277",
+          "pa_required": true,
+          "criteria": {
+            "II.B.1-stage": "met",
+            "II.B.1-drivers": "met",
+            "II.B.1.c": "met",
+            "I.B": "not_met"
+          },
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 141.5,
+      "drift": true,
+      "drift_citation": "PD1/PDL1 drugs (precertification required for the drug and site of care): \u2026 Keytruda (pembrolizumab, J9271) Keytruda Qlex (pembrolizumab and berahyaluronidase alfa-pmph, J9277)",
+      "cases_created": null
+    },
+    {
+      "case_id": "G07",
+      "status": "READY_FOR_REVIEW",
+      "drugs": [
+        {
+          "hcpcs": "J9206",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J0640",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9190",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "Q5107",
+          "pa_required": true,
+          "criteria": {
+            "I.E": "met",
+            "EIU-I.squamous-lung": "not_met",
+            "EIU-II": "not_met",
+            "EIU-IV": "not_met"
+          },
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 92.8,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": null
+    },
+    {
+      "case_id": "G08",
+      "status": "NEEDS_HUMAN_REVIEW",
+      "drugs": [
+        {
+          "hcpcs": "J9045",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9305",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9271",
+          "pa_required": true,
+          "criteria": {
+            "II.U.1-stage": "met",
+            "II.U.1-drivers": "unknown",
+            "II.U.1.c": "met",
+            "I.B": "not_met"
+          },
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {
+            "II.U.1-drivers": {
+              "note": "conflicting EGFR results in the chart",
+              "model_reasons": "Patient has EGFR exon 19 deletion detected via liquid biopsy, indicating a present driver mutation; tissue testing was also performed and was feasible, so the exception for insufficient tissue does not apply. Therefore, the criterion 'when there are no EGFR exon 19 deletions...' is not satisfied."
+            }
+          }
+        }
+      ],
+      "invented": 0,
+      "seconds": 100.8,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": null
+    },
+    {
+      "case_id": "G09",
+      "status": "NEEDS_HUMAN_REVIEW",
+      "drugs": [],
+      "invented": 0,
+      "seconds": 0.0,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": null
+    },
+    {
+      "case_id": "G10",
+      "status": "NEEDS_HUMAN_REVIEW",
+      "drugs": [
+        {
+          "hcpcs": "J9045",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9305",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9299",
+          "pa_required": null,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 0.0,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": null
+    },
+    {
+      "case_id": "G11",
+      "status": "NOT_MET",
+      "drugs": [
+        {
+          "hcpcs": "J9045",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9305",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9271",
+          "pa_required": true,
+          "criteria": {
+            "II.U.1-stage": "met",
+            "II.U.1-drivers": "not_met",
+            "II.U.1.c": "met",
+            "I.B": "not_met"
+          },
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 81.3,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": null
+    },
+    {
+      "case_id": "G12",
+      "status": "NOT_MET",
+      "drugs": [
+        {
+          "hcpcs": "J9045",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9305",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9271",
+          "pa_required": true,
+          "criteria": {
+            "II.U.1-stage": "met",
+            "II.U.1-drivers": "met",
+            "II.U.1.c": "met",
+            "I.B": "met"
+          },
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 108.0,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": null
+    },
+    {
+      "case_id": "G13",
+      "status": "READY_FOR_REVIEW",
+      "drugs": [
+        {
+          "hcpcs": "J9045",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9305",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9271",
+          "pa_required": true,
+          "criteria": {
+            "II.U.1-stage": "met",
+            "II.U.1-drivers": "met",
+            "II.U.1.c": "met",
+            "I.B": "not_met"
+          },
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 136.4,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": 1
+    },
+    {
+      "case_id": "G14",
+      "status": "READY_FOR_REVIEW",
+      "drugs": [
+        {
+          "hcpcs": "J9263",
+          "pa_required": true,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J0640",
+          "pa_required": true,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9190",
+          "pa_required": true,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "Q5107",
+          "pa_required": true,
+          "criteria": {
+            "DSC-crc": "met_fda_stand_in"
+          },
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 54.5,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": null
+    },
+    {
+      "case_id": "G15",
+      "status": "NEEDS_HUMAN_REVIEW",
+      "drugs": [
+        {
+          "hcpcs": "J9045",
+          "pa_required": false,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9304",
+          "pa_required": true,
+          "criteria": {},
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        },
+        {
+          "hcpcs": "J9271",
+          "pa_required": true,
+          "criteria": {
+            "II.U.1-stage": "met",
+            "II.U.1-drivers": "met",
+            "II.U.1.c": "met",
+            "I.B": "not_met"
+          },
+          "met_unverified": [],
+          "rejected_citations": [],
+          "unknown_reasons": {}
+        }
+      ],
+      "invented": 0,
+      "seconds": 53.5,
+      "drift": null,
+      "drift_citation": null,
+      "cases_created": null
+    }
+  ]
+}
