@@ -3,7 +3,8 @@
 import { vi } from "vitest";
 
 export type Call = { method: string; path: string; body: unknown; headers: Record<string, string> };
-type Handler = (call: Call) => { status?: number; body: unknown } | unknown;
+// A handler may return a promise, e.g. one a test resolves later to hold a request in flight.
+type Handler = (call: Call) => { status?: number; body: unknown } | unknown | Promise<unknown>;
 export type Routes = Record<string, unknown | Handler>;
 
 export const ROUTE_RESPONSE = Symbol("route-response");
@@ -26,7 +27,7 @@ export function mockApi(routes: Routes) {
     if (route === undefined) {
       return new Response(JSON.stringify({ detail: `no mock for ${method} ${path}` }), { status: 599 });
     }
-    let result = typeof route === "function" ? (route as Handler)(call) : route;
+    let result = typeof route === "function" ? await (route as Handler)(call) : route;
     let status = 200;
     if (result && typeof result === "object" && ROUTE_RESPONSE in result) {
       const r = result as unknown as { status: number; body: unknown };

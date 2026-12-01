@@ -111,7 +111,7 @@ frontend/                   # React + TS + Vite + Tailwind + shadcn/ui
 logs/                       # app.jsonl rotating log file (gitignored)
 config/
   settings.yaml             # thresholds, model names, provider order, auto_submit: false
-  payers.yaml               # supported payers, plan types, drugs, HCPCS map
+  payers.yaml               # supported payers, plan types, drugs, HCPCS map, custom-order regimens
   criteria-labels.yaml      # plain rule names shown on the case screen (display only; API field `plain_label`, Task 21)
 prompts/                    # versioned prompt files, e.g. criterion_eval.v1.md
 data/
@@ -411,7 +411,7 @@ Migrations use Alembic. The README's reset block (`docker compose down -v`, migr
 | `POST /cases/{id}/resubmit` | After the insurer pends a request: resubmit with the information it asked for (Task 10) |
 | `POST /cases/{id}/resolve` | A person decides the next step for a case in human review, with a reason (Task 10) |
 | `POST /simulation/regimen-change` | Simulate the oncologist changing an approved regimen (drift, Task 11) |
-| `GET /simulation/regimens` | Supported regimens for the custom-order dialog, built from config (approved 2026-12-01, to be built) |
+| `GET /simulation/regimens` | Supported regimens for the custom-order dialog (Task 31): the `regimens:` section of `config/payers.yaml`, in config order, each with its `name`, `codes` and `products` (`{hcpcs, name}` from the catalog). The catalog is loaded and validated at API startup, so an edit to `regimens:` needs an API restart. Read-only, no acting user. |
 | `GET /users` | Demo users for the "Acting as" picker; the chosen user goes in an `X-Acting-User` header |
 
 All request and response bodies are Pydantic models. Inputs are validated at the boundary.
@@ -446,7 +446,7 @@ Two more views (from PR #3 review, Proposal):
 ## 14. Configuration, secrets and logging
 
 - **`config/settings.yaml`:** confidence thresholds, provider order, model names, rate limits, `auto_submit: false`, golden-set paths.
-- **`config/payers.yaml`:** payers, plan types, supported drugs, drug → HCPCS map. Loaded into the coverage registry tables (§11).
+- **`config/payers.yaml`:** payers, plan types, supported drugs, drug → HCPCS map, and the custom-order regimens (Task 31). Loaded into the coverage registry tables (§11).
 - **Secrets:** env vars only (`NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, `DATABASE_URL`, `OLLAMA_BASE_URL`). `.env.example` is committed and `.env` is gitignored.
 - **Logging:** structured JSON logs (structlog) with `case_id` on every line. **No PHI in logs.** Even though the data is synthetic, logs carry IDs and statuses only, never names, notes or chart text.
 - **Viewing logs (from PR #3 review, Proposal).** The API and worker both write JSON log lines to the console and to a rotating file, `logs/app.jsonl` (gitignored). `GET /logs` reads that file and filters by `case_id`, level and time, so logs can be seen in the UI without a terminal. Because logs contain no PHI by design, exposing them is safe in the prototype. The endpoint is still controlled by `expose_logs_api` and **off in production**, where logs go to a central log platform with access control.

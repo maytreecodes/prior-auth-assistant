@@ -1149,6 +1149,26 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - `tech-lead`: CHANGES REQUIRED, with 2 required findings, both fixed: (1) the audit list matched note text; (2) a false sentence in the PR text. Its 3 advisories were applied: `Criterion.biomarkers`, the step label, and `drug` in the log line. Re-check: APPROVE.
 **Production note:** conflicts written only in free-text notes are still not detected (a known limitation). The careful re-check can still spend a model call on a rule the conflict then forces to Unknown; that order is what AC2 asks for. No live golden run yet: it comes after Task 35, as planned.
 
+### 2026-12-01 04:44 UTC — 04-testing — Task 30: custom order, choose the insurer first (parallel builder)
+**Maitri asked/decided:** "Go" on the handoff plan, with Task 30 built by a parallel builder in its own worktree (`feat/35-insurer-filter`). On the Cigna patient (G09, an unsupported insurer, missing from AC1's list) she chose **"Show as "Cigna""** in a popup. AC1 now carries a note crediting her.
+**Claude did:**
+- `test-author` wrote the red tests first in the worktree and they were staged: `frontend/src/features/shell/InsurerFilter.test.tsx`. Red run: 22 failed (no Insurer select; the help text).
+- A general-purpose builder agent wrote the code in the worktree:
+  - `SimulateOrderDialog.tsx`: an Insurer select, a patient list filtered to the chosen insurer, Randomise that respects the insurer, and the AC6 help text
+  - `cigna: "Cigna"` added to the shared `payerName` map
+  - the three Task 24 AC13 tests in `PlainLabels.test.tsx` and the e2e smoke step now choose an insurer first, with every assertion kept
+- Main-session Claude, after review:
+  - added `cigna` to the payer-ID sweep
+  - an insurer or patient that is gone after a refetch now counts as not chosen
+  - layout: Insurer and Patient share a row and Regimen gets its own, so the longest regimen name fits
+  - screenshots in `docs/screenshots/task-30/`
+**Claude proposed, Maitri changed/rejected:** Claude's proposals, not yet confirmed by Maitri: dropping "· <insurer>" from the patient label, and the two-row layout.
+**Verification:**
+- frontend 324 passed; eslint and tsc clean; e2e 8/8, rerun after the layout change
+- `reviewer`: no code defects. It required recording the Cigna decision in the spec, which is done. Its suggestions applied: add `cigna` to the sweep; handle a stale insurer; mention in the PR that the Cigna name is shared.
+- `tech-lead`: CHANGES REQUIRED, with 3 required findings, all in the PR text: no screenshot, the shared Cigna name not mentioned, and placeholders left in. All 3 fixed. Re-check: APPROVE. Its advisory (Send must depend on a patient still in the list) was applied.
+**Production note:** no backend change. The regimens are still hard-coded until Task 31.
+
 ### 2026-12-01 05:18 UTC — 04-testing — Task 27: product rules only for the ordered product
 **Maitri asked/decided:** "complete all pending tasks overnight" (she's away). The spec's choices are hers: "Only the ordered product's rule" and "Note, no rules". For merging she chose "Stack instead", because `gh pr merge` stays denied.
 **Claude did:**
@@ -1168,3 +1188,24 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - `reviewer`: no code blockers. Applied: the rewritten Mvasi test again checks all 4 CPS rules. Logged for Task 34: the recorded fixture `case-after-drift.json` still shows met-by-code results.
 - `tech-lead`: CHANGES REQUIRED, with 5 required findings: 4 about PR truthfulness and sections, 1 a stale docstring in `cascade.py`. All fixed. Advisories applied: an always-true assertion removed; the log line added. The header-note follow-up is in REVIEW_QUEUE. Re-check: APPROVE.
 **Production note:** no change to the criteria files. A Mvasi order that fails would list the informational note as a review reason in the case header (REVIEW_QUEUE follow-up).
+
+### 2026-12-01 06:10 UTC — 04-testing — Task 31: custom-order regimens from config (parallel builder)
+**Maitri asked/decided:** "complete all pending tasks overnight". The spec's "Add the endpoint" choice is hers. The branch is stacked on Task 30 (#50), because she chose "Stack instead" for overnight merges.
+**Claude did:**
+- `test-author` wrote the red tests first in the worktree and they were staged:
+  - files: `tests/registry/test_catalog_regimens.py`, `tests/integration/test_regimens_api.py`, `frontend/src/api/useRegimens.test.tsx`, `frontend/src/features/shell/RegimensFromConfig.test.tsx`, the `regimens.json` fixture, a default regimens mock in `render.tsx`, and awaitable handlers in `api-mock.ts`
+  - red run: 40 tests; 39 failed, and 1 (the regimen order) passed as a guard
+- A general-purpose builder agent wrote the code:
+  - `regimens:` in `config/payers.yaml`
+  - `Regimen` and `_check_regimens` in `app/registry/catalog.py`
+  - the catalog loaded at API startup (`app.state.catalog`, `CatalogDep`)
+  - `GET /simulation/regimens`
+  - the `useRegimens` hook and the dialog changes, with the hard-coded list removed
+  - design §12, and one added check in `test_ui_contract.py`
+- Main-session Claude, after review: regimen names are stripped of spaces; the product-code set has a clear name; design §11 and §12 now mention regimens and the restart needed after editing them.
+**Claude proposed, Maitri changed/rejected:** none yet (Maitri is away).
+**Verification:**
+- backend 1310 passed; frontend 345 passed; ruff, mypy, eslint and tsc clean; e2e 8/8
+- `reviewer`: no required findings. Applied: name stripping, and the two design wording fixes. Not applied: with no regimens, Randomise no longer picks an insurer and patient. Send is impossible either way.
+- `tech-lead`: APPROVE, no required findings. Applied: name the product-code set; drop "branch 37" from the PR; add `main.py` to "Where to focus". Not applied: reusing `product_for_code`, because it returns an optional and would need narrowing.
+**Production note:** the API reads the catalog once at startup; the worker reads it per job.

@@ -2,7 +2,7 @@
 // The backend builds a real EHR order event and posts it through the production event path.
 import { CheckCircle2, Shuffle } from "lucide-react";
 import { useState } from "react";
-import { useResendEvent, useScenarios, useSimulateOrder } from "@/api/queries";
+import { useRegimens, useResendEvent, useScenarios, useSimulateOrder } from "@/api/queries";
 import type { Scenario, SimulatedOrder } from "@/api/types";
 import { ErrorAlert, Muted, SimulationButton } from "@/components/common";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -11,14 +11,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { payerName, scenarioName } from "@/lib/format";
 import { href } from "@/lib/route";
-
-// Supported regimens for a custom order (public HCPCS codes; data/catalog has the full list).
-const REGIMENS = [
-  { name: "Carboplatin + pemetrexed + Keytruda", codes: ["J9045", "J9305", "J9271"] },
-  { name: "Keytruda alone", codes: ["J9271"] },
-  { name: "FOLFOX + Mvasi", codes: ["J9263", "J0640", "J9190", "Q5107"] },
-  { name: "FOLFIRI + Mvasi", codes: ["J9206", "J0640", "J9190", "Q5107"] },
-];
 
 function ScenarioCard({ scenario, onSend, busy }: { scenario: Scenario; onSend: () => void; busy: boolean }) {
   return (
@@ -44,62 +36,102 @@ function ScenarioCard({ scenario, onSend, busy }: { scenario: Scenario; onSend: 
   );
 }
 
+const pick = <T,>(items: T[]): T | undefined => items[Math.floor(Math.random() * items.length)];
+
+/** Each insurer at least one prepared patient has, sorted by its display name (Task 30 AC1). */
+const insurersOf = (scenarios: Scenario[]) =>
+  [...new Set(scenarios.map((s) => s.payer))].sort((a, b) => payerName(a).localeCompare(payerName(b)));
+
 function CustomOrder({ scenarios, onSend, busy }: { scenarios: Scenario[]; onSend: (p: string, c: string[]) => void; busy: boolean }) {
+  const [insurer, setInsurer] = useState<string>("");
   const [patient, setPatient] = useState<string>("");
   const [regimen, setRegimen] = useState<string>("");
-  const randomise = () => {
-    const s = scenarios[Math.floor(Math.random() * scenarios.length)];
-    const r = REGIMENS[Math.floor(Math.random() * REGIMENS.length)];
-    if (s) setPatient(s.patient_id);
-    if (r) setRegimen(r.name);
+  // Supported regimens come from config (GET /simulation/regimens, Task 31).
+  const served = useRegimens();
+  const regimens = served.data ?? [];
+  const insurers = insurersOf(scenarios);
+  // An insurer no longer in a refetched list counts as not chosen.
+  const current = insurers.includes(insurer) ? insurer : "";
+  const patients = scenarios.filter((s) => s.payer === current);
+  const chosen = patients.some((s) => s.patient_id === patient) ? patient : "";
+  const chooseInsurer = (next: string) => {
+    setInsurer(next);
+    if (!scenarios.some((s) => s.payer === next && s.patient_id === patient)) setPatient("");
   };
-  const codes = REGIMENS.find((r) => r.name === regimen)?.codes;
+  const randomise = () => {
+    const i = current || pick(insurers);
+    const s = pick(scenarios.filter((x) => x.payer === i));
+    const r = pick(regimens);
+    if (!i || !s || !r) return;
+    setInsurer(i);
+    setPatient(s.patient_id);
+    setRegimen(r.name);
+  };
+  const codes = regimens.find((r) => r.name === regimen)?.codes;
   return (
     <section aria-labelledby="custom-order" className="space-y-3">
       <h3 id="custom-order" className="text-sm font-semibold">
         Custom order
       </h3>
       <Muted className="block text-xs">
-        Any prepared patient with a supported regimen. The insurer comes from the patient's coverage. A random mix often lacks the
-        evidence its policy needs, so it usually lands in Needs documents or Needs human review.
+        Choose an insurer, then one of its prepared patients (insurance comes from each patient's synthetic coverage) and a
+        supported regimen. A random mix often lacks the evidence its policy needs, so it usually lands in Needs documents or Needs
+        human review.
       </Muted>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <Label htmlFor="custom-patient">Patient (synthetic)</Label>
-          <Select value={patient} onValueChange={setPatient}>
-            <SelectTrigger id="custom-patient" className="w-full">
-              <SelectValue placeholder="Choose a patient" />
+          <Label htmlFor="custom-insurer">Insurer</Label>
+          <Select value={current} onValueChange={chooseInsurer} disabled={insurers.length === 0}>
+            <SelectTrigger id="custom-insurer" className="w-full">
+              <SelectValue placeholder="Choose an insurer" />
             </SelectTrigger>
             <SelectContent>
-              {scenarios.map((s) => (
-                <SelectItem key={s.id} value={s.patient_id}>
-                  {scenarioName(s.id)} · {payerName(s.payer)}
+              {insurers.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {payerName(p)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1">
+          <Label htmlFor="custom-patient">Patient (synthetic)</Label>
+          <Select value={chosen} onValueChange={setPatient} disabled={!current}>
+            <SelectTrigger id="custom-patient" className="w-full">
+              <SelectValue placeholder="Choose a patient" />
+            </SelectTrigger>
+            <SelectContent>
+              {patients.map((s) => (
+                <SelectItem key={s.id} value={s.patient_id}>
+                  {scenarioName(s.id)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1 sm:col-span-2">
           <Label htmlFor="custom-regimen">Regimen</Label>
-          <Select value={regimen} onValueChange={setRegimen}>
+          <Select value={regimen} onValueChange={setRegimen} disabled={regimens.length === 0}>
             <SelectTrigger id="custom-regimen" className="w-full">
               <SelectValue placeholder="Choose a regimen" />
             </SelectTrigger>
             <SelectContent>
-              {REGIMENS.map((r) => (
+              {regimens.map((r) => (
                 <SelectItem key={r.name} value={r.name}>
                   {r.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          {served.data?.length === 0 && <Muted className="block text-xs">No regimens are set up in config/payers.yaml.</Muted>}
         </div>
       </div>
+      {served.error && <ErrorAlert title="Couldn't load the regimens" error={served.error} />}
       <div className="flex gap-2">
         <SimulationButton size="sm" onClick={randomise}>
           <Shuffle aria-hidden /> Randomise
         </SimulationButton>
-        <SimulationButton size="sm" disabled={busy || !patient || !codes} onClick={() => codes && onSend(patient, codes)}>
+        <SimulationButton size="sm" disabled={busy || !chosen || !codes} onClick={() => codes && onSend(chosen, codes)}>
           Send custom order
         </SimulationButton>
       </div>

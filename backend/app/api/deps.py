@@ -7,6 +7,7 @@ from sqlalchemy import Engine
 
 from app.config import CriteriaLabels, DemoUser, Settings
 from app.ports.chart import ChartRepository
+from app.registry.catalog import Catalog
 
 
 def get_settings(request: Request) -> Settings:
@@ -22,6 +23,11 @@ def get_engine(request: Request) -> Engine:
 def get_criteria_labels(request: Request) -> CriteriaLabels:
     labels: CriteriaLabels = request.app.state.criteria_labels
     return labels
+
+
+def get_catalog(request: Request) -> Catalog:
+    catalog: Catalog = request.app.state.catalog
+    return catalog
 
 
 def get_chart(request: Request) -> ChartRepository:
@@ -48,3 +54,4 @@ EngineDep = Annotated[Engine, Depends(get_engine)]
 UserDep = Annotated[DemoUser, Depends(acting_user)]
 CriteriaLabelsDep = Annotated[CriteriaLabels, Depends(get_criteria_labels)]
 ChartDep = Annotated[ChartRepository, Depends(get_chart)]
+CatalogDep = Annotated[Catalog, Depends(get_catalog)]
