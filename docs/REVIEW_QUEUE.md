@@ -8,24 +8,23 @@ None.
 
 ## 🟡 When you're back
 
-2. **Task 34 (PR open):** built on `feat/43-code-cleanup`. Please review and merge the PR. Only the preferred-product note counts as informational (you confirmed). Side effect: a review case whose only note is that one now shows no reason in the header.
 3. **Task 32 question:** when the careful re-check (the slower second look at a risky answer) fails or gives no result, the Unknown is saved with no model reasons, although the first, fast answer had some. Keep the first answer's reasons on it (labelled "first pass")? It goes beyond Task 32's ACs, so I left it.
 4. **Task 33:** please confirm two proposals: the log reason-code names (e.g. `wrong_status`, `nccn_unconfirmed`), and that an order that both adds a drug needing PA and swaps a product logs `new_drug`. Also: `drift_checked` isn't written on a job retry or when `replaces_case_id` isn't an active approval (no comparison runs); add a code for those?
 5. **Task 29 question:** a missing prescriber statement now reads "Information missing", but the result stays "verified", so the plain reason ("no statement from the prescriber was found in the chart") never shows on screen; "Show proof" shows the raw note instead. Should it be marked "not verified", or should the note show on "Information missing" cards? The model's own "Why" text may also still say "not met".
 6. **Task 28:**
    - **Proposal:** downgrading migration 0007 deletes unsupported-code rows.
-   - **Your dev database is at migration 0008** (Task 28 added 0007, Task 35 added 0008; I also restarted the dev worker). If you merge all of #50–#57, there's nothing to do. If you stop at #56, `main` has no 0008, so before you run it, while still on `feat/42-ingest-version-checks`, run `uv run alembic downgrade 0007` in `backend/` (keeps the Task 28 rows). For a branch without 0007, then run `uv run alembic downgrade 0006` (it deletes the unsupported-code rows).
 7. **Task 27:**
    - **Proposal:** the PRD §9 G14 wording is mine. It now reads: "No preferred-product rules apply: a note says Mvasi is the insurer's preferred product (Task 27)." You only chose "Note, no rules".
-   - **Follow-up:** if a Mvasi order fails (parse failure or citation failure) and goes to human review, the case header lists the preferred-product note as a review reason, although it explains nothing. Should informational notes stay out of the header? Not in the task's ACs.
-   - **Follow-up:** the recorded UI fixture `frontend/src/test/fixtures/case-after-drift.json` still shows Mvasi with "met by code" `PPC-*` results, which the backend can no longer produce. Proposed for Task 34: re-record it, and point the caution tests at G03 Avastin.
 8. **Task 26 (PR #49, merged):** please confirm the new `conflict_check` audit step and the two-conflict note wording ("conflicting EGFR and ALK results in the chart"). Both are my proposals.
 9. **Task 30 (PR #50):** please confirm two proposals: the patient label without "· insurer", and Regimen on its own row.
-10. **Phase 04:** not yet approved.
 11. **Old cases** keep their old note wording until you rerun them (Tasks 23–24).
 12. **Task 36 (PR #47):** please review the single-space join in the `data/sources.md` note (Claude's proposal). The `docs/02-design.md` §11 wording was resolved on 2026-12-01: Maitri approved "fingerprint (page text for HTML, whole file otherwise)", and it's updated in the PR.
 
 ## ✅ Resolved
+
+- **2026-12-01: phase 04 approved.** Maitri: "approved phase 4".
+
+- **2026-12-01: Task 34 merged** (PR #58, 14:41 UTC). It also resolved the Task 27 follow-ups (informational notes out of the header; `case-after-drift.json` fixed) and the Task 28 dev-database note. Maitri confirmed that only the preferred-product note counts as informational. Migration 0009 applied to the dev database; API, worker and UI restarted on `main`.
 
 - **2026-12-01: overnight PRs merged.** Maitri merged #50 → #57 bottom-up (13:13–13:14 UTC): Tasks 30, 31, 27, 28, 29, 32, 33 and 35. Only Task 34 was left.
 
