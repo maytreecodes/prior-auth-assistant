@@ -4,11 +4,24 @@ What needs Maitri's review or decision. Claude updates this after every build ta
 
 ## 🔴 Urgent (blocks progress)
 
-None.
+1. **Task 35: the split-word rule in AC1 damages real policy text. Your decision is needed before PR #57 can be merged (and Task 34 can start).**
+   - **What AC1 says** (my proposal, which you approved): drop the hyphen when a line ends "<lowercase>-" and the next line starts lowercase, unless the word is a listed prefix ("non", "first", …).
+   - **What the reviewer found on the real PDFs:** of 10 hyphens dropped, only 1 is right ("Neulas-"/"ta" → "Neulasta"). The other 9 create text the policy never says:
+     - biosimilar names: "ustekinumab-aauz" → "ustekinumabaauz" (×3), "ranibizumab-nuna", "hyaluronidase-ocsq"
+     - "life-threatening" → "lifethreatening"; "microprocessor-controlled"
+     - two NCCN/FDA URLs
+   - **Why it matters:** a biosimilar is told apart by its four-letter suffix (Mvasi is bevacizumab-awwb). A quote that crosses such a split would stop verifying, and the AI would see drug names that don't exist. No committed criterion crosses one today, which is why the sync still finds them all.
+   - **Options:**
+     - (a) keep the hyphen when the next part is a 4-letter lowercase suffix (biosimilars), and never join inside a URL
+     - (b) **(my recommendation)** drop the hyphen only when the joined word also appears unhyphenated elsewhere in the same document ("treatment" does; "ustekinumabaauz" doesn't); keep it otherwise
+     - (c) never drop the hyphen, only rejoin the line ("treat-ment"), which is safe but leaves odd words
+   - **Trade-off:** (b) fixes all 10 real cases but needs AC1 and its tests changed (the synthetic test PDFs must contain the word elsewhere); (a) is narrower and may miss other patterns; (c) is simplest but quotes won't read naturally.
+   - **Meanwhile:** your dev database was re-ingested with the current rule (for the live golden run), so its policy text now contains the damaged words (e.g. "ustekinumabaauz"); a demo quote could show one. After you decide, re-run `sync_registry.py` and `ingest_policies.py`.
+   - **Task 34** (code cleanup) waits for this, and for all the stacked PRs to be merged.
 
 ## 🟡 When you're back
 
-1. **Overnight build (2026-12-01):** Tasks 26–35 are being built while you sleep ("complete all pending tasks overnight"). `gh pr merge` stays denied in `.claude/settings.json`, so you chose "Stack instead". Every PR targets `main` and says which PR to merge first. Merge them bottom-up.
+1. **Overnight build (2026-12-01): merge bottom-up, #50 → #51 → #52 → #53 → #54 → #55 → #56.** (`gh pr merge` stays denied in `.claude/settings.json`, so you chose "Stack instead".) That's Tasks 30, 31, 27, 28, 29, 32 and 33. **#57 (Task 35) must wait** for urgent item 1. Task 34 hasn't started: it needs everything merged first.
 2. **Task 32 question:** when the careful re-check (the slower second look at a risky answer) fails or gives no result, the Unknown is saved with no model reasons, although the first, fast answer had some. Keep the first answer's reasons on it (labelled "first pass")? It goes beyond Task 32's ACs, so I left it.
 3. **Task 33:** please confirm two proposals: the log reason-code names (e.g. `wrong_status`, `nccn_unconfirmed`), and that an order that both adds a drug needing PA and swaps a product logs `new_drug`. Also: `drift_checked` isn't written on a job retry or when `replaces_case_id` isn't an active approval (no comparison runs); add a code for those?
 4. **Task 29 question:** a missing prescriber statement now reads "Information missing", but the result stays "verified", so the plain reason ("no statement from the prescriber was found in the chart") never shows on screen; "Show proof" shows the raw note instead. Should it be marked "not verified", or should the note show on "Information missing" cards? The model's own "Why" text may also still say "not met".

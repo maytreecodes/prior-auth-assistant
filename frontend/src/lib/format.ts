@@ -118,6 +118,7 @@ const STEPS: Record<string, string> = {
   pa_requirements: "Checked which drugs need PA",
   evaluate_criteria: "Checked the policy rules",
   conflict_check: "Checked for test results that disagree",
+  policy_version_check: "Found the policy changed since its rules were reviewed",
   drift_check: "Checked the regimen change against the approval",
   draft_doc_request: "Drafted a document request",
   draft_care_team_note: "Drafted a care-team note",

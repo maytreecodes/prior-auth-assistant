@@ -4,7 +4,7 @@ resource ids it sees in the prompt's chart block."""
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import yaml
@@ -123,11 +123,30 @@ def unsigned_criteria_dir(directory: Path) -> Path:
     return directory
 
 
+def reviewed_versions() -> dict[str, str]:
+    """Each criteria file's own policy document → the `policy_version` its rules were reviewed
+    against (every file of one policy records the same version)."""
+    return {c.policy_id: c.policy_version for c in committed_criteria().values()}
+
+
 def register_row(document_id: str) -> PolicyDocumentInfo:
-    """A synthetic source-register row; deliberately unlike the criteria files' own values."""
+    """A synthetic source-register row; its URL and date are deliberately unlike the criteria
+    files' own values.
+
+    The version is "register version of <id>", except for a criteria file's own policy: there it
+    is the reviewed `policy_version` with every space doubled. That is textually different from
+    the file's value (so a citation's version provably comes from this row), yet the same version
+    once whitespace is collapsed (Task 35 AC6), so a default run gets no "policy has changed"
+    note."""
+    reviewed = reviewed_versions().get(document_id)
+    version = (
+        "  ".join(reviewed.split())
+        if reviewed is not None
+        else f"register version of {document_id}"
+    )
     return PolicyDocumentInfo(
         id=document_id,
-        version=f"register version of {document_id}",
+        version=version,
         url=f"https://policies.example.test/{document_id}",
         retrieved="2026-11-20",
     )
@@ -138,11 +157,13 @@ def committed_retriever(
     without: Sequence[str] = (),
     extra: Sequence[PolicyChunk] = (),
     adjust: Callable[[PolicyChunk], PolicyChunk | None] | None = None,
+    versions: Mapping[str, str | None] | None = None,
 ) -> MockPolicyRetriever:
     """Policy chunks built from the committed criteria files: one chunk per criterion text (and
     per FDA-label stand-in text), in the criterion's own document, section and page, in
     file-name order. `without` drops documents (not ingested); `extra` chunks go first;
-    `adjust` may change a built chunk or drop it (return None)."""
+    `adjust` may change a built chunk or drop it (return None); `versions` overrides the
+    register version of the documents it names (None: the register has no version)."""
     chunks: list[PolicyChunk] = list(extra)
     seen: set[tuple[str, str, str]] = set()
     for criteria in committed_criteria().values():
@@ -164,7 +185,10 @@ def committed_retriever(
     if adjust is not None:
         chunks = [a for a in (adjust(c) for c in chunks) if a is not None]
     documents = sorted({c.document_id for c in chunks} | {d.id for d in load_catalog().documents})
-    return MockPolicyRetriever(chunks=chunks, documents=[register_row(d) for d in documents])
+    rows = [register_row(d) for d in documents]
+    if versions:
+        rows = [replace(r, version=versions[r.id]) if r.id in versions else r for r in rows]
+    return MockPolicyRetriever(chunks=chunks, documents=rows)
 
 
 @dataclass

@@ -6,6 +6,7 @@ from pathlib import Path
 from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.orm import Session
 
+from app.config import HYPHEN_KEEP_PREFIXES
 from app.db.models import EMBEDDING_DIM, PolicyChunk, PolicyDocument
 from app.ingest.chunking import Chunk, chunk_sections
 from app.ingest.parsers import parse_document
@@ -69,6 +70,7 @@ def ingest_documents(
     *,
     max_chars: int,
     overlap: int,
+    hyphen_keep_prefixes: Sequence[str] = HYPHEN_KEEP_PREFIXES,
 ) -> dict[str, int]:
     """Ingest documents whose registry status is `current`. Returns chunk counts per document.
 
@@ -99,6 +101,7 @@ def ingest_documents(
             doc.format,
             exclude_sections=doc.exclude_sections,
             include_sections=doc.include_sections,
+            hyphen_keep_prefixes=hyphen_keep_prefixes,
         )
         chunks = chunk_sections(doc.id, sections, max_chars=max_chars, overlap=overlap)
         if not chunks:

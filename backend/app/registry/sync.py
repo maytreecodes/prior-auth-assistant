@@ -13,6 +13,7 @@ Running it twice gives the same rows.
 """
 
 import hashlib
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,7 @@ from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.config import HYPHEN_KEEP_PREFIXES
 from app.db.models import (
     CriteriaSet,
     Drug,
@@ -164,7 +166,14 @@ def _sync_documents(
 class _DocumentTexts:
     """Parsed full text of current documents, for verbatim-quote checks (parsed once each)."""
 
-    def __init__(self, catalog: Catalog, doc_status: dict[str, str], policies_dir: Path) -> None:
+    def __init__(
+        self,
+        catalog: Catalog,
+        doc_status: dict[str, str],
+        policies_dir: Path,
+        hyphen_keep_prefixes: Sequence[str],
+    ) -> None:
+        self._keep = hyphen_keep_prefixes
         self._catalog = catalog
         self._status = doc_status
         self._dir = policies_dir
@@ -180,6 +189,7 @@ class _DocumentTexts:
                 doc.format,
                 exclude_sections=doc.exclude_sections,
                 include_sections=doc.include_sections,
+                hyphen_keep_prefixes=self._keep,
             )
             self._cache[document_id] = "\n".join(sec.text for sec in sections)
         return self._cache[document_id]
@@ -268,6 +278,7 @@ def _sync_criteria(
             "file_sha256": _sha256(path),
             "reviewed_by": str(data["reviewed_by"]) if data.get("reviewed_by") else None,
             "reviewed_on": str(data["reviewed_on"]) if data.get("reviewed_on") else None,
+            "policy_version": str(data["policy_version"]) if data.get("policy_version") else None,
             "status": status,
             "active": status.startswith("active"),
             "unreviewed": status == "active_unreviewed_demo",
@@ -305,6 +316,7 @@ def sync_registry(
     criteria_dir: Path,
     pa_requirements_dir: Path,
     demo_allow_unreviewed_criteria: bool,
+    hyphen_keep_prefixes: Sequence[str] = HYPHEN_KEEP_PREFIXES,
 ) -> SyncReport:
     report = SyncReport()
     with Session(engine) as session, session.begin():
@@ -312,7 +324,7 @@ def sync_registry(
         report.documents = _sync_documents(session, catalog, sources, policies_dir)
         _retire_removed(session, catalog)
         _drop_chunks_of_non_current_documents(session)
-        texts = _DocumentTexts(catalog, report.documents, policies_dir)
+        texts = _DocumentTexts(catalog, report.documents, policies_dir, hyphen_keep_prefixes)
         report.criteria = _sync_criteria(
             session, report.documents, texts, catalog, criteria_dir, demo_allow_unreviewed_criteria
         )

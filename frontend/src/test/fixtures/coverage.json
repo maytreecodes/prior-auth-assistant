@@ -12,6 +12,8 @@
     "document_status": "current",
     "criteria_status": "refused_unreviewed",
     "reviewed_by": null,
-    "reviewed_on": null
+    "reviewed_on": null,
+    "reviewed_version": null,
+    "version_changed": false
   }
 ]

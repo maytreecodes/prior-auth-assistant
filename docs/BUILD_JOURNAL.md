@@ -1292,3 +1292,26 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - `reviewer`: 1 required code finding, fixed: the drift log said `new_drug` for an added code that needs no PA; it is now based on the codes that need PA, with a test. Suggestions applied: the docs, the `HandoffBlocked` codes, the stale comments. The `drift_checked` gaps (retry, no active approval) are queued as a question.
 - `tech-lead`: CHANGES REQUIRED, with 3 required findings: (1) wrong test counts in the PR; (2) stale test comments; (3) hand-off refusal codes guessed in the database layer. All fixed. Advisory applied: a typed failure-kind set. Re-check: APPROVE.
 **Production note:** an unexpected exception inside `StructuredLlm` is also reported as a provider error, so it shows "the model couldn't be reached"; its `llm_unexpected_error` log line still tells it apart.
+
+### 2026-12-01 08:15 UTC — 04-testing — Task 35: split words and policy version check (STOPPED: waiting on Maitri)
+**Maitri asked/decided:** "complete all pending tasks overnight". The spec's choices are hers: both reviewer follow-ups, and "Warn only" for a version change.
+**Claude did:**
+- `test-author` wrote the red tests first and they were staged:
+  - files: `tests/ingest/test_hyphen_rejoin.py`, `tests/registry/test_policy_versions.py`, `tests/workflow/test_policy_version_check.py`, `tests/integration/test_policy_version_coverage.py`, `tests/integration/test_reingest_split_words.py`, `frontend/src/features/coverage/CoverageVersion.test.tsx`
+  - a helper change in `tests/workflow/conftest.py` (`register_row`), so existing tests don't hit a false warning; the reviewer confirmed it doesn't weaken `test_ac9_*`
+  - red run: 71 tests (57 unit, 9 integration, 5 Vitest). 48 failed for the expected reason (39 unit, 7 integration, 2 Vitest); 23 passed as guards.
+- Built:
+  - PDF rejoin in `app/ingest/parsers.py` (`_join_split`, `_rejoin`; page edges trimmed; blank lines kept until the rejoin)
+  - `HYPHEN_KEEP_PREFIXES` defined once in `app/config.py` (`Settings.ingest`), passed through ingest, sync and both scripts
+  - `app/domain/policy_version.py`, and `_check_policy_version` in `evaluate.py` (note, `policy_version_check` audit step, `policy_version_changed` warning; `policy_version_missing` info)
+  - migration 0008 (`criteria_sets.policy_version`), filled by the sync; `coverage_matrix` adds `reviewed_version` / `version_changed`; the coverage screen marker
+  - `data/sources.md`: the remark moved to the note above the table; the recorded `coverage.json` fixture gained the two keys (other re-recorded fixtures were restored, to keep the change small)
+- The dev database was upgraded to 0008, re-synced (all 11 documents current, all 6 criteria sets active) and re-ingested.
+**Claude proposed, Maitri changed/rejected:** the AC1 hyphen rule was Claude's proposal, and it turned out to be wrong on real data (below).
+**Verification:**
+- backend 1579 passed (private DB); frontend 374 passed; ruff, mypy, eslint and tsc clean; e2e 8/8 after the final fixes
+- **Live golden run, NIM, covering Tasks 33 and 35** (`evals/results/golden-nim-20261201-073934.json`): correct path 14/15, failing G06 (Needs human review although every criterion was right, 141 s); valid citations 15/15; no rejected citations 15/15; invented 0; correct Unknown 4/4; PA needed 45/45; criteria statuses 15/15; mean 73 s, max 142 s. A G06-only rerun (`golden-nim-20261201-074200.json`) passed, so it was model variance. 2 live runs this session.
+- `reviewer`: **Required — the AC1 rule damages real text.** On the real PDFs, 9 of the 10 dropped hyphens were real: "ustekinumab-aauz" (×3), "ranibizumab-nuna", "hyaluronidase-ocsq", "eli-cel", "microprocessor-controlled", "life-threatening", and two NCCN/FDA URLs. Only "Neulas-ta" was right. Suggested applied: a blank line before a footer blocked a page-break join (fixed by trimming page edges); the coverage marker shows "now".
+- `tech-lead`: CHANGES REQUIRED, with 2 required findings: (1) the prefix list in two places and two scripts ignoring the config; (2) the PR text. Both fixed, plus advisories (clearer names, typed helper, audit label). Re-check: the code passes; the PR description was fixed as asked. It agreed to commit and push with the PR marked "Don't merge yet".
+- **Stopped** under the "When stuck" rule: changing AC1 and its tests is Maitri's decision. It is urgent item 1 in REVIEW_QUEUE, with options; Claude recommends "drop the hyphen only when the joined word appears unhyphenated elsewhere in the document".
+**Production note:** until the rule is decided, the dev database's policy text contains the damaged words. Task 34 waits for this and for all PRs to merge.

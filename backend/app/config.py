@@ -140,6 +140,16 @@ class WorkerSettings(BaseModel):
     stale_after_seconds: float = Field(default=600.0, gt=0)
 
 
+HYPHEN_KEEP_PREFIXES = ("non", "first", "second", "third", "anti")
+
+
+class IngestSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # PDF lines split as "<prefix>-" / "<word>" keep their hyphen ("non-small"), Task 35.
+    hyphen_keep_prefixes: tuple[str, ...] = HYPHEN_KEEP_PREFIXES
+
+
 class DemoUser(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -168,6 +178,7 @@ class Settings(BaseModel):
     embeddings: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
     retrieval: RetrievalSettings = Field(default_factory=RetrievalSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
+    ingest: IngestSettings = Field(default_factory=IngestSettings)
     demo_users: tuple[DemoUser, ...] = ()
 
     def api_key(self, env_name: str) -> SecretStr | None:
