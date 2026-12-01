@@ -108,3 +108,19 @@ def drift_reason_code(result: DriftResult, plan_changed: bool) -> DriftReasonCod
     if result.drift:
         return "new_drug" if result.new_drugs else "product_code_change"
     return "stopped_only" if result.removed and not result.added else "covered"
+
+
+def plan_drift(
+    approved_plan: str, current_plan: str | None, new_codes: Sequence[str]
+) -> DriftResult | None:
+    """An approval belongs to a plan: a changed plan is drift for the whole new order. None when
+    the plan is the same (then the regimens are compared)."""
+    if current_plan == approved_plan:
+        return None
+    return DriftResult(
+        True,
+        tuple(sorted(set(new_codes))),
+        (),
+        f"the patient's plan changed from {approved_plan} to {current_plan} since the approval",
+        None,
+    )

@@ -1,0 +1,251 @@
+{
+  "id": "case-06ebd62ff147",
+  "event_id": "evt-demo-3",
+  "patient_id": "21d38ce9-19dc-4cc9-b9c3-fdf567e268b8",
+  "status": "NOT_MET",
+  "payer": "uhc",
+  "plan_id": "uhc-commercial",
+  "member_id": "SYN-UHC-0003",
+  "plan_in_program": true,
+  "ordered_on": "2026-11-26",
+  "confidence_level": "low",
+  "confidence_score": 0.55,
+  "reasons": [],
+  "used_unreviewed_criteria": false,
+  "unconfirmed_stand_ins": 1,
+  "created_at": "2026-11-29T12:00:00+00:00",
+  "updated_at": "2026-11-29T12:00:00+00:00",
+  "plan_name": null,
+  "drugs": [
+    {
+      "id": 1,
+      "case_id": "case-06ebd62ff147",
+      "drug_id": "oxaliplatin",
+      "hcpcs": "J9263",
+      "product": "oxaliplatin",
+      "role": "backbone",
+      "pa_required": true,
+      "pa_basis": "range",
+      "pa_confidence": "high",
+      "pa_citation": {
+        "note": null,
+        "page": null,
+        "quote": "Injectable chemotherapy drugs (J9000-J9999)",
+        "section": "Injectable chemotherapy and related cancer therapies > Program requirements",
+        "document_id": "uhc-injectable-chemo-pa",
+        "document_title": "UHC PA for injectable chemotherapy and related cancer therapies"
+      },
+      "bundle": "regimen",
+      "outcome": null,
+      "confidence_level": null,
+      "confidence_score": null,
+      "confidence_reasons": [],
+      "notes": [
+        "part of the regimen request; decided with the target drug"
+      ],
+      "policy_id": null,
+      "criteria_sha256": null,
+      "unreviewed_criteria": false,
+      "results": []
+    },
+    {
+      "id": 2,
+      "case_id": "case-06ebd62ff147",
+      "drug_id": "leucovorin",
+      "hcpcs": "J0640",
+      "product": "leucovorin",
+      "role": "backbone",
+      "pa_required": true,
+      "pa_basis": "listed",
+      "pa_confidence": "high",
+      "pa_citation": {
+        "note": null,
+        "page": null,
+        "quote": "J0640 Leucovorin calcium (Wellcovorin)",
+        "section": "Injectable chemotherapy and related cancer therapies > Program requirements",
+        "document_id": "uhc-injectable-chemo-pa",
+        "document_title": "UHC PA for injectable chemotherapy and related cancer therapies"
+      },
+      "bundle": "regimen",
+      "outcome": null,
+      "confidence_level": null,
+      "confidence_score": null,
+      "confidence_reasons": [],
+      "notes": [
+        "part of the regimen request; decided with the target drug"
+      ],
+      "policy_id": null,
+      "criteria_sha256": null,
+      "unreviewed_criteria": false,
+      "results": []
+    },
+    {
+      "id": 3,
+      "case_id": "case-06ebd62ff147",
+      "drug_id": "fluorouracil",
+      "hcpcs": "J9190",
+      "product": "fluorouracil",
+      "role": "backbone",
+      "pa_required": true,
+      "pa_basis": "range",
+      "pa_confidence": "high",
+      "pa_citation": {
+        "note": null,
+        "page": null,
+        "quote": "Injectable chemotherapy drugs (J9000-J9999)",
+        "section": "Injectable chemotherapy and related cancer therapies > Program requirements",
+        "document_id": "uhc-injectable-chemo-pa",
+        "document_title": "UHC PA for injectable chemotherapy and related cancer therapies"
+      },
+      "bundle": "regimen",
+      "outcome": null,
+      "confidence_level": null,
+      "confidence_score": null,
+      "confidence_reasons": [],
+      "notes": [
+        "part of the regimen request; decided with the target drug"
+      ],
+      "policy_id": null,
+      "criteria_sha256": null,
+      "unreviewed_criteria": false,
+      "results": []
+    },
+    {
+      "id": 4,
+      "case_id": "case-06ebd62ff147",
+      "drug_id": "bevacizumab",
+      "hcpcs": "J9035",
+      "product": "Avastin",
+      "role": "target",
+      "pa_required": true,
+      "pa_basis": "range",
+      "pa_confidence": "high",
+      "pa_citation": {
+        "note": null,
+        "page": null,
+        "quote": "Injectable chemotherapy drugs (J9000-J9999)",
+        "section": "Injectable chemotherapy and related cancer therapies > Program requirements",
+        "document_id": "uhc-injectable-chemo-pa",
+        "document_title": "UHC PA for injectable chemotherapy and related cancer therapies"
+      },
+      "bundle": "regimen",
+      "outcome": "NOT_MET",
+      "confidence_level": "low",
+      "confidence_score": 0.55,
+      "confidence_reasons": [
+        "1 result(s) rely on free-text notes",
+        "uses the FDA-label stand-in for NCCN (needs the coordinator's check)",
+        "1 criterion result(s) not resolved"
+      ],
+      "notes": [],
+      "policy_id": "uhc-oncology-medication",
+      "criteria_sha256": "f4dbcde1a07c3100f83e1898752d5b76e4dcd75009bab132656771ef78b194b8",
+      "unreviewed_criteria": false,
+      "results": [
+        {
+          "id": 1,
+          "case_drug_id": 4,
+          "criterion_id": "DSC-crc",
+          "kind": "criterion",
+          "criterion_text": "Avastin, in combination with intravenous fluorouracil-based chemotherapy, is indicated for the first-or second-line treatment of patients with metastatic colorectal cancer (mCRC). Avastin, in combination with fluoropyrimidine-irinotecan- or fluoropyrimidine-oxaliplatin-based chemotherapy, is indicated for the second-line treatment of patients with mCRC who have progressed on a first-line bevacizumab product-containing regimen.",
+          "status": "met_fda_stand_in",
+          "verified": true,
+          "structured_evidence": true,
+          "policy_citation": {
+            "url": "https://policies.example.test/fda-label-bevacizumab",
+            "page": null,
+            "as_of": "2026-11-20",
+            "quote": "Avastin, in combination with intravenous fluorouracil-based ",
+            "section": "1.1 Metastatic Colorectal Cancer",
+            "version": "register version of fda-label-bevacizumab",
+            "chunk_ids": [
+              "fda-label-bevacizumab#chunk-0"
+            ],
+            "document_id": "fda-label-bevacizumab",
+            "document_title": "FDA label (DailyMed SPL): AVASTIN (bevacizumab), NCCN stand-in"
+          },
+          "chart_citations": [
+            {
+              "path": "code.text",
+              "quote": "Malignant neoplasm of ascending colon",
+              "resource": "Condition/21d38ce9-19dc-4cc9-b9c3-fdf567e268b8-dx-crc"
+            }
+          ],
+          "reasons": "scripted met",
+          "verification_note": "verified",
+          "caution": null,
+          "nccn_confirmed_by": null,
+          "nccn_confirmed_at": null,
+          "plain_label": "Covered use: colorectal cancer"
+        },
+        {
+          "id": 2,
+          "case_drug_id": 4,
+          "criterion_id": "PPC-intolerance",
+          "kind": "product",
+          "criterion_text": "History of intolerance or contraindication to one of the UnitedHealthcare's preferred oncology products",
+          "status": "not_met",
+          "verified": true,
+          "structured_evidence": false,
+          "policy_citation": {
+            "url": "https://policies.example.test/uhc-oncology-medication",
+            "page": 2,
+            "as_of": "2026-11-20",
+            "quote": "History of intolerance or contraindication to one of the Uni",
+            "section": "Coverage Rationale > Preferred Product Criteria",
+            "version": "2026D0030AR, effective 09/01/2026",
+            "chunk_ids": [
+              "uhc-oncology-medication#chunk-0"
+            ],
+            "document_id": "uhc-oncology-medication",
+            "document_title": "UHC Oncology Medication Clinical Coverage (Commercial and Individual Exchange)"
+          },
+          "chart_citations": [
+            {
+              "path": "content[0].attachment.data",
+              "quote": "Newly diagnosed metastatic adenocarcinoma of the ascending colon with liver metastases. No prior chemotherapy. Plan: first-line FOLFOX with bevacizumab (Avastin) every 2 weeks.",
+              "resource": "DocumentReference/21d38ce9-19dc-4cc9-b9c3-fdf567e268b8-onc-note"
+            }
+          ],
+          "reasons": "scripted not_met",
+          "verification_note": "verified",
+          "caution": "The policy states this rule for members new to therapy and gives no rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result.",
+          "nccn_confirmed_by": null,
+          "nccn_confirmed_at": null,
+          "plain_label": "If not preferred: side effects or a medical reason rule out the preferred one"
+        },
+        {
+          "id": 3,
+          "case_drug_id": 4,
+          "criterion_id": "PPC-attestation",
+          "kind": "product",
+          "criterion_text": "Physician attests that, in their clinical opinion, the same intolerance, contraindication, or adverse event would not be expected to occur with the respective non-preferred product",
+          "status": "missing_evidence",
+          "verified": true,
+          "structured_evidence": false,
+          "policy_citation": {
+            "url": "https://policies.example.test/uhc-oncology-medication",
+            "page": 2,
+            "as_of": "2026-11-20",
+            "quote": "Physician attests that, in their clinical opinion, the same ",
+            "section": "Coverage Rationale > Preferred Product Criteria",
+            "version": "2026D0030AR, effective 09/01/2026",
+            "chunk_ids": [
+              "uhc-oncology-medication#chunk-1"
+            ],
+            "document_id": "uhc-oncology-medication",
+            "document_title": "UHC Oncology Medication Clinical Coverage (Commercial and Individual Exchange)"
+          },
+          "chart_citations": [],
+          "reasons": "scripted missing_evidence",
+          "verification_note": "verified",
+          "caution": "The policy states this rule for members new to therapy and gives no rule for patients already on a non-preferred product. Check whether the patient is established on therapy before acting on this result.",
+          "nccn_confirmed_by": null,
+          "nccn_confirmed_at": null,
+          "plain_label": "If not preferred: doctor confirms the same problem won't happen on this one"
+        }
+      ]
+    }
+  ],
+  "plan_note": "Based on standard plan rules; confirm against the member's benefit document."
+}

@@ -113,13 +113,17 @@ def test_ac1_a_handed_off_case_returns_its_packet_with_every_field(
 def test_ac1_the_packet_is_the_one_that_was_stored_apart_from_titles(
     client: TestClient, engine: Engine
 ) -> None:
-    """The API shows exactly what was sent: the stored packet, plus only `document_title`."""
+    """The API shows exactly what was sent: the stored packet, plus only `document_title` and
+    (Task 34) each criterion's `kind`."""
     case_id, _ = _handed_off(client, engine)
     (sent,) = _packets(client, case_id)
     (stored,) = _stored_packets(engine, case_id)
     for citation in _citations(sent["packet"]):
         assert "document_title" in citation
         del citation["document_title"]
+    for drug in sent["packet"]["drugs"]:
+        for criterion in drug["criteria"]:
+            assert criterion.pop("kind") in ("criterion", "exclusion", "product")
     assert sent["packet"] == stored
 
 

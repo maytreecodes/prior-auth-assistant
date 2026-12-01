@@ -11,6 +11,7 @@ person's actions (design §8).
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Literal
 
 
 class CaseStatus(StrEnum):
@@ -59,10 +60,19 @@ class InvalidTransition(Exception):
     pass
 
 
+HandoffReason = Literal[
+    "handoff_blocked",
+    "handoff_needs_guard",
+    "nccn_unconfirmed",
+    "needs_human_approver",
+    "unreviewed_criteria",
+]
+
+
 class HandoffBlocked(InvalidTransition):
     """A hand-off guard refused it. `reason_code` names which one, for the log (Task 33)."""
 
-    def __init__(self, message: str, reason_code: str = "handoff_blocked") -> None:
+    def __init__(self, message: str, reason_code: HandoffReason = "handoff_blocked") -> None:
         super().__init__(message)
         self.reason_code = reason_code
 

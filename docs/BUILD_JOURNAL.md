@@ -1366,3 +1366,23 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 **Claude proposed, Maitri changed/rejected:** Claude proposed which notes count as informational (only the preferred-product note) and the new `codes` field name; both are labelled as proposals in the ACs.
 **Verification:** docs only.
 **Production note:** none.
+
+### 2026-12-01 14:29 UTC — 04-testing — Task 34: code-structure cleanup
+**Maitri asked/decided:** "read the handoff and start task 34". In popups: informational notes out of the case header, and drift alerts with no `drug_id` plus a `codes` list (entry above). After the build: "only the preferred-product note is fine, open the PR".
+**Claude did:**
+- **AC1, rules to `app/domain/`:** `adjust_stand_in`, `missing_answer_note` (+ note constants) in `results.py`; `not_in_policy_chunks` in `citations.py`; `DrugScore`/`case_confidence` in `confidence.py`; `non_target_outcome`, `unsupported_order_outcome` (+ notes) in `routing.py`; `plan_drift` in `drift.py`; `alternatives` in new `care_team.py`. The workflow calls them.
+- **AC2, SQL to `app/db/`:** new `approvals.py` (drift check, regimen-change lookup) and `registry_state.py` (approved criteria and PA lists); `api/simulation.py`, `workflow/drift_check.py`, `workflow/factory.py` no longer call `text(`.
+- **AC3:** migration `0009_drug_id_meaning.py` (`outbox.drug_id` nullable, `outbox.codes`, drift alerts and seeded rows converted; downgrade restores). Seeds store the catalog ID; drift alerts store `drug_id` NULL and `codes`; `GET /cases/{id}/outbox` returns `codes`. Design doc §tables and Drift updated. AC3 wording corrected: a plan change lists every code of the new order (Claude's own wording was wrong).
+- **AC4:** `CriteriaSet.kinds()`, display-only `read_criterion_kinds` in the criteria file adapter, `kind` added on read in `GET /cases/{id}/packets`; `SentPacketTab` falls back to the packet's `kind`.
+- **AC5:** `Catalog.products_by_code()`; `evals/run.py` imports the note constants; `ActionReason`/`HandoffReason` `Literal`s.
+- **AC6:** `DrugResult.info_notes` (not stored); `_blocker_notes` skips them. Only the preferred-product note counts (Claude's proposal, confirmed by Maitri).
+- **AC7:** `case-after-drift.json` edited to match a fresh recording (Mvasi PPC results removed, preferred note added, score 0.95 → 0.85, values copied from the re-recorded file), because a full re-record also rewrote case IDs and blanked plan names. Also patched with only the intended changes: `case-drift.json` (catalog IDs), `outbox-drift.json`, `outbox-needs-docs.json` (`codes`), `packets-resubmitted.json` (`kind`).
+- Existing test adapted (not weakened): `test_sent_packets_api.py` also strips and checks `kind`.
+**Claude proposed, Maitri changed/rejected:** none changed. Claude's proposals: the `codes` field name, which notes are informational (confirmed), the module names.
+**Verification:**
+- **Red run (`test-author`):** 108 new tests (95 backend, 13 frontend); the UI caution tests re-pointed to a new G03 Avastin fixture `case-avastin.json`. Backend `pytest`: 34 failed, 1604 passed, 1 error (`test_moved_rules.py`, 50 tests: `ModuleNotFoundError: app.domain.care_team`); frontend: 5 failed, 382 passed. Every failure was for the expected reason (missing module/attribute/migration/field, unchanged behaviour); 19 tests (scanner self-tests, fallback edges) were green from the start. Tests staged.
+- **Green:** backend 1688 passed (private DB), frontend 387, e2e 8/8; ruff, mypy, eslint, tsc clean.
+- **FakeLlm golden run** (15 cases × 2 scripted replies, before vs after, scratch script): every outcome, status, confidence, result and note identical; the only difference is the intended AC6 header change for G05, G07 and G14.
+- **`reviewer`:** no required code findings; required: this journal entry. Should-fix, fixed: one criteria-dir constant and a display-only reader; "re-recorded" wording. Nits fixed: import block noqa, `CaseRegimen` rename and `registry_state.py`, the chunk-note constant, the `drug_id` comment, docstring on read-time kinds. Kept: `kind?: string` on the packet type (a test sends an unknown value; case results use `string` too).
+- **`tech-lead`:** CHANGES REQUIRED → R1 adapter read instead of `demo_allow_unreviewed=True` in a route, R2 real test counts, R3 fixture wording, R4 PR text: all fixed. Advisories A1, A2, A3 (rename/move), A4, A7 applied; A3 row dataclass, A5, A6 left.
+**Production note:** none new. The packet `kind` reads the criteria file as it is now, which may differ from the one used when the packet was sent (display only).

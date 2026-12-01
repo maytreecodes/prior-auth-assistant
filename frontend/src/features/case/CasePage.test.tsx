@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { copy, reply } from "@/test/api-mock";
 import auditReady from "@/test/fixtures/audit-ready.json";
 import afterDrift from "@/test/fixtures/case-after-drift.json";
+import avastin from "@/test/fixtures/case-avastin.json";
 import drift from "@/test/fixtures/case-drift.json";
 import needsDocs from "@/test/fixtures/case-needs-docs.json";
 import ready from "@/test/fixtures/case-ready.json";
@@ -331,18 +332,19 @@ describe("resubmit a pended case (AC12)", () => {
 });
 
 describe("criterion cautions (AC13)", () => {
-  const withCaution = afterDrift.drugs.flatMap((d) => d.results).find((r) => r.caution)!;
-  const withoutCaution = afterDrift.drugs.flatMap((d) => d.results).find((r) => !r.caution)!;
+  // Task 34 AC7: G03 Avastin, whose preferred-product rules carry the reviewer's caution.
+  const withCaution = avastin.drugs.flatMap((d) => d.results).find((r) => r.caution)!;
+  const withoutCaution = avastin.drugs.flatMap((d) => d.results).find((r) => !r.caution)!;
 
   it("shows a result's caution next to it, labelled as the reviewer's note", async () => {
-    renderApp(`#/cases/${afterDrift.id}`, caseRoutes(afterDrift));
+    renderApp(`#/cases/${avastin.id}`, caseRoutes(avastin));
     const item = await screen.findByRole("listitem", { name: new RegExp(withCaution.criterion_id) });
     expect(within(item).getByText(withCaution.caution!, { exact: false })).toBeInTheDocument();
     expect(within(item).getByText(/reviewer's note/i)).toBeInTheDocument();
   });
 
   it("shows nothing extra for a result without a caution", async () => {
-    renderApp(`#/cases/${afterDrift.id}`, caseRoutes(afterDrift));
+    renderApp(`#/cases/${avastin.id}`, caseRoutes(avastin));
     const item = await screen.findByRole("listitem", { name: new RegExp(withoutCaution.criterion_id) });
     expect(within(item).queryByText(/reviewer's note/i)).not.toBeInTheDocument();
   });

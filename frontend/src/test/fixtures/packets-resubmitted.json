@@ -95,7 +95,8 @@
                   "resource": "Condition/023d1fdc-faa0-dd49-bb75-95de866a3c67-dx-nsclc"
                 }
               ],
-              "nccn_confirmed_by": null
+              "nccn_confirmed_by": null,
+              "kind": "criterion"
             },
             {
               "criterion_id": "II.U.1-drivers",
@@ -136,7 +137,8 @@
                   "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-ret"
                 }
               ],
-              "nccn_confirmed_by": null
+              "nccn_confirmed_by": null,
+              "kind": "criterion"
             },
             {
               "criterion_id": "II.U.1.c",
@@ -167,7 +169,8 @@
                   "resource": "MedicationRequest/023d1fdc-faa0-dd49-bb75-95de866a3c67-mr-pemetrexed"
                 }
               ],
-              "nccn_confirmed_by": null
+              "nccn_confirmed_by": null,
+              "kind": "criterion"
             },
             {
               "criterion_id": "I.B",
@@ -187,7 +190,8 @@
                 "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
               },
               "chart_citations": [],
-              "nccn_confirmed_by": null
+              "nccn_confirmed_by": null,
+              "kind": "exclusion"
             }
           ]
         }
@@ -291,7 +295,8 @@
                   "resource": "Condition/023d1fdc-faa0-dd49-bb75-95de866a3c67-dx-nsclc"
                 }
               ],
-              "nccn_confirmed_by": null
+              "nccn_confirmed_by": null,
+              "kind": "criterion"
             },
             {
               "criterion_id": "II.U.1-drivers",
@@ -332,7 +337,8 @@
                   "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-ret"
                 }
               ],
-              "nccn_confirmed_by": null
+              "nccn_confirmed_by": null,
+              "kind": "criterion"
             },
             {
               "criterion_id": "II.U.1.c",
@@ -363,7 +369,8 @@
                   "resource": "MedicationRequest/023d1fdc-faa0-dd49-bb75-95de866a3c67-mr-pemetrexed"
                 }
               ],
-              "nccn_confirmed_by": null
+              "nccn_confirmed_by": null,
+              "kind": "criterion"
             },
             {
               "criterion_id": "I.B",
@@ -383,7 +390,8 @@
                 "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
               },
               "chart_citations": [],
-              "nccn_confirmed_by": null
+              "nccn_confirmed_by": null,
+              "kind": "exclusion"
             }
           ]
         }

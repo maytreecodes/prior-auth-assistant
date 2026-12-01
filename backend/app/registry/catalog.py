@@ -146,6 +146,10 @@ class Catalog(_Strict):
         normalised = code.strip().upper()
         return next((p for d in self.drugs for p in d.products if p.hcpcs == normalised), None)
 
+    def products_by_code(self) -> dict[str, str]:
+        """Every product's HCPCS code → its product name, in catalog order."""
+        return {p.hcpcs: p.name for d in self.drugs for p in d.products}
+
     def molecule_by_code(self) -> dict[str, str]:
         """Every product's HCPCS code → its molecule (or its drug id when no molecule is set)."""
         return {p.hcpcs: d.molecule or d.id for d in self.drugs for p in d.products}

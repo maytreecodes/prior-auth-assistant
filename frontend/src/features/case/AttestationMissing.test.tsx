@@ -3,10 +3,10 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { copy } from "@/test/api-mock";
-import afterDrift from "@/test/fixtures/case-after-drift.json";
+import avastin from "@/test/fixtures/case-avastin.json";
 import { renderApp } from "@/test/render";
 
-type Case = typeof afterDrift;
+type Case = typeof avastin;
 type Result = Case["drugs"][number]["results"][number];
 
 const ATTESTATION_LABEL = "Doctor confirms the preferred product won't work";
@@ -24,7 +24,7 @@ function caseRoutes(body: { id: string; [key: string]: unknown }) {
 
 /** A copy of the recorded case whose PPC-attestation result is the Task 29 missing attestation. */
 function withMissingAttestation(verified: boolean): Case {
-  const body = copy(afterDrift);
+  const body = copy(avastin);
   const attest = body.drugs
     .flatMap((d) => d.results as Result[])
     .find((r) => r.criterion_id === "PPC-attestation")!;

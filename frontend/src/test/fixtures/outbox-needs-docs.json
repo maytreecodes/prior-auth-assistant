@@ -4,6 +4,7 @@
     "kind": "document_request",
     "recipient": "outside_lab",
     "drug_id": "pembrolizumab",
+    "codes": [],
     "subject": "MSI result needed",
     "body": "Please send the MSI.",
     "status": "draft",

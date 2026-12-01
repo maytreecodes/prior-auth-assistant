@@ -11,15 +11,13 @@ approval for this patient, the new case is stopped with that reason (never a sec
 request for an approved regimen). Every check is an audited step on the new case.
 """
 
-import json
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import Connection, Engine
 
-from app.db.case_store import insert_transition
-from app.domain.drift import DriftResult, compare_regimens, drift_reason_code
-from app.domain.state_machine import CaseStatus, transition
+from app.db.approvals import active_approval, record_drift, retired_by
+from app.domain.drift import DriftResult, compare_regimens, drift_reason_code, plan_drift
 from app.logging_setup import get_logger
 from app.ports.chart import UnsupportedCoverage
 from app.workflow.deps import WorkflowDeps
@@ -36,28 +34,6 @@ class DriftCheck:
     stop_reason: str | None = None  # set → don't evaluate the new case; route it to review
 
 
-def _approval(conn: Connection, event: EhrOrderEvent) -> Any:
-    return conn.execute(
-        text(
-            "SELECT a.id, a.case_id, a.plan_id, a.codes FROM approvals a"
-            " JOIN cases c ON c.id = a.case_id"
-            " WHERE a.patient_id = :p AND a.active AND c.status = 'APPROVED'"
-            " AND (CAST(:replaces AS text) IS NULL OR a.case_id = :replaces)"
-            " ORDER BY a.approved_on DESC, a.id DESC LIMIT 1 FOR UPDATE OF a, c"
-        ),
-        {"p": event.patient_id, "replaces": event.replaces_case_id},
-    ).first()
-
-
-def _retired_by(conn: Connection, case_id: str) -> str | None:
-    """The approved case whose approval this (new) case already retired, if any."""
-    found: str | None = conn.execute(
-        text("SELECT case_id FROM approvals WHERE drifted_by_case_id = :c LIMIT 1"),
-        {"c": case_id},
-    ).scalar()
-    return found
-
-
 def _current_plan(deps: WorkflowDeps, patient_id: str) -> str | None:
     try:
         return deps.eligibility.check(patient_id).plan_id
@@ -67,36 +43,11 @@ def _current_plan(deps: WorkflowDeps, patient_id: str) -> str | None:
 
 def _record_drift(
     conn: Connection, row: Any, result: DriftResult, event: EhrOrderEvent, new_case_id: str
-) -> str:
+) -> None:
     quote = f' — "{result.citation.quote}"' if result.citation else ""
     reason = f"drift: {result.reason}{quote}"
-    insert_transition(
-        conn,
-        row.case_id,
-        transition(CaseStatus.APPROVED, CaseStatus.DRIFT_DETECTED, actor="agent", reason=reason),
-    )
-    conn.execute(
-        text("UPDATE cases SET reasons = reasons || CAST(:r AS jsonb) WHERE id = :c"),
-        {"r": json.dumps([reason]), "c": row.case_id},
-    )
-    conn.execute(
-        text("UPDATE approvals SET active = false, drifted_by_case_id = :n WHERE id = :id"),
-        {"n": new_case_id, "id": row.id},
-    )
-    conn.execute(
-        text(
-            "INSERT INTO outbox (case_id, kind, recipient, drug_id, subject, body, status,"
-            " generated_by) VALUES (:c, 'drift_alert', 'coordinator', :codes, :s, :b, 'draft',"
-            " 'template')"
-        ),
-        {
-            "c": row.case_id,
-            "codes": ",".join(result.added) or "regimen",
-            "s": "Regimen change not covered by the existing authorization",
-            "b": f"{reason}. A new case was opened for the new regimen ({event.event_id}).",
-        },
-    )
-    return reason
+    body = f"{reason}. A new case was opened for the new regimen ({event.event_id})."
+    record_drift(conn, row, reason, list(result.added), new_case_id, body)
 
 
 def check_drift(
@@ -104,8 +55,8 @@ def check_drift(
 ) -> DriftCheck:
     new_codes = [d.hcpcs for d in event.drugs]
     with engine.begin() as conn:
-        retired = _retired_by(conn, case_id)
-        row = None if retired else _approval(conn, event)
+        retired = retired_by(conn, case_id)
+        row = None if retired else active_approval(conn, event.patient_id, event.replaces_case_id)
         if retired:
             # A retry of this job: the drift was recorded on the first run. Don't drift again,
             # and evaluate the new regimen as normal.
@@ -124,22 +75,13 @@ def check_drift(
             )
         else:
             plan = _current_plan(deps, event.patient_id)
-            if plan != row.plan_id:
-                result = DriftResult(
-                    True,
-                    tuple(sorted(set(new_codes))),
-                    (),
-                    f"the patient's plan changed from {row.plan_id} to {plan} since the approval",
-                    None,
-                )
-            else:
-                result = compare_regimens(
-                    row.codes,
-                    new_codes,
-                    deps.pa_lists.for_plan(row.plan_id),
-                    event.ordered_on,
-                    molecule_of=deps.catalog.molecule_by_code(),
-                )
+            result = plan_drift(row.plan_id, plan, new_codes) or compare_regimens(
+                row.codes,
+                new_codes,
+                deps.pa_lists.for_plan(row.plan_id),
+                event.ordered_on,
+                molecule_of=deps.catalog.molecule_by_code(),
+            )
             log.info(
                 "drift_checked",
                 case_id=case_id,

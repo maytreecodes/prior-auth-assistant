@@ -34,8 +34,9 @@ from app.api.simulation import order_from_bundle
 from app.config import REPO_ROOT, Settings, load_settings
 from app.db.case_store import accept_event_in
 from app.db.seeds import load_seed_file
+from app.domain.citations import NOT_IN_CHUNKS_NOTE
 from app.domain.drift import compare_regimens
-from app.domain.results import VerifiedResult
+from app.domain.results import NO_RESULT_NOTE, PARSE_FAILURE_NOTE, UNREACHABLE_NOTE, VerifiedResult
 from app.workflow.deps import WorkflowDeps
 from app.workflow.evaluate import INVENTED_NOTE, PROMPT_ID, PROMPT_VERSION, DrugResult
 from app.workflow.events import EhrOrderEvent, OrderedItem
@@ -52,16 +53,16 @@ PROVIDERS = ("nim", "openrouter", "ollama")
 NOT_A_REJECTION = (
     "verified",
     "model reported unknown",
-    "parse failure",
-    "the model gave no result",
+    PARSE_FAILURE_NOTE,
+    NO_RESULT_NOTE,
     "exclusion not found in the chart (absence)",
     "policy exception may apply",
-    "criterion text not found in the chunks",
+    NOT_IN_CHUNKS_NOTE,
     "FDA label stand-in doesn't support it",
     "careful re-check failed",
     "careful re-check gave no result",
     "conflicting ",  # Task 26: "conflicting <MARKER> results in the chart"
-    "the model couldn't be reached",  # Task 33: timeout or provider error
+    UNREACHABLE_NOTE,  # Task 33: timeout or provider error
 )
 
 

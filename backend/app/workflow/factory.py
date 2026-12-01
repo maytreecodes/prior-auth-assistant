@@ -2,7 +2,7 @@
 approved: criteria files whose hash matches an active `criteria_sets` row, and PA lists whose
 `pa_requirement_sets` status is `active`. Everything else routes to human review."""
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine
 
 from app.adapters.chart.mock import MockChart, MockEligibility
 from app.adapters.criteria.file_store import FileCriteriaStore
@@ -10,29 +10,15 @@ from app.adapters.llm.factory import build_chain, build_fast_chain
 from app.adapters.llm.recorded import MockRecordedLlm
 from app.adapters.pa_requirements import FilePaRequirements
 from app.adapters.rag.pg_retriever import PgPolicyRetriever
-from app.config import REPO_ROOT, Settings
+from app.config import CRITERIA_DIR, Settings
 from app.db.case_store import DbRecorder
+from app.db.registry_state import active_criteria_and_plans
 from app.registry.catalog import load_catalog
 from app.workflow.deps import WorkflowDeps
 
 
-def _approved(engine: Engine) -> tuple[dict[str, str], set[str]]:
-    with engine.connect() as conn:
-        hashes = {
-            r.id: r.file_sha256
-            for r in conn.execute(text("SELECT id, file_sha256 FROM criteria_sets WHERE active"))
-        }
-        plans = {
-            r.plan_id
-            for r in conn.execute(
-                text("SELECT plan_id FROM pa_requirement_sets WHERE status = 'active'")
-            )
-        }
-    return hashes, plans
-
-
 def build_deps(settings: Settings, engine: Engine) -> WorkflowDeps:
-    hashes, plans = _approved(engine)
+    hashes, plans = active_criteria_and_plans(engine)
     chart = MockChart()
     recorded = settings.llm.recorded_responses
     # Recorded mode (the smoke test) replays one answer per call, so it runs without the cascade.
@@ -44,7 +30,7 @@ def build_deps(settings: Settings, engine: Engine) -> WorkflowDeps:
         eligibility=MockEligibility(chart),
         pa_lists=FilePaRequirements(active_plans=plans),
         criteria=FileCriteriaStore(
-            REPO_ROOT / "data" / "criteria",
+            CRITERIA_DIR,
             demo_allow_unreviewed=settings.demo_allow_unreviewed_criteria,
             approved_hashes=hashes,
         ),

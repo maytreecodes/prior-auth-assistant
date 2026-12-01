@@ -6,7 +6,7 @@ CoverMyMeds/FastAuth already handles PA submission at US Oncology. This agent do
 
 ## Project status
 
-**Current phase:** `04-testing`, not yet approved. `main` has the whole build (Tasks 1–17, 19 and 21–24). Latest checks (with Task 25): backend 1207, frontend 302, end-to-end 8/8. The golden set with the speed cascade scored 15/15 correct paths, with 0 invented facts and a mean of 47 s per case. Tasks added during testing at Maitri's request: 17 (progress panel), 19 (speed cascade), 21 (plain-language case screen), 22 (Order & chart tab), 23 (case header shows only blockers) and 24 (no developer IDs outside the developer tabs). On 2026-12-01 she answered every open review-queue item and chose to build Tasks 25–36 ([docs/03-tasks.md](docs/03-tasks.md)). **Now (overnight build, 2026-12-01):** Tasks 25, 26 and 36 are merged. Tasks 30, 31, 27, 28, 29, 32 and 33 are in review as stacked PRs #50 → #56 (merge bottom-up). Task 35 (#57) is built but **blocked on Maitri's decision** about its split-word rule (see [docs/REVIEW_QUEUE.md](docs/REVIEW_QUEUE.md)). Latest checks on the top branch: backend 1579, frontend 374, end-to-end 8/8; a live NIM golden run scored 14/15 correct paths (G06 passed on a rerun) and 100% on every other metric. **Next:** Maitri merges #50–#56 and decides the Task 35 rule; then Task 34 (code cleanup). Tasks 18 and 20 are on hold. Since Task 31, editing `regimens:` in `config/payers.yaml` needs an API restart.
+**Current phase:** `04-testing`, not yet approved. `main` has the whole build (Tasks 1–17, 19 and 21–24). Latest checks (with Task 25): backend 1207, frontend 302, end-to-end 8/8. The golden set with the speed cascade scored 15/15 correct paths, with 0 invented facts and a mean of 47 s per case. Tasks added during testing at Maitri's request: 17 (progress panel), 19 (speed cascade), 21 (plain-language case screen), 22 (Order & chart tab), 23 (case header shows only blockers) and 24 (no developer IDs outside the developer tabs). On 2026-12-01 she answered every open review-queue item and chose to build Tasks 25–36 ([docs/03-tasks.md](docs/03-tasks.md)). **Now (2026-12-01):** Tasks 25–33, 35 and 36 are merged. Task 34 (code-structure cleanup: rules into `app/domain/`, SQL into `app/db/`, one meaning for `drug_id` with migration 0009) is in review. Latest checks: backend 1688, frontend 387, end-to-end 8/8; the last live NIM golden run passed every metric (path 15/15, mean 71 s). **Next:** Maitri reviews and merges Task 34; phase 04 approval. Tasks 18 and 20 are on hold. Since Task 31, editing `regimens:` in `config/payers.yaml` needs an API restart.
 
 **How the build is delivered:** one feature PR per task, each branched from `main`. Tasks 1–15 were first delivered as a stack of PRs.
 - Each PR is opened by Claude Code on Maitri's behalf, with tests written first, the `reviewer` subagent's findings, and CI results.
@@ -139,7 +139,7 @@ That's all. Continue with "Running the app" below.
 
 ## Running the app
 
-Built: Tasks 1–17, 19 and 21–24: backend, workflow and worker, API, drift detection, UI, golden-set evals, Playwright smoke test, docs and the testing-phase additions.
+Built: Tasks 1–17, 19 and 21–36: backend, workflow and worker, API, drift detection, UI, golden-set evals, Playwright smoke test, docs and the testing-phase additions.
 
 **PowerShell tip:** if `npm` or `npx` says *"running scripts is disabled on this system"*, type `npm.cmd` and `npx.cmd` instead (see the top of the [beginner's guide](docs/beginners-guide.md)).
 

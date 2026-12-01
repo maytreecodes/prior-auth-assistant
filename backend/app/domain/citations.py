@@ -389,3 +389,25 @@ def _verify(
         reasons=result.reasons,
         verification_note=note,
     )
+
+
+NOT_IN_CHUNKS_NOTE = "criterion text not found in the chunks"
+
+
+def not_in_policy_chunks(
+    criterion_id: str, source_doc: str, caution: str | None, model_reasons: str = ""
+) -> VerifiedResult:
+    """The reviewed text isn't in the ingested document, so nothing the model says about it can
+    be checked, even a verdict with no quote (missing evidence, absence): Unknown. The model's
+    reasons are kept so the Unknown can be explained afterwards."""
+    return VerifiedResult(
+        criterion_id=criterion_id,
+        status="unknown",
+        verified=False,
+        structured_evidence=False,
+        policy=None,
+        charts=(),
+        reasons=model_reasons,
+        verification_note=f"{NOT_IN_CHUNKS_NOTE} of {source_doc}",
+        caution=caution,
+    )

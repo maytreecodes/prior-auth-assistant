@@ -1682,7 +1682,7 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 3. **`drug_id` means the catalog drug ID everywhere,** or null where no single catalog drug applies:
    - an unsupported code's row (Task 28): null, as today
    - seeded rows (`case_drugs`, role `seeded`): the catalog ID looked up from the code, not the lower-cased product name
-   - drift alerts (`outbox`, kind `drift_alert`): null, with the added codes in a new `codes` list field (empty list when none were added, e.g. a plan change); other outbox rows keep their drug ID and an empty `codes`
+   - drift alerts (`outbox`, kind `drift_alert`): null, with the codes the alert is about in a new `codes` list field (the added codes; for a plan change, every code of the new order, as stored today); other outbox rows keep their drug ID and an empty `codes`
 
    An Alembic migration converts existing rows, and its downgrade restores them. The design doc says what `drug_id` means.
 4. **Sent packet label.** `GET /cases/{id}/packets` adds `kind` to every packet criterion, looked up from the criteria files, without changing the stored packet. The tab uses it when a rule is no longer on the case, so an unmet exclusion shows "Doesn't apply", not "Doesn't meet".

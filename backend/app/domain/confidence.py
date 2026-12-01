@@ -11,6 +11,7 @@ conditions and for a citation of absence. Thresholds from config cap the level, 
 can never be reported as High.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -103,3 +104,32 @@ def score_confidence(inputs: ConfidenceInputs, thresholds: Thresholds) -> Confid
     if not reasons:
         reasons.append("all criteria verified against structured chart data")
     return Confidence(level=level, score=round(score, 3), reasons=reasons)
+
+
+@dataclass(frozen=True)
+class DrugScore:
+    """One drug's part in the case confidence."""
+
+    confidence: Confidence | None  # from its criteria evaluation, if it had one
+    human_review: bool  # its outcome is NEEDS_HUMAN_REVIEW
+    pa_level: Level | None  # its PA answer's level when that alone decided it; None → skipped
+
+
+def case_confidence(
+    drugs: Sequence[DrugScore], thresholds: Thresholds
+) -> tuple[Level | None, float | None]:
+    """Lowest drug confidence. A drug decided only by its PA answer scores at its level's
+    threshold; a drug sent to human review without an evaluation counts as Low."""
+    levels: list[tuple[Level, float]] = []
+    for d in drugs:
+        if d.confidence is not None:
+            levels.append((d.confidence.level, d.confidence.score))
+        elif d.human_review:
+            levels.append(("low", 0.0))
+        elif d.pa_level is not None:
+            score = thresholds.high if d.pa_level == "high" else thresholds.medium
+            levels.append((d.pa_level, score))
+    if not levels:
+        return None, None
+    level = min((lvl for lvl, _ in levels), key=_RANK.__getitem__)
+    return level, min(score for _, score in levels)

@@ -293,7 +293,7 @@ stateDiagram-v2
 - notify the care team
 - simulate the insurer decision
 
-**Drift** is a plain function (`app/workflow/drift_check.py`; updated 2026-12-01, approved by Maitri), started when a regimen-change event arrives for a patient with an `APPROVED` case. It is deterministic code that compares the new regimen's HCPCS codes and products with the approved packet:
+**Drift** is a plain function (`app/workflow/drift_check.py`, with its rules in `app/domain/drift.py` and its SQL in `app/db/approvals.py`; updated 2026-12-01, approved by Maitri), started when a regimen-change event arrives for a patient with an `APPROVED` case. It is deterministic code that compares the new regimen's HCPCS codes and products with the approved packet:
 - **UHC, drug added:** cite *"Adding a new injectable chemotherapy drug… will require new authorization"*.
 - **Aetna, product code changed** (J9271 → J9277): the approval doesn't cover the new code.
 
@@ -363,12 +363,12 @@ The **numeric score** (0–1) is the share of criteria resolved with verified st
 | `ehr_events` | Raw events. **Unique `event_id`** for idempotency (G13). |
 | `jobs` | Queue: `status`, `attempts`, `locked_at`. The worker uses `SELECT … FOR UPDATE SKIP LOCKED`. |
 | `cases` | One per order. Patient ref, payer, plan, status, current confidence. |
-| `case_drugs` | One per ordered drug. HCPCS, PA-required result + citation, drug outcome. |
+| `case_drugs` | One per ordered drug. `drug_id` (the catalog drug ID; null for a code the catalog doesn't support), HCPCS, PA-required result + citation, drug outcome. |
 | `criterion_results` | Status, policy citation (chunk IDs, quote, version, as-of), chart citation (resource ID, path, quote), reasons, verification result |
 | `case_transitions` | Every state change, with actor and reason |
 | `agent_steps` | **Audit:** node, inputs (references, not raw PHI), retrieved chunk IDs, provider, model, prompt ID/version, raw output, parsed output, validation result, confidence, numeric score, latency, tokens |
 | `human_actions` | Acting user, action (approve handoff, NCCN checkbox, send request…), timestamp, details |
-| `outbox` | Drafted and sent messages: recipient type, body, status (draft/sent), sent_by |
+| `outbox` | Drafted and sent messages: recipient type, `drug_id` (the catalog drug ID; null for a drift alert, which is about the regimen), `codes` (the codes a drift alert is about; empty otherwise), body, status (draft/sent), sent_by |
 | `submissions` | Case packets handed to MockCoverMyMeds: reference number, simulated decision |
 | `approvals` | Approved authorizations (codes, products, dates), used by drift. Seeded for demo case 5 and G6. |
 | `policy_chunks` | Chunk text, embedding (`vector`), `tsvector`, document, section, page, version. Links to `policy_documents`. |

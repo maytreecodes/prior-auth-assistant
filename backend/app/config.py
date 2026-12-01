@@ -20,6 +20,7 @@ from pydantic import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+CRITERIA_DIR = REPO_ROOT / "data" / "criteria"  # the reviewed criteria files
 DEFAULT_SETTINGS_PATH = REPO_ROOT / "config" / "settings.yaml"
 DEFAULT_DOTENV_PATH = REPO_ROOT / ".env"
 DEFAULT_CRITERIA_LABELS_PATH = REPO_ROOT / "config" / "criteria-labels.yaml"

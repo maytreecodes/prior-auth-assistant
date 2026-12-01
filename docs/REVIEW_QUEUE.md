@@ -8,7 +8,7 @@ None.
 
 ## 🟡 When you're back
 
-2. **Task 34 (in progress on `feat/43-code-cleanup`):** the session audit's follow-ups are folded into Task 34's ACs in `docs/03-tasks.md` (AC1, AC5, AC7, Claude's proposals). Your two choices today are in too: informational notes out of the case header (AC6), and drift alerts with no `drug_id` plus a `codes` list (AC3).
+2. **Task 34 (PR open):** built on `feat/43-code-cleanup`. Please review and merge the PR. Only the preferred-product note counts as informational (you confirmed). Side effect: a review case whose only note is that one now shows no reason in the header.
 3. **Task 32 question:** when the careful re-check (the slower second look at a risky answer) fails or gives no result, the Unknown is saved with no model reasons, although the first, fast answer had some. Keep the first answer's reasons on it (labelled "first pass")? It goes beyond Task 32's ACs, so I left it.
 4. **Task 33:** please confirm two proposals: the log reason-code names (e.g. `wrong_status`, `nccn_unconfirmed`), and that an order that both adds a drug needing PA and swaps a product logs `new_drug`. Also: `drift_checked` isn't written on a job retry or when `replaces_case_id` isn't an active approval (no comparison runs); add a code for those?
 5. **Task 29 question:** a missing prescriber statement now reads "Information missing", but the result stays "verified", so the plain reason ("no statement from the prescriber was found in the chart") never shows on screen; "Show proof" shows the raw note instead. Should it be marked "not verified", or should the note show on "Information missing" cards? The model's own "Why" text may also still say "not met".

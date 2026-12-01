@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from app.domain.criteria import (
     CriteriaNotFound,
     CriteriaSet,
+    CriterionKind,
     IncompleteReview,
     InvalidCriteria,
     UnreviewedCriteria,
@@ -74,3 +75,14 @@ class FileCriteriaStore:
         if state == "unreviewed" and not self._demo:
             raise UnreviewedCriteria(f"{policy_id}: not yet reviewed by Maitri")
         return LoadedCriteria(criteria, state == "unreviewed", sha)
+
+
+def read_criterion_kinds(criteria_dir: Path, policy_id: str, drug: str) -> dict[str, CriterionKind]:
+    """Display only, never used for a decision: each rule's kind from the criteria file as it is
+    now, without the review gate or the sync's hash check (Task 34 AC4, the Sent packet tab).
+    A file that is gone or doesn't parse gives none."""
+    path = criteria_dir / criteria_file_name(policy_id, drug)
+    try:
+        return CriteriaSet.model_validate(yaml.safe_load(path.read_bytes())).kinds()
+    except (OSError, yaml.YAMLError, ValidationError):
+        return {}

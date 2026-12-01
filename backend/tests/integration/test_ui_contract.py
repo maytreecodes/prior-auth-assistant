@@ -21,12 +21,24 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
+from app.adapters.llm.fake import FakeLlm
 from app.config import REPO_ROOT
+from app.db.case_store import DbRecorder
 from app.db.seeds import load_seed_approvals
+from app.worker.loop import process_next_job
+from app.workflow.deps import WorkflowDeps
 from tests.integration.test_api import ME, _run_worker, seed_coverage_row
 from tests.integration.test_case_flow import DEMO1
 from tests.integration.test_drift_flow import CRC, _work
-from tests.workflow.conftest import Verdict, order, verdicts
+from tests.integration.test_friendly_labels_api import _seed_documents
+from tests.workflow.conftest import (
+    Harness,
+    Verdict,
+    committed_retriever,
+    order,
+    reviewed_versions,
+    verdicts,
+)
 
 pytestmark = pytest.mark.integration
 FIXTURES = REPO_ROOT / "frontend" / "src" / "test" / "fixtures"
@@ -102,6 +114,45 @@ def test_case_fixtures_match_the_api(client: TestClient, engine: Engine) -> None
     _check("audit-ready", _ok(client, f"/cases/{ready}/audit"))
     _check("outbox-needs-docs", _ok(client, f"/cases/{docs}/outbox"))
     _check("outbox-drift", _ok(client, f"/cases/{approved}/outbox"))
+
+
+# The source register's titles for the documents a UHC bevacizumab case cites.
+UHC_TITLES = {
+    "uhc-injectable-chemo-pa": "UHC PA for injectable chemotherapy and related cancer therapies",
+    "uhc-oncology-medication": (
+        "UHC Oncology Medication Clinical Coverage (Commercial and Individual Exchange)"
+    ),
+    "fda-label-bevacizumab": "FDA label (DailyMed SPL): AVASTIN (bevacizumab), NCCN stand-in",
+}
+
+
+def test_avastin_case_fixture_matches_the_api(client: TestClient, engine: Engine) -> None:
+    """Task 34 AC7: G03 (demo-3), UHC FOLFOX + brand Avastin. Avastin is non-preferred, so its
+    preferred-product rules (with their reviewer cautions) are on the case: the UI's caution
+    tests use this case, now that a Mvasi order has no product rules (Task 27)."""
+    case_id = client.post("/events/ehr-order", json=order("demo-3"), headers=ME).json()["case_id"]
+    no_intolerance = ("onc-note", "content[0].attachment.data")
+    # The register holds each policy's reviewed version as written (no "policy has changed" note),
+    # so the recorded citations show the version a coordinator would read.
+    retriever = committed_retriever(versions=reviewed_versions())
+    script: dict[str, list[object]] = {
+        "criterion_eval": [
+            verdicts(
+                {
+                    "DSC-crc": Verdict("met", [("dx-crc", "code.text")]),
+                    "PPC-intolerance": Verdict("not_met", [no_intolerance]),
+                    "PPC-attestation": Verdict("missing_evidence"),
+                }
+            )
+        ],
+        "care_team_note": ['{"subject": "Avastin: criteria not met", "body": "Reasons."}'],
+    }
+    h = Harness(FakeLlm(script), retriever=retriever)  # type: ignore[arg-type]
+    deps = WorkflowDeps(**{**h.deps().__dict__, "recorder": DbRecorder(engine)})
+    while process_next_job(engine, lambda: deps):
+        pass
+    _seed_documents(engine, UHC_TITLES)  # the cited documents' register titles (Task 24)
+    _check("case-avastin", _ok(client, f"/cases/{case_id}"))
 
 
 def test_packet_fixture_matches_the_api(client: TestClient, engine: Engine) -> None:

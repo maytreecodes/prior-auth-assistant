@@ -5,10 +5,11 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { copy } from "@/test/api-mock";
 import afterDrift from "@/test/fixtures/case-after-drift.json";
+import avastin from "@/test/fixtures/case-avastin.json";
 import ready from "@/test/fixtures/case-ready.json";
 import { renderApp } from "@/test/render";
 
-type Case = typeof ready | typeof afterDrift;
+type Case = typeof ready | typeof afterDrift | typeof avastin;
 type Result = Case["drugs"][number]["results"][number];
 
 // Synthetic plain names for the test; the real ones come from config/criteria-labels.yaml.
@@ -126,7 +127,7 @@ describe("AC2: each criterion card shows a plain verdict, the plain name and the
   });
 
   it("keeps the reviewer's note visible with the proof folded", async () => {
-    const body = labelled(afterDrift);
+    const body = labelled(avastin);
     const withCaution = result(body, "PPC-intolerance");
     renderApp(`#/cases/${body.id}`, caseRoutes(body));
     const card = await findCard(LABELS["PPC-intolerance"]!);
@@ -140,7 +141,7 @@ describe("AC2: each criterion card shows a plain verdict, the plain name and the
 
 describe("AC3: the citation, the policy's wording and the chart evidence sit under Show proof", () => {
   it("folds the proof by default and shows all of it when opened", async () => {
-    const body = labelled(afterDrift);
+    const body = labelled(avastin);
     const r = result(body, "PPC-intolerance");
     const p = r.policy_citation!;
     const chart = r.chart_citations[0]!;
@@ -168,7 +169,7 @@ describe("AC3: the citation, the policy's wording and the chart evidence sit und
   });
 
   it("names what is inside: 'Show proof: policy p. 2, 1 chart item'", async () => {
-    const body = labelled(afterDrift);
+    const body = labelled(avastin);
     renderApp(`#/cases/${body.id}`, caseRoutes(body));
     const card = await findCard(LABELS["PPC-intolerance"]!);
     expect(proofToggle(card)).toHaveAccessibleName(/show proof.*policy p\. 2.*\b1 chart item\b(?!s)/i);

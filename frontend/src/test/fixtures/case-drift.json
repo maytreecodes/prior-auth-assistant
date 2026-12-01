@@ -89,7 +89,7 @@
     {
       "id": 8,
       "case_id": "case-seed-demo-5",
-      "drug_id": "mvasi",
+      "drug_id": "bevacizumab",
       "hcpcs": "Q5107",
       "product": "Mvasi",
       "role": "seeded",

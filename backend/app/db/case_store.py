@@ -371,8 +371,8 @@ def load_outbox(engine: Engine, case_id: str) -> list[dict[str, Any]]:
     with engine.connect() as conn:
         rows = conn.execute(
             text(
-                "SELECT id, kind, recipient, drug_id, subject, body, status, generated_by, sent_by,"
-                " sent_at, created_at FROM outbox WHERE case_id = :id ORDER BY id"
+                "SELECT id, kind, recipient, drug_id, codes, subject, body, status, generated_by,"
+                " sent_by, sent_at, created_at FROM outbox WHERE case_id = :id ORDER BY id"
             ),
             {"id": case_id},
         ).mappings()
@@ -451,3 +451,16 @@ def load_packets(engine: Engine, case_id: str) -> list[dict[str, Any]]:
             {"id": case_id},
         ).mappings()
         return [dict(r) for r in rows]
+
+
+def drug_policies(engine: Engine, case_id: str) -> dict[str, str | None]:
+    """The case's catalog drugs → the policy their rules came from (None: none was used)."""
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT drug_id, policy_id FROM case_drugs"
+                " WHERE case_id = :id AND drug_id IS NOT NULL"
+            ),
+            {"id": case_id},
+        )
+        return {r.drug_id: r.policy_id for r in rows}
