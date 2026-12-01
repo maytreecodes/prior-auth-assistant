@@ -112,11 +112,14 @@ Run unit tests and lint before every commit. Don't commit failing tests.
 - Update the README whenever setup steps change.
 
 ## Subagents (in `.claude/agents/`)
-Use them for independence and focused context, not for parallel building. Main-session Claude builds the code.
+Use them for independence and focused context. Main-session Claude builds the code, except for parallel building (decided 2026-12-01):
+- A builder agent may build a task whose files don't overlap any task in progress, in its own git worktree and `feat/*` branch. The same rules apply: tests first by `test-author`, `reviewer` and `tech-lead`, a journal entry, one PR per task.
+- Tasks that share files, or that change AI outcomes (the golden set), stay sequential.
+- `test-author` may write the next task's tests ahead, in its own worktree.
 - `test-author` (added 2026-11-29): at the start of each task, writes the failing tests from the task's acceptance criteria in `docs/03-tasks.md`, runs them red and reports an AC-to-test map. It writes tests only, never application code.
 - `reviewer`: reviews the diff at the end of each task for correctness, security, PHI leaks and adherence to this file. It did not write the code. It also checks that no test written by `test-author` was weakened.
 - `tech-lead` (added 2026-11-29): the quality gate for unattended work. It is read-only and returns **APPROVE** or **CHANGES REQUIRED**.
-  - **Task gate:** after the `reviewer`'s findings are fixed and before commit or PR, it checks the task's diff and the draft PR description for architectural accuracy, technical quality, readability and debuggability, and a short, truthful description.
+  - **Task gate:** it runs at the same time as the `reviewer` (decided 2026-12-01). Findings from both are fixed in one pass, and the `tech-lead` re-checks if it returned CHANGES REQUIRED. Before commit or PR, it checks the task's diff and the draft PR description for architectural accuracy, technical quality, readability and debuggability, and a short, truthful description.
   - **Session audit:** at the end of every unattended session, it checks everything built in the session for drift across tasks.
   - Required findings are fixed before committing. After 3 honest attempts, they are logged as urgent in `docs/REVIEW_QUEUE.md`.
 - `policy-analyst`: reads the payer policy documents in `data/policies/` (gitignored source files) and extracts structured criteria with citations into `data/criteria/` (committed, and reviewed by Maitri before use).
@@ -188,7 +191,7 @@ These apply whenever Claude works while Maitri is away. They never override the 
 - Never fake progress. Never mark a test skipped or expected-to-fail to get green. Report failures with their output.
 
 **Leave a trail**
-- After every task: `reviewer` findings fixed, then the `tech-lead` task gate passed, then a journal entry, `docs/REVIEW_QUEUE.md` updated, a commit, a push of the feature branch, and the PR opened or updated.
+- After every task: `reviewer` and `tech-lead` run together, their findings are fixed, and the `tech-lead` gate is passed. Then a journal entry, `docs/REVIEW_QUEUE.md` updated, a commit, a push of the feature branch, and the PR opened or updated.
 - At the end of every unattended session: run the `tech-lead` session audit, fix or log its required findings, and include its verdict in the final report.
 
 ## Don't
