@@ -243,8 +243,7 @@ def test_ac4_never_an_unknown_caused_by_a_policy_exception(rating: Any) -> None:
 
 
 def test_ac4_a_preferred_product_answer_judged_by_the_model_may_be_rechecked() -> None:
-    # Only results *decided by rule* are on the never-list; those never reach `risky` (see the
-    # workflow tests). A product rule the model judged is treated like any other answer.
+    # A product rule the model judged is treated like any other answer.
     item = RiskInput("CPS-zirabev", "product", "unknown", (("product",),))
     assert risky([item], EMPTY, fast_self_rating="high") == {"CPS-zirabev": "C"}
 

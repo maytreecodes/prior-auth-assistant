@@ -220,7 +220,11 @@ def test_ac4_end_transition_keeps_every_backbone_note() -> None:
     result = _run("g14-uhc-mvasi", {"criterion_eval": [verdicts(G14_MET)]})
     end = result.transitions[-1]
     assert end.to_status == "READY_FOR_REVIEW"
-    assert end.reason == "; ".join([REGIMEN_NOTE] * 3)
+    # Task 27: the Mvasi drug's preferred-product note is audited with the backbone notes.
+    preferred = (
+        "Mvasi is the insurer's preferred product, so the preferred-product rules don't apply"
+    )
+    assert end.reason == "; ".join([REGIMEN_NOTE] * 3 + [preferred])
 
 
 def test_ac4_end_transition_keeps_every_note_of_every_drug_unlabelled(tmp_path: Path) -> None:

@@ -198,8 +198,14 @@ def test_g14_uhc_mvasi_is_ready_with_the_nccn_box_required() -> None:
     assert result.status == "READY_FOR_REVIEW"
     assert result.unconfirmed_stand_ins == 1
     bev = _drug(result, "bevacizumab")
-    preferred = {r.criterion_id: r for r in bev.results}["PPC-intolerance"]
-    assert preferred.status == "met"  # the ordered product IS the preferred one (decided by rule)
+    # Task 27: the ordered product IS the preferred one, so no PPC rule applies; one note says so.
+    assert not [r for r in bev.results if r.criterion_id.startswith("PPC-")]
+    assert (
+        bev.notes.count(
+            "Mvasi is the insurer's preferred product, so the preferred-product rules don't apply"
+        )
+        == 1
+    )
     assert "PPC-intolerance" not in h.llm.calls[0].messages[-2].content  # not asked of the model
 
 

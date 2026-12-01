@@ -207,6 +207,20 @@ class CriteriaSet(_Strict):
             *self.continuation,
         ]
 
+    def preferred_product_note(self, hcpcs: str, product: str) -> str | None:
+        """Task 27: the product rules are written about the non-preferred products. An order for
+        a product they only name as preferred gets this note instead of rules; a product a rule
+        applies to is judged by that rule, and one no rule mentions gets nothing."""
+        rules = self.product_criteria
+        if any(hcpcs in r.applies_to_products for r in rules):
+            return None
+        if not any(hcpcs in r.preferred_products for r in rules):
+            return None
+        return (
+            f"{product} is the insurer's preferred product, so the preferred-product rules"
+            " don't apply"
+        )
+
 
 def criteria_set_id(policy_id: str, drug: str | None) -> str:
     """One policy document can cover several drugs (UHC), so a criteria set is document + drug."""

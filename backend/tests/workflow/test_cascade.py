@@ -355,27 +355,21 @@ def test_ac4_never_a_criterion_whose_text_is_not_in_the_policy_chunks() -> None:
     assert _results(result)["II.U.1-drivers"].status == "unknown"
 
 
-def _cps_avastin_page(page: int) -> Callable[[PolicyChunk], PolicyChunk | None]:
-    text = citation_targets(committed_criteria()[AETNA_BEV_FILE])["CPS-avastin"].text
-    return lambda c: replace(c, page=page) if c.text == text else c
-
-
 G7 = {
     "I.E": Verdict("met", [("dx-crc", "code.text")]),
     **{x: Verdict("not_met") for x in ("EIU-I.squamous-lung", "EIU-II", "EIU-IV")},
 }
 
 
-def test_ac4_never_a_preferred_product_result_decided_by_rule_even_when_unknown() -> None:
+def test_ac4_a_preferred_product_order_never_rechecks_a_product_rule() -> None:
+    # Task 27: a Mvasi order has no CPS rules at all, so none can reach the careful pass.
     careful = CarefulLlm()
     result, _ = _run(
         "g7-policy-silent",
         _fast(verdicts(G7, self_confidence="low")),  # low: every eligible answer is re-checked
         careful,
-        retriever=committed_retriever(adjust=_cps_avastin_page(3)),
     )
-    rules = {c: r for c, r in _results(result, "bevacizumab").items() if c.startswith("CPS-")}
-    assert rules["CPS-avastin"].status == "unknown"  # decided by rule, then failed its check
+    assert not [c for c in _results(result, "bevacizumab") if c.startswith("CPS-")]
     asked = {cid for call in careful.calls for cid in call}
     assert not any(cid.startswith("CPS-") for cid in asked)
 

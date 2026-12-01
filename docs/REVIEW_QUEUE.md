@@ -8,10 +8,16 @@ None.
 
 ## 🟡 When you're back
 
-1. **To do:** Task 25 is being built now (Maitri: "start build task 25"). Proposed Task 36 (the README blocker, see Resolved) is suggested next. Tasks 18, 20 and 26–35 wait for your go; all are at the end of `docs/03-tasks.md`.
-2. **Phase 04:** not yet approved.
-3. **Old cases** keep their old note wording until you rerun them (Tasks 23–24).
-4. **Task 36 (PR #47):** please review the single-space join in the `data/sources.md` note (Claude's proposal). The `docs/02-design.md` §11 wording was resolved on 2026-12-01: Maitri approved "fingerprint (page text for HTML, whole file otherwise)", and it's updated in the PR.
+1. **Overnight build (2026-12-01):** Tasks 26–35 are being built while you sleep ("complete all pending tasks overnight"). `gh pr merge` stays denied in `.claude/settings.json`, so you chose "Stack instead". Every PR targets `main` and says which PR to merge first. Merge them bottom-up.
+2. **Task 27:**
+   - **Proposal:** the PRD §9 G14 wording is mine. It now reads: "No preferred-product rules apply: a note says Mvasi is the insurer's preferred product (Task 27)." You only chose "Note, no rules".
+   - **Follow-up:** if a Mvasi order fails (parse failure or citation failure) and goes to human review, the case header lists the preferred-product note as a review reason, although it explains nothing. Should informational notes stay out of the header? Not in the task's ACs.
+   - **Follow-up:** the recorded UI fixture `frontend/src/test/fixtures/case-after-drift.json` still shows Mvasi with "met by code" `PPC-*` results, which the backend can no longer produce. Proposed for Task 34: re-record it, and point the caution tests at G03 Avastin.
+3. **Task 26 (PR #49, merged):** please confirm the new `conflict_check` audit step and the two-conflict note wording ("conflicting EGFR and ALK results in the chart"). Both are my proposals.
+4. **Task 30 (PR #50):** please confirm two proposals: the patient label without "· insurer", and Regimen on its own row.
+5. **Phase 04:** not yet approved.
+6. **Old cases** keep their old note wording until you rerun them (Tasks 23–24).
+7. **Task 36 (PR #47):** please review the single-space join in the `data/sources.md` note (Claude's proposal). The `docs/02-design.md` §11 wording was resolved on 2026-12-01: Maitri approved "fingerprint (page text for HTML, whole file otherwise)", and it's updated in the PR.
 
 ## ✅ Resolved
 

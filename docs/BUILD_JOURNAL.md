@@ -1148,3 +1148,23 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - `reviewer`: no blockers. Its suggestions applied: find the overridden rules by object identity, not by note text; record the earlier note; name the new file in the `format.ts` comment. Its broad-eval-prefix suggestion wasn't applied, because test_ac7 requires `NOT_A_REJECTION` to hold a prefix of the note.
 - `tech-lead`: CHANGES REQUIRED, with 2 required findings, both fixed: (1) the audit list matched note text; (2) a false sentence in the PR text. Its 3 advisories were applied: `Criterion.biomarkers`, the step label, and `drug` in the log line. Re-check: APPROVE.
 **Production note:** conflicts written only in free-text notes are still not detected (a known limitation). The careful re-check can still spend a model call on a rule the conflict then forces to Unknown; that order is what AC2 asks for. No live golden run yet: it comes after Task 35, as planned.
+
+### 2026-12-01 05:18 UTC — 04-testing — Task 27: product rules only for the ordered product
+**Maitri asked/decided:** "complete all pending tasks overnight" (she's away). The spec's choices are hers: "Only the ordered product's rule" and "Note, no rules". For merging she chose "Stack instead", because `gh pr merge` stays denied.
+**Claude did:**
+- `test-author` wrote the red tests first and they were staged:
+  - tests: `tests/workflow/test_ordered_product_rules.py`, `tests/evals/test_ordered_product_golden.py`, `tests/integration/test_ordered_product_rules_api.py`, `frontend/src/features/case/PreferredProductNote.test.tsx`
+  - golden expectations: G05 and G14 drop `PPC-*`; G07 drops `CPS-*`
+  - red run: 30 tests (27 backend, 3 screen). 17 failed for the expected reason. 13 passed red because they guard unchanged behaviour (Avastin orders, products no rule mentions, and the screen, which already shows notes as they come). The rest of the backend suite stayed green (1295).
+- Built:
+  - `CriteriaSet.preferred_product_note` in `app/domain/criteria.py`, called from `evaluate_target_drug`, with a `preferred_product_note` log line
+  - removed the "met by code" path (`_preferred_product_results`, `_code_citation`), `OrderedDrug.request_ref` and `_requests_by_code` in `graph.py`, and the eval's "decided by rule" exception
+  - PRD §9 G14 wording updated (Claude's proposal)
+- Seven existing tests asserted the old behaviour. Four were rewritten: G14 in `test_workflow.py`; the cascade AC4 test; the Aetna Mvasi citation test; and the end-transition reason in `test_case_reasons.py`, which now includes the note. Three were deleted, because they only tested the met-by-code path (its caution, a page mismatch, a missing page). Page checks stay covered in `tests/domain/test_citation_chunks.py`.
+**Claude proposed, Maitri changed/rejected:** not yet seen by Maitri: the PRD G14 wording, and the rule placed in the domain (so Task 34 has one less thing to move).
+**Verification:**
+- backend 1309 passed, on a private test database; frontend 311 passed; ruff, mypy, eslint and tsc clean; e2e 8/8
+- An earlier full run had 1 failure and 1 error. Cause: the reviewer was running tests on the same database at the same time. Both tests passed when rerun alone.
+- `reviewer`: no code blockers. Applied: the rewritten Mvasi test again checks all 4 CPS rules. Logged for Task 34: the recorded fixture `case-after-drift.json` still shows met-by-code results.
+- `tech-lead`: CHANGES REQUIRED, with 5 required findings: 4 about PR truthfulness and sections, 1 a stale docstring in `cascade.py`. All fixed. Advisories applied: an always-true assertion removed; the log line added. The header-note follow-up is in REVIEW_QUEUE. Re-check: APPROVE.
+**Production note:** no change to the criteria files. A Mvasi order that fails would list the informational note as a review reason in the case header (REVIEW_QUEUE follow-up).
