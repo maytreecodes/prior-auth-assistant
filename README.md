@@ -6,9 +6,9 @@ CoverMyMeds/FastAuth already handles PA submission at US Oncology. This agent do
 
 ## Project status
 
-**Current phase:** `04-testing`. Maitri merged the whole build into `main` and approved it on 2026-11-30. The first full test run is in [docs/04-test-report.md](docs/04-test-report.md): all engineering checks pass (backend 955, frontend 48, end-to-end 8/8), and the golden set meets 3 of the 6 PRD §9 targets (no invented facts, every "met" cited, but path 12/15 and about 89 s per case). Every miss failed safe to human review. **Next:** Maitri reads the report and decides the open items in [docs/REVIEW_QUEUE.md](docs/REVIEW_QUEUE.md) (item 2m), then approves the testing phase. Added during testing at Maitri's request: **Task 17**, a live progress panel while a case is checking (UI only, its own PR). Also added at her request (2026-11-30): **Task 21**, a plain-language case screen (plain verdicts and rule names, with the citations under "Show proof"), and **Task 22**, an "Order & chart" tab showing the simulated EHR order and the synthetic chart (both merged). **Task 23** (2026-11-30, her request): the case header lists only what blocks the case, so per-drug notes no longer repeat at the top (in its PR).
+**Current phase:** `04-testing`, not yet approved. `main` has the whole build (Tasks 1–17, 19 and 21–24). Latest checks: backend 1190, frontend 273, end-to-end 8/8. The golden set with the speed cascade scored 15/15 correct paths, with 0 invented facts and a mean of 47 s per case. Tasks added during testing at Maitri's request: 17 (progress panel), 19 (speed cascade), 21 (plain-language case screen), 22 (Order & chart tab), 23 (case header shows only blockers) and 24 (no developer IDs outside the developer tabs). On 2026-12-01 she answered every open review-queue item. **Next:** she picks which proposed tasks to build: 18, 20 and 25–36 at the end of [docs/03-tasks.md](docs/03-tasks.md).
 
-**How the build is delivered:** as a **stack of feature PRs**, `feat/00-guardrails` → `main`, then `feat/01-skeleton` → `feat/00-…`, and so on.
+**How the build is delivered:** one feature PR per task, each branched from `main`. Tasks 1–15 were first delivered as a stack of PRs.
 - Each PR is opened by Claude Code on Maitri's behalf, with tests written first, the `reviewer` subagent's findings, and CI results.
 - **Only Maitri merges**, bottom-up, using "Create a merge commit".
 - Anything needing her review or a decision is listed in [docs/REVIEW_QUEUE.md](docs/REVIEW_QUEUE.md).
@@ -18,8 +18,8 @@ CoverMyMeds/FastAuth already handles PA submission at US Oncology. This agent do
 | 00 — Idea | Done | [docs/00-idea.md](docs/00-idea.md) |
 | 01 — PRD | **Approved 2026-11-29** | [docs/01-prd.md](docs/01-prd.md) |
 | 02 — Design | **Approved 2026-11-29** | [docs/02-design.md](docs/02-design.md) |
-| 03 — Build | **Approved 2026-11-30** (Tasks 1–15, merged) | [docs/03-tasks.md](docs/03-tasks.md), feature PRs, [build journal](docs/BUILD_JOURNAL.md), [review queue](docs/REVIEW_QUEUE.md), [demo script](docs/demo-script.md) |
-| 04 — Testing | **First run done, waiting for Maitri** | [docs/04-test-report.md](docs/04-test-report.md) |
+| 03 — Build | **Approved 2026-11-30** (Tasks 1–15; Tasks 17, 19, 21–24 added during testing, all merged) | [docs/03-tasks.md](docs/03-tasks.md), feature PRs, [build journal](docs/BUILD_JOURNAL.md), [review queue](docs/REVIEW_QUEUE.md), [demo script](docs/demo-script.md) |
+| 04 — Testing | **In progress**, not yet approved | [docs/04-test-report.md](docs/04-test-report.md) |
 
 Each phase ends at a gate. Maitri approves it before the next phase starts. See [CLAUDE.md](CLAUDE.md) for how we work.
 
@@ -45,7 +45,7 @@ Each phase ends at a gate. Maitri approves it before the next phase starts. See 
 - **Keytruda Qlex** (J9277) is its own drug, with its own criteria files citing the Qlex sections.
 - **Aetna's preferred biosimilars** (Mvasi, Alymsys) come from the Aetna Commercial Clinical Program Summary.
 - **A policy citation names 1–3 consecutive policy chunks**, chosen by code, preferring the criterion's own section; the quote must be in them. The section label shown comes from the reviewed criteria file (PDF headings are unreliable).
-- Proposals still waiting for her decision are listed in the [review queue](docs/REVIEW_QUEUE.md) (e.g. the eval timeout, the golden-set expectations, recorded mode for the smoke test).
+- Her answers to every review-queue item (2026-12-01) are in the [review queue](docs/REVIEW_QUEUE.md) under Resolved.
 
 Full details: [PRD](docs/01-prd.md) · [Design](docs/02-design.md) · [Sources](data/sources.md).
 
@@ -139,9 +139,13 @@ That's all. Continue with "Running the app" below.
 
 ## Running the app
 
-Built: Tasks 1–15 (backend, workflow and worker, API, drift detection, UI, golden-set evals, Playwright smoke test, docs).
+Built: Tasks 1–17, 19 and 21–24: backend, workflow and worker, API, drift detection, UI, golden-set evals, Playwright smoke test, docs and the testing-phase additions.
 
-**Before the first run:** download the public policy files into `data/policies/` (gitignored) from the URLs in [data/sources.md](data/sources.md). The registry sync refuses any file that's missing or whose hash doesn't match.
+**PowerShell tip:** if `npm` or `npx` says *"running scripts is disabled on this system"*, type `npm.cmd` and `npx.cmd` instead (see the top of the [beginner's guide](docs/beginners-guide.md)).
+
+**Before the first run:** download the public policy files into `data/policies/` (gitignored) from the URLs in [data/sources.md](data/sources.md), saving each under the file name listed there. The registry sync refuses any file that's missing or whose hash doesn't match.
+- **Known issue (tested 2026-12-01 on a fresh clone):** 9 of the 11 files the app uses download with a matching hash. The two Aetna web pages (`aetna-cpb-0890-pembrolizumab.html`, `aetna-cpb-0685-bevacizumab.html`) never match: Aetna embeds an anti-bot script with a random path in every download, although the policy text is the same. Until proposed Task 36 is built (it hashes the page text instead), ask Maitri for her copies of these two files.
+- You don't need `aetna-cpb-0890-pembrolizumab.pdf`. It's an image-only print kept for provenance, and the app doesn't read it.
 
 **One-time setup** (and after pulling changes to the policies, criteria or migrations), in PowerShell:
 
@@ -151,7 +155,7 @@ cd backend
 uv sync                                      # install pinned dependencies
 uv run alembic upgrade head                  # create/upgrade the schema
 uv run python ../scripts/sync_registry.py     # load payers/drugs/documents; checks each policy file's hash
-uv run python ../scripts/ingest_policies.py   # chunk + embed policies locally (~80 s)
+uv run python ../scripts/ingest_policies.py   # chunk + embed policies locally (about 2 min; the first run also downloads the embedding model)
 uv run python ../scripts/seed_demo.py         # seeded approvals for the drift demo (case 5, G6)
 cd ../frontend
 npm install

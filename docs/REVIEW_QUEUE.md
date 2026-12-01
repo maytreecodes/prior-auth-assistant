@@ -8,13 +8,22 @@ None.
 
 ## 🟡 When you're back
 
-1. **Check your `.env` (yours, 1 minute):** `DATABASE_URL` should use `127.0.0.1`, not `localhost`; on Windows `localhost` can add a few seconds per connection. Claude's check was blocked by your permission settings, as it should be.
-2. **README on a fresh copy (Claude, approved 2026-12-01, not done yet):** Claude follows the README from a clean clone in a temporary folder, using a separate database name, and fixes any step that fails.
-3. **To do, waiting for your go:** proposed Tasks 18 and 20 ("Neither for now"), plus Tasks 25–35 from today's walkthrough. All are at the end of `docs/03-tasks.md`.
-4. **Phase 04:** not yet approved.
-5. **Old cases** keep their old note wording until you rerun them (Tasks 23–24).
+1. **To do:** Task 25 is being built now (Maitri: "start build task 25"). Proposed Task 36 (the README blocker, see Resolved) is suggested next. Tasks 18, 20 and 26–35 wait for your go; all are at the end of `docs/03-tasks.md`.
+2. **Phase 04:** not yet approved.
+3. **Old cases** keep their old note wording until you rerun them (Tasks 23–24).
 
 ## ✅ Resolved
+
+- **2026-12-01: README fresh-clone test.** Claude cloned the repo into a temporary folder and followed the README with a separate database (`priorauth_readme`, dropped afterwards).
+  - **What worked:** `uv sync`, migrations (schema and `vector` extension), registry sync, ingest, seed, `npm install`, and the API, worker and UI. Demo case 4 ran end to end to "No PA needed".
+  - **What wasn't tested:** the machine already had Python, Docker and Node, so their installs weren't tried. The `.env` copy was blocked by a deny rule, and the clone used an environment variable instead.
+  - **What it found:**
+    - The two Aetna policy pages can't be downloaded with a matching hash. Maitri chose "Fingerprint the page text" (proposed Task 36).
+    - The README was out of date: Tasks 1–15, old test counts, "~80 s" ingest.
+    - It lacked the `npm.cmd` tip.
+
+    Both README gaps are fixed in the same PR.
+- **2026-12-01: `.env`.** Maitri: "`.env` is using the correct DATABASE_URL, I had updated it".
 
 - **2026-12-01: review-queue walkthrough.** Maitri answered every open item, one by one:
   - **Urgent 1, activity log gap:** "Leave separate". The backup and the live log stay as two files.
