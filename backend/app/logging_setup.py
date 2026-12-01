@@ -133,3 +133,10 @@ def get_logger(**initial: Any) -> structlog.stdlib.BoundLogger:
 
 # Redaction applies even to anything logged before configure_logging() runs.
 _configure_structlog()
+
+
+def log_recorded_llm_mode(recordings: Path | None) -> None:
+    """Task 33: one WARNING at startup when model calls are answered from a recordings file
+    (test-only mode), so a run in that mode is never mistaken for a real one."""
+    if recordings is not None:
+        get_logger().warning("recorded_llm_mode_on", recordings_file=recordings.name)

@@ -29,6 +29,7 @@ from app.domain.criteria import (
     Indication,
     InvalidCriteria,
     NoMatchingIndication,
+    ProductCriterion,
     UnreviewedCriteria,
     select_indication,
 )
@@ -42,7 +43,7 @@ from app.domain.results import (
 from app.domain.routing import DrugInputs, Outcome, drug_outcome
 from app.logging_setup import get_logger
 from app.ports.chart import FhirBundle
-from app.ports.llm import ChatBackend, LlmSuccess
+from app.ports.llm import ChatBackend, FailureKind, LlmSuccess
 from app.ports.policy import PolicyChunk, PolicyDocumentInfo, PolicyRetriever
 from app.prompts import PromptError, load_prompt
 from app.workflow.chart_view import case_facts, render_chart
@@ -98,6 +99,8 @@ class DrugResult:
     results: list[VerifiedResult] = field(default_factory=list)
     kinds: dict[str, Kind] = field(default_factory=dict)
     texts: dict[str, str] = field(default_factory=dict)
+    # product rule id → the products it names as preferred (Task 33: named in the care-team note)
+    preferred: dict[str, tuple[str, ...]] = field(default_factory=dict)
     confidence: Confidence | None = None
     notes: list[str] = field(default_factory=list)
     policy_id: str | None = None
@@ -336,7 +339,9 @@ def evaluate_target_drug(
     for item in items:
         cid = item.criterion.id
         result.kinds[cid], result.texts[cid] = item.kind, item.text
-        missing = "parse failure" if first.failed else "the model gave no result"
+        if isinstance(item.criterion, ProductCriterion):
+            result.preferred[cid] = item.criterion.preferred_products
+        missing = _missing_note(first)
         final[cid] = _verify_item(ctx, item, first.verdicts.get(cid), missing)
     _drop_invented(result, case_id, first.verdicts, {i.criterion.id for i in items})
 
@@ -421,6 +426,18 @@ def _apply_conflicts(
             drug=ctx.drug.drug_id,
             biomarker=c.biomarker,
         )
+
+
+UNREACHABLE = "the model couldn't be reached"
+_UNREACHABLE_KINDS: frozenset[FailureKind] = frozenset({"provider_error", "provider_unavailable"})
+
+
+def _missing_note(call: "_Call") -> str:
+    """Why a criterion has no answer. A failed call is "parse failure" only when the answer was
+    unreadable (or the prompt refused, as before); a timeout or provider error says so (Task 33)."""
+    if not call.failed:
+        return "the model gave no result"
+    return UNREACHABLE if call.step.validation in _UNREACHABLE_KINDS else "parse failure"
 
 
 def _no_answer_note(validation: str | None) -> str:

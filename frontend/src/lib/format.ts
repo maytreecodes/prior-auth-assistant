@@ -152,6 +152,7 @@ export function verificationReason(note: string | null): string {
   if (note === "model reported unknown" || note === "the model gave no result")
     return "the assistant couldn't decide this rule from the chart";
   if (note === "parse failure") return "the assistant's answer couldn't be read";
+  if (note === "the model couldn't be reached") return "the assistant couldn't reach the AI model";
   const exception = note ? POLICY_EXCEPTION.exec(note) : null;
   if (exception) return `the policy says a person must check this: ${exception[1]}`;
   if (note?.startsWith("criterion text not found in the chunks")) return "the rule's text wasn't found in the policy";

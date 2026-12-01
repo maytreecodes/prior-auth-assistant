@@ -18,12 +18,15 @@ from typing import Any
 from sqlalchemy import Connection, Engine, text
 
 from app.db.case_store import insert_transition
-from app.domain.drift import DriftResult, compare_regimens
+from app.domain.drift import DriftResult, compare_regimens, drift_reason_code
 from app.domain.state_machine import CaseStatus, transition
+from app.logging_setup import get_logger
 from app.ports.chart import UnsupportedCoverage
 from app.workflow.deps import WorkflowDeps
 from app.workflow.events import EhrOrderEvent
 from app.workflow.recorder import StepRecord
+
+log = get_logger()
 
 
 @dataclass(frozen=True)
@@ -137,6 +140,12 @@ def check_drift(
                     event.ordered_on,
                     molecule_of=deps.catalog.molecule_by_code(),
                 )
+            log.info(
+                "drift_checked",
+                case_id=case_id,
+                drift=result.drift,
+                reason_code=drift_reason_code(result, plan != row.plan_id),
+            )
             if result.drift:
                 _record_drift(conn, row, result, event, case_id)
                 check = DriftCheck(row.case_id, result)

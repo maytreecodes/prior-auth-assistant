@@ -144,8 +144,11 @@ def test_ac3_provider_failure_has_the_existing_note_and_empty_reasons() -> None:
     down = ProviderError("fake", "timed out", retryable=False, status=None)
     results = _results(_run("demo-1", [down, down]), "pembrolizumab")
     for cid, r in results.items():
-        # The provider-failure wording changes in Task 33, not here.
-        assert (r.status, r.verification_note, r.reasons) == ("unknown", "parse failure", ""), cid
+        assert (r.status, r.verification_note, r.reasons) == (
+            "unknown",
+            "the model couldn't be reached",
+            "",
+        ), cid
 
 
 def test_ac3_model_gave_no_result_has_that_note_and_empty_reasons() -> None:

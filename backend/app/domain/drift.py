@@ -13,6 +13,7 @@ rule is cited only when a different medicine is added (round 2, Proposal).
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from typing import Literal
 
 from app.domain.pa_requirements import (
     InvalidCode,
@@ -31,6 +32,7 @@ class DriftResult:
     reason: str
     citation: PaCitation | None
     product_changes: tuple[tuple[str, str], ...] = ()  # (old code, new code), same molecule
+    new_drugs: tuple[str, ...] = ()  # added codes that need PA and aren't a product swap
 
 
 def _codes(codes: Sequence[str]) -> list[str]:
@@ -90,4 +92,19 @@ def compare_regimens(
         citation = PaCitation(pa_list.document, rule.section, rule.page, rule.quote)
     else:
         citation = decide(pa_list, (new_drugs or [n for _, n in changes])[0], on=on).citation
-    return DriftResult(True, added, removed, "; ".join(parts), citation, changes)
+    return DriftResult(True, added, removed, "; ".join(parts), citation, changes, tuple(new_drugs))
+
+
+DriftReasonCode = Literal[
+    "new_drug", "product_code_change", "plan_changed", "stopped_only", "covered"
+]
+
+
+def drift_reason_code(result: DriftResult, plan_changed: bool) -> DriftReasonCode:
+    """A short code for the `drift_checked` log line (Task 33). A new drug wins over a product
+    code change when one order has both."""
+    if plan_changed:
+        return "plan_changed"
+    if result.drift:
+        return "new_drug" if result.new_drugs else "product_code_change"
+    return "stopped_only" if result.removed and not result.added else "covered"

@@ -60,7 +60,11 @@ class InvalidTransition(Exception):
 
 
 class HandoffBlocked(InvalidTransition):
-    pass
+    """A hand-off guard refused it. `reason_code` names which one, for the log (Task 33)."""
+
+    def __init__(self, message: str, reason_code: str = "handoff_blocked") -> None:
+        super().__init__(message)
+        self.reason_code = reason_code
 
 
 @dataclass(frozen=True)
@@ -84,15 +88,23 @@ def is_person(actor: str) -> bool:
 
 def _check_handoff(actor: str, guard: HandoffGuard | None) -> None:
     if guard is None:
-        raise HandoffBlocked("handoff needs a guard (stand-in and review checks)")
+        raise HandoffBlocked(
+            "handoff needs a guard (stand-in and review checks)", "handoff_needs_guard"
+        )
     if not is_person(actor):
-        raise HandoffBlocked("handoff needs a human approver (auto-submit is off in v1)")
+        raise HandoffBlocked(
+            "handoff needs a human approver (auto-submit is off in v1)", "needs_human_approver"
+        )
     if guard.unconfirmed_stand_ins:
         raise HandoffBlocked(
-            f"{guard.unconfirmed_stand_ins} FDA-label stand-in(s) still need the NCCN confirmation"
+            f"{guard.unconfirmed_stand_ins} FDA-label stand-in(s) still need the NCCN confirmation",
+            "nccn_unconfirmed",
         )
     if guard.used_unreviewed_criteria:
-        raise HandoffBlocked("this case used unreviewed criteria (demo switch): handoff blocked")
+        raise HandoffBlocked(
+            "this case used unreviewed criteria (demo switch): handoff blocked",
+            "unreviewed_criteria",
+        )
 
 
 def transition(

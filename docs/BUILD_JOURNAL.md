@@ -1270,3 +1270,42 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - `reviewer`: no required findings. Its suggestion (the careful re-check path) is queued as a question; the nit (a task tag in a code comment) was applied.
 - `tech-lead`: APPROVE, with 3 PR-text advisories, all applied: the case-screen side effect, how the "Done when" run was shown, and the reviews filled in.
 **Production note:** no PHI is added to results files; the model's reasons are capped at 2000 characters by the schema.
+
+### 2026-12-01 08:30 UTC — 04-testing — Task 33: small fixes (preferred drug named, timeout label, log lines)
+**Maitri asked/decided:** "complete all pending tasks overnight". The fixes are her choices from REVIEW_QUEUE 2g, 2h, 2i and 2l.
+**Claude did:**
+- `test-author` wrote the red tests first, ahead in a worktree; they were moved onto Task 32 and staged:
+  - files: `tests/workflow/test_small_fixes.py`, `tests/evals/test_model_unreachable_eval.py`, `tests/test_recorded_mode_log.py`, `tests/integration/test_refusal_and_drift_logs.py`, `frontend/src/lib/model-unreachable-wording.test.ts`
+  - red run: 60 tests (56 backend, 4 Vitest). 43 failed for the expected reason (41 backend, 2 Vitest); 17 passed as guards. The tech-lead rebuilt the backend red run on the base branch and confirmed 41/15.
+- Built:
+  - AC1: `alternatives()` in `drafts.py` names the preferred products of "not met" product rules from the catalog; `DrugResult.preferred` is filled in `evaluate.py`
+  - AC2: `_missing_note` gives "the model couldn't be reached" for provider errors; added to `NOT_A_REJECTION` and `verificationReason`
+  - AC3: `ActionError.reason_code` on every refusal; `HandoffBlocked.reason_code` set in the domain; one `action_refused` warning in the API wrapper
+  - AC4: `drift_reason_code` in `app/domain/drift.py` (using a new `DriftResult.new_drugs`) and a `drift_checked` line
+  - AC5: `log_recorded_llm_mode` in `logging_setup.py`, called by the API and the worker
+  - user docs (`beginners-guide.md`, `demo-script.md`) updated to the new wording
+- Two Task 32 tests changed their expected provider-failure note to the new wording, as Task 32's AC3 said they would. One drift test was added after review.
+**Claude proposed, Maitri changed/rejected:** not yet seen by Maitri: the reason-code names; `new_drug` wins when an order both adds a drug that needs PA and swaps a product; only "not met" product rules name a preferred product.
+**Verification:**
+- backend 1513 passed (private DB); frontend 369 passed; ruff, mypy, eslint and tsc clean; e2e 8/8
+- the e2e recordings test confirms no recorded prompt changed
+- `reviewer`: 1 required code finding, fixed: the drift log said `new_drug` for an added code that needs no PA; it is now based on the codes that need PA, with a test. Suggestions applied: the docs, the `HandoffBlocked` codes, the stale comments. The `drift_checked` gaps (retry, no active approval) are queued as a question.
+- `tech-lead`: CHANGES REQUIRED, with 3 required findings: (1) wrong test counts in the PR; (2) stale test comments; (3) hand-off refusal codes guessed in the database layer. All fixed. Advisory applied: a typed failure-kind set. Re-check: APPROVE.
+**Production note:** an unexpected exception inside `StructuredLlm` is also reported as a provider error, so it shows "the model couldn't be reached"; its `llm_unexpected_error` log line still tells it apart.
+
+### 2026-12-01 08:25 UTC — 04-testing — Correction: real times of tonight's task entries, and the session audit
+**Maitri asked/decided:** nothing new (she is asleep). This entry corrects the record; past entries aren't rewritten.
+**Claude did:**
+- The `tech-lead` session audit found that the times in tonight's journal headings were Claude's estimates, not the real times; some are later than the commits that contain them. The real commit times (UTC) are:
+  - Task 31 (`80ccafb`): 05:22, not 06:10
+  - Task 28 (`be35f2f`): 06:01, not 06:20
+  - Task 29 (`624d258`): 06:19, not 07:00
+  - Task 32 (`493c952`): 06:25, not 07:30
+  - Task 33 (`9b3b865`): 07:00, not 08:30
+  - Task 35 (`4c18d2d`, on #57): 07:57, not 08:15
+
+  From now on, headings use the real UTC time.
+- Docs fixed on this branch (#56), as the audit required: the review queue (the final merge order; the urgent Task 35 item, so `main` shows it after #50–#56 merge; the dev database is at 0008 and how to downgrade), the README status, and the demo script for case 3 (attestation is "Information missing"; the note names Mvasi).
+**Claude proposed, Maitri changed/rejected:** none.
+**Verification:** `tech-lead` session audit: CHANGES REQUIRED, with 6 required findings. 1–5 are fixed here. 6 (design-doc entries for Task 35) goes with the #57 rework, after Maitri decides the split-word rule. The audit re-ran the checks at the top branch: backend 1579, frontend 374, ruff, mypy, eslint and tsc clean. It found no secrets and no PHI in the new log lines; the stacking is linear. Its advisory items (duplicated lookups and strings, rules still in `app/workflow/`, a stale Task 34 AC1 item) are listed for Task 34 in REVIEW_QUEUE.
+**Production note:** none.
