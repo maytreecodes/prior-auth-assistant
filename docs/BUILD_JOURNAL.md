@@ -1039,3 +1039,27 @@ Claude's check of her `.env` was denied by the permission classifier; it's left 
 **Claude proposed, Maitri changed/rejected:** Claude recommended fingerprinting the page text, and Maitri chose it.
 **Verification:** each README setup command ran successfully on the fresh clone, and the demo case ran end to end. Not tested: installing Python, Docker or Node (already on the machine), and the `.env` copy, which a deny rule blocked.
 **Production note:** production would pull policies from the payers' feeds, or a licensed content vendor, rather than scraped pages.
+
+### 2026-12-01 03:21 UTC — 03-build (added during testing) — Task 25: Sent packet tab
+**Maitri asked/decided:** build all of Tasks 25–36. For Task 25 she chose a new "Sent packet" tab that lists every packet, newest first.
+**Claude did:**
+- Backend: `GET /cases/{id}/packets` (`backend/app/api/cases.py`, `load_packets` in `backend/app/db/case_store.py`). It reads the stored `submissions` packets, newest first, and adds registry document titles as it reads them. Task 24's title helper is split so both routes share `_add_titles`.
+- Frontend: `SentPacketTab.tsx` and a tab in `CaseTabs.tsx`, `usePackets` plus types, and raw packet JSON in `OrderChartTab.tsx`. The citation helpers (`documentTitle`, `SourceLine`, `ChartEvidence`) moved from `DrugSection.tsx` into a shared `features/case/citations.tsx`.
+- `docs/02-design.md` §12 gets a row for the new route, and the README status is updated.
+**Red run (test-author, tests written first):**
+- Backend: `test_sent_packets_api.py` plus one `test_ui_contract.py` test: 16 failed.
+- Frontend: `SentPacketTab.test.tsx`: 27 of 28 failed. The one that passed is most likely `test_ac5_no_raw_packet_block_without_packets`, which asserts something absent and so holds before the feature exists.
+- All of them now pass, and none of their assertions changed.
+**Reviews (reviewer and tech-lead ran together):**
+- Both found the same bug: a drug with an undecided PA answer (`pa_required: null`) showed "PA not needed". **Fixed:** a three-way badge, with a new test `test_edge_a_drug_with_an_undecided_pa_answer_is_never_shown_as_pa_not_needed`.
+- tech-lead: citation helpers duplicated from `DrugSection.tsx` (**fixed**, shared file); design doc missing the route (**fixed**); packet-title loop inlined in the route (**fixed**, `_with_packet_titles`); docstrings (**fixed**); plan-name comment (**added**); README counts (**fixed**); PR description order and claims (**rewritten**).
+- reviewer: no journal entry yet (**this entry**). Plan name fell back to the internal plan ID (**fixed**, now "—"). Not changed:
+  - Rule-name flicker while the case loads: harmless.
+  - The FHIR reference in a hover tooltip: same as the existing case screen, and only visible text is swept.
+  - Duplicate React keys: not possible with the current regimen config.
+  - An exclusion rule that is no longer on the case is labelled with ordinary-rule words, because the stored packet has no rule kind. Fixing it would mean looking the kind up from the criteria files. Logged for Maitri in the PR.
+**Verification:**
+- Backend: 1207 passed. ruff, ruff format and mypy are clean.
+- Frontend: 302 passed. eslint and tsc are clean.
+- Playwright: 8/8, before and after the review fixes.
+**Production note:** the packet goes to MockCoverMyMeds. In production, the tab would show what the real CoverMyMeds handoff accepted, plus its status.

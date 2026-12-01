@@ -402,6 +402,7 @@ Migrations use Alembic. The README's reset block (`docker compose down -v`, migr
 | `GET /cases`, `GET /cases/{id}` | Work queue and case detail (drugs, criteria, citations, confidence, plan-in-program note) |
 | `GET /cases/{id}/outbox`, `GET /cases/{id}/audit` | Outbox tab and audit trail tab |
 | `GET /cases/{id}/order`, `GET /cases/{id}/chart` | Order & chart tab (Task 22): the stored EHR order event with registry product names, and the patient's chart through the chart port. Read-only. |
+| `GET /cases/{id}/packets` | Sent packet tab and the raw JSON in Order & chart (Task 25): the case's stored `submissions` packets, newest first, with registry document titles added on read. Read-only. |
 | `POST /cases/{id}/nccn-confirmations` | Tick the NCCN checkbox for one criterion result |
 | `POST /cases/{id}/approve-handoff` | Approve and hand off to MockCoverMyMeds (blocked while a stand-in is unconfirmed) |
 | `POST /outbox/{id}/send` | Coordinator sends a reviewed draft |

@@ -2,7 +2,7 @@
 // chart it read. Readable first; "View raw FHIR" shows the exact JSON. Fields are read
 // defensively: a missing one shows "—", never a crash.
 import { type ReactNode, useId, useState } from "react";
-import { useChart, useOrder } from "@/api/queries";
+import { useChart, useOrder, usePackets } from "@/api/queries";
 import type { CaseOrder, FhirBundle, FhirResource } from "@/api/types";
 import { ErrorAlert, Muted } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -206,6 +206,7 @@ function RawJson({ title, value }: { title: string; value: unknown }) {
 export function OrderChartTab({ caseId }: { caseId: string }) {
   const order = useOrder(caseId);
   const chart = useChart(caseId);
+  const packets = usePackets(caseId);
   const [raw, setRaw] = useState(false);
   const rawId = useId();
   return (
@@ -239,6 +240,14 @@ export function OrderChartTab({ caseId }: { caseId: string }) {
             </div>
           )}
         </div>
+      )}
+      {packets.data && packets.data.length > 0 && (
+        <section aria-label="Sent packets" className="space-y-2">
+          <h3 className="text-sm font-semibold">Sent packets (raw JSON)</h3>
+          {packets.data.map((p) => (
+            <RawJson key={p.reference} title={`${p.reference} · ${p.submitted_at}`} value={p.packet} />
+          ))}
+        </section>
       )}
     </div>
   );

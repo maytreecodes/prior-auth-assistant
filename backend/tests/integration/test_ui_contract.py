@@ -104,6 +104,18 @@ def test_case_fixtures_match_the_api(client: TestClient, engine: Engine) -> None
     _check("outbox-drift", _ok(client, f"/cases/{approved}/outbox"))
 
 
+def test_packet_fixture_matches_the_api(client: TestClient, engine: Engine) -> None:
+    """Task 25: demo-1 handed off, pended by the (simulated) insurer, then resubmitted."""
+    case_id = client.post("/events/ehr-order", json=order("demo-1"), headers=ME).json()["case_id"]
+    _work(engine, {"criterion_eval": [verdicts(DEMO1)]})
+    assert client.post(f"/cases/{case_id}/approve-handoff", headers=ME).status_code == 200
+    pend = {"decision": "PENDED"}
+    assert client.post(f"/cases/{case_id}/simulate-decision", json=pend, headers=ME).is_success
+    more = {"additional_information": "Attached the pathology addendum the insurer asked for."}
+    assert client.post(f"/cases/{case_id}/resubmit", json=more, headers=ME).status_code == 200
+    _check("packets-resubmitted", _ok(client, f"/cases/{case_id}/packets"))
+
+
 def test_reference_fixtures_match_the_api(client: TestClient, engine: Engine) -> None:
     seed_coverage_row(engine)
     _check("coverage", _ok(client, "/registry/coverage"))
