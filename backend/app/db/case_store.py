@@ -430,3 +430,16 @@ def document_titles(engine: Engine) -> dict[str, str]:
     with engine.connect() as conn:
         rows = conn.execute(text("SELECT id, NULLIF(title, id) AS title FROM policy_documents"))
         return {r.id: r.title for r in rows if r.title}
+
+
+def load_packets(engine: Engine, case_id: str) -> list[dict[str, Any]]:
+    """Task 25: the case's sent packets, newest first, as stored at hand-off or resubmit."""
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT reference, submitted_by, submitted_at, decision, decided_at, packet"
+                " FROM submissions WHERE case_id = :id ORDER BY submitted_at DESC, id DESC"
+            ),
+            {"id": case_id},
+        ).mappings()
+        return [dict(r) for r in rows]

@@ -1,18 +1,15 @@
 // One drug on a case (Task 21): plain answers at a glance, the citations folded under "Show proof".
 // Fail-safe warnings (unverified or missing citation) are never folded away.
-import { ChevronDown, ChevronRight, FileText, Quote } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useConfirmNccn } from "@/api/queries";
-import type { CaseDrug, ChartCitation, CriterionResult, FhirBundle } from "@/api/types";
+import type { CaseDrug, CriterionResult, FhirBundle } from "@/api/types";
 import { ErrorAlert, Muted, ToneBadge } from "@/components/common";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { citationLabel } from "@/lib/chart-labels";
 import { confidenceText, criterionVerdict, outcomeLabel, roleLabel, verificationReason } from "@/lib/format";
-
-/** A cited document's title, never its internal ID (Task 24). */
-const documentTitle = (title: string | null | undefined) => title ?? "Insurer document";
+import { ChartEvidence, SourceLine, documentTitle } from "./citations";
 
 /** A disclosure button; the folded content isn't rendered until it's opened. */
 function ShowProof({
@@ -48,41 +45,6 @@ function ShowProof({
 
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
-
-function SourceLine({ parts }: { parts: (string | null | undefined)[] }) {
-  return (
-    <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-muted-foreground">
-      <FileText className="mt-0.5 size-3" aria-hidden />
-      {parts.filter(Boolean).map((part, i) => (
-        <span key={i}>{part}</span>
-      ))}
-    </div>
-  );
-}
-
-function ChartEvidence({ citations, chart }: { citations: ChartCitation[]; chart: FhirBundle | undefined }) {
-  return (
-    <div>
-      <div className="font-medium">From the patient's chart</div>
-      <ul className="mt-1 space-y-1" aria-label="Chart evidence">
-        {citations.map((c) => (
-          <li key={`${c.resource}-${c.path}`} className="flex gap-2">
-            <Quote
-              className="mt-0.5 size-3 shrink-0 text-muted-foreground"
-              aria-hidden
-            />
-            <span>
-              <span className="font-medium">{c.quote}</span>{" "}
-              <span className="text-muted-foreground" title={`${c.resource} · ${c.path}`}>
-                · {citationLabel(chart, c)}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function PaNeeded({ drug }: { drug: CaseDrug }) {

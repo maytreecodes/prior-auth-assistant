@@ -1,0 +1,393 @@
+[
+  {
+    "reference": "CMM-7C1E5A9B20",
+    "submitted_by": "maitri",
+    "submitted_at": "2026-11-29T12:00:00+00:00",
+    "decision": null,
+    "decided_at": null,
+    "packet": {
+      "case_id": "case-2dc9c694be5a",
+      "patient": {
+        "patient_id": "023d1fdc-faa0-dd49-bb75-95de866a3c67",
+        "member_id": "SYN-AET-0001"
+      },
+      "plan": {
+        "payer": "aetna",
+        "plan_id": "aetna-commercial"
+      },
+      "bundle": "per_drug",
+      "diagnoses": [
+        {
+          "icd10": "C34.11",
+          "display": "Malignant neoplasm of upper lobe, right bronchus or lung"
+        }
+      ],
+      "ordered_on": "2026-11-28",
+      "drugs": [
+        {
+          "drug_id": "carboplatin",
+          "product": "carboplatin",
+          "hcpcs": "J9045",
+          "dose": "AUC 5 IV day 1 every 3 weeks",
+          "pa_required": false,
+          "pa_citation": {
+            "note": "Not on the Aetna precertification list (updated December 1, 2026)",
+            "page": 1,
+            "quote": "Participating provider precertification list for Aetna\u00ae Updated December 1, 2026",
+            "section": "Participating provider precertification list (title page)",
+            "document_id": "aetna-precert-list",
+            "document_title": "Aetna participating provider precertification list"
+          },
+          "criteria": []
+        },
+        {
+          "drug_id": "pemetrexed",
+          "product": "pemetrexed",
+          "hcpcs": "J9305",
+          "dose": "500 mg/m2 IV day 1 every 3 weeks",
+          "pa_required": false,
+          "pa_citation": {
+            "note": "Not on the Aetna precertification list (updated December 1, 2026)",
+            "page": 1,
+            "quote": "Participating provider precertification list for Aetna\u00ae Updated December 1, 2026",
+            "section": "Participating provider precertification list (title page)",
+            "document_id": "aetna-precert-list",
+            "document_title": "Aetna participating provider precertification list"
+          },
+          "criteria": []
+        },
+        {
+          "drug_id": "pembrolizumab",
+          "product": "Keytruda",
+          "hcpcs": "J9271",
+          "dose": "200 mg IV day 1 every 3 weeks",
+          "pa_required": true,
+          "pa_citation": {
+            "note": null,
+            "page": 31,
+            "quote": "PD1/PDL1 drugs (precertification required for the drug and site of care): \u2026 Keytruda (pembrolizumab, J9271) Keytruda Qlex (pembrolizumab and berahyaluronidase alfa-pmph, J9277)",
+            "section": "Other drugs and medical injectables > PD1/PDL1 drugs",
+            "document_id": "aetna-precert-list",
+            "document_title": "Aetna participating provider precertification list"
+          },
+          "criteria": [
+            {
+              "criterion_id": "II.U.1-stage",
+              "status": "met",
+              "verified": true,
+              "policy_citation": {
+                "url": "https://policies.example.test/aetna-cpb-0890",
+                "page": null,
+                "as_of": "2026-11-20",
+                "quote": "For treatment of recurrent, advanced, or metastatic NSCLC",
+                "section": "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1",
+                "version": "register version of aetna-cpb-0890",
+                "chunk_ids": [
+                  "aetna-cpb-0890#chunk-6"
+                ],
+                "document_id": "aetna-cpb-0890",
+                "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
+              },
+              "chart_citations": [
+                {
+                  "path": "stage[0].summary.text",
+                  "quote": "Stage IV (metastatic)",
+                  "resource": "Condition/023d1fdc-faa0-dd49-bb75-95de866a3c67-dx-nsclc"
+                }
+              ],
+              "nccn_confirmed_by": null
+            },
+            {
+              "criterion_id": "II.U.1-drivers",
+              "status": "met",
+              "verified": true,
+              "policy_citation": {
+                "url": "https://policies.example.test/aetna-cpb-0890",
+                "page": null,
+                "as_of": "2026-11-20",
+                "quote": "\u2026when there are no EGFR exon 19 deletions or exon 21 L858R m",
+                "section": "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1",
+                "version": "register version of aetna-cpb-0890",
+                "chunk_ids": [
+                  "aetna-cpb-0890#chunk-7"
+                ],
+                "document_id": "aetna-cpb-0890",
+                "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
+              },
+              "chart_citations": [
+                {
+                  "path": "valueCodeableConcept.text",
+                  "quote": "EGFR mutation not detected (exon 19 deletion and exon 21 L858R negative)",
+                  "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-egfr"
+                },
+                {
+                  "path": "valueCodeableConcept.text",
+                  "quote": "ALK rearrangement not detected",
+                  "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-alk"
+                },
+                {
+                  "path": "valueCodeableConcept.text",
+                  "quote": "ROS1 fusion not detected",
+                  "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-ros1"
+                },
+                {
+                  "path": "valueCodeableConcept.text",
+                  "quote": "RET fusion not detected",
+                  "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-ret"
+                }
+              ],
+              "nccn_confirmed_by": null
+            },
+            {
+              "criterion_id": "II.U.1.c",
+              "status": "met",
+              "verified": true,
+              "policy_citation": {
+                "url": "https://policies.example.test/aetna-cpb-0890",
+                "page": null,
+                "as_of": "2026-11-20",
+                "quote": "The requested medication will be used in combination with pe",
+                "section": "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1.c",
+                "version": "register version of aetna-cpb-0890",
+                "chunk_ids": [
+                  "aetna-cpb-0890#chunk-8"
+                ],
+                "document_id": "aetna-cpb-0890",
+                "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
+              },
+              "chart_citations": [
+                {
+                  "path": "extension[0].valueCodeableConcept.text",
+                  "quote": "Adenocarcinoma, nonsquamous",
+                  "resource": "Condition/023d1fdc-faa0-dd49-bb75-95de866a3c67-dx-nsclc"
+                },
+                {
+                  "path": "medicationCodeableConcept.text",
+                  "quote": "pemetrexed",
+                  "resource": "MedicationRequest/023d1fdc-faa0-dd49-bb75-95de866a3c67-mr-pemetrexed"
+                }
+              ],
+              "nccn_confirmed_by": null
+            },
+            {
+              "criterion_id": "I.B",
+              "status": "not_met",
+              "verified": true,
+              "policy_citation": {
+                "url": "https://policies.example.test/aetna-cpb-0890",
+                "page": null,
+                "as_of": "2026-11-20",
+                "quote": "Members who have experienced disease progression while on pr",
+                "section": "Policy > Pembrolizumab (Keytruda) > Exclusions, I.B",
+                "version": "register version of aetna-cpb-0890",
+                "chunk_ids": [
+                  "aetna-cpb-0890#chunk-10"
+                ],
+                "document_id": "aetna-cpb-0890",
+                "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
+              },
+              "chart_citations": [],
+              "nccn_confirmed_by": null
+            }
+          ]
+        }
+      ],
+      "additional_information": "Attached the pathology addendum the insurer asked for."
+    }
+  },
+  {
+    "reference": "CMM-3F8D2B6A41",
+    "submitted_by": "maitri",
+    "submitted_at": "2026-11-29T12:00:00+00:00",
+    "decision": "PENDED",
+    "decided_at": "2026-11-29T12:00:00+00:00",
+    "packet": {
+      "case_id": "case-2dc9c694be5a",
+      "patient": {
+        "patient_id": "023d1fdc-faa0-dd49-bb75-95de866a3c67",
+        "member_id": "SYN-AET-0001"
+      },
+      "plan": {
+        "payer": "aetna",
+        "plan_id": "aetna-commercial"
+      },
+      "bundle": "per_drug",
+      "diagnoses": [
+        {
+          "icd10": "C34.11",
+          "display": "Malignant neoplasm of upper lobe, right bronchus or lung"
+        }
+      ],
+      "ordered_on": "2026-11-28",
+      "drugs": [
+        {
+          "drug_id": "carboplatin",
+          "product": "carboplatin",
+          "hcpcs": "J9045",
+          "dose": "AUC 5 IV day 1 every 3 weeks",
+          "pa_required": false,
+          "pa_citation": {
+            "note": "Not on the Aetna precertification list (updated December 1, 2026)",
+            "page": 1,
+            "quote": "Participating provider precertification list for Aetna\u00ae Updated December 1, 2026",
+            "section": "Participating provider precertification list (title page)",
+            "document_id": "aetna-precert-list",
+            "document_title": "Aetna participating provider precertification list"
+          },
+          "criteria": []
+        },
+        {
+          "drug_id": "pemetrexed",
+          "product": "pemetrexed",
+          "hcpcs": "J9305",
+          "dose": "500 mg/m2 IV day 1 every 3 weeks",
+          "pa_required": false,
+          "pa_citation": {
+            "note": "Not on the Aetna precertification list (updated December 1, 2026)",
+            "page": 1,
+            "quote": "Participating provider precertification list for Aetna\u00ae Updated December 1, 2026",
+            "section": "Participating provider precertification list (title page)",
+            "document_id": "aetna-precert-list",
+            "document_title": "Aetna participating provider precertification list"
+          },
+          "criteria": []
+        },
+        {
+          "drug_id": "pembrolizumab",
+          "product": "Keytruda",
+          "hcpcs": "J9271",
+          "dose": "200 mg IV day 1 every 3 weeks",
+          "pa_required": true,
+          "pa_citation": {
+            "note": null,
+            "page": 31,
+            "quote": "PD1/PDL1 drugs (precertification required for the drug and site of care): \u2026 Keytruda (pembrolizumab, J9271) Keytruda Qlex (pembrolizumab and berahyaluronidase alfa-pmph, J9277)",
+            "section": "Other drugs and medical injectables > PD1/PDL1 drugs",
+            "document_id": "aetna-precert-list",
+            "document_title": "Aetna participating provider precertification list"
+          },
+          "criteria": [
+            {
+              "criterion_id": "II.U.1-stage",
+              "status": "met",
+              "verified": true,
+              "policy_citation": {
+                "url": "https://policies.example.test/aetna-cpb-0890",
+                "page": null,
+                "as_of": "2026-11-20",
+                "quote": "For treatment of recurrent, advanced, or metastatic NSCLC",
+                "section": "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1",
+                "version": "register version of aetna-cpb-0890",
+                "chunk_ids": [
+                  "aetna-cpb-0890#chunk-6"
+                ],
+                "document_id": "aetna-cpb-0890",
+                "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
+              },
+              "chart_citations": [
+                {
+                  "path": "stage[0].summary.text",
+                  "quote": "Stage IV (metastatic)",
+                  "resource": "Condition/023d1fdc-faa0-dd49-bb75-95de866a3c67-dx-nsclc"
+                }
+              ],
+              "nccn_confirmed_by": null
+            },
+            {
+              "criterion_id": "II.U.1-drivers",
+              "status": "met",
+              "verified": true,
+              "policy_citation": {
+                "url": "https://policies.example.test/aetna-cpb-0890",
+                "page": null,
+                "as_of": "2026-11-20",
+                "quote": "\u2026when there are no EGFR exon 19 deletions or exon 21 L858R m",
+                "section": "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1",
+                "version": "register version of aetna-cpb-0890",
+                "chunk_ids": [
+                  "aetna-cpb-0890#chunk-7"
+                ],
+                "document_id": "aetna-cpb-0890",
+                "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
+              },
+              "chart_citations": [
+                {
+                  "path": "valueCodeableConcept.text",
+                  "quote": "EGFR mutation not detected (exon 19 deletion and exon 21 L858R negative)",
+                  "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-egfr"
+                },
+                {
+                  "path": "valueCodeableConcept.text",
+                  "quote": "ALK rearrangement not detected",
+                  "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-alk"
+                },
+                {
+                  "path": "valueCodeableConcept.text",
+                  "quote": "ROS1 fusion not detected",
+                  "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-ros1"
+                },
+                {
+                  "path": "valueCodeableConcept.text",
+                  "quote": "RET fusion not detected",
+                  "resource": "Observation/023d1fdc-faa0-dd49-bb75-95de866a3c67-ret"
+                }
+              ],
+              "nccn_confirmed_by": null
+            },
+            {
+              "criterion_id": "II.U.1.c",
+              "status": "met",
+              "verified": true,
+              "policy_citation": {
+                "url": "https://policies.example.test/aetna-cpb-0890",
+                "page": null,
+                "as_of": "2026-11-20",
+                "quote": "The requested medication will be used in combination with pe",
+                "section": "Policy > Pembrolizumab (Keytruda) > Criteria for Initial Approval, II.U.1.c",
+                "version": "register version of aetna-cpb-0890",
+                "chunk_ids": [
+                  "aetna-cpb-0890#chunk-8"
+                ],
+                "document_id": "aetna-cpb-0890",
+                "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
+              },
+              "chart_citations": [
+                {
+                  "path": "extension[0].valueCodeableConcept.text",
+                  "quote": "Adenocarcinoma, nonsquamous",
+                  "resource": "Condition/023d1fdc-faa0-dd49-bb75-95de866a3c67-dx-nsclc"
+                },
+                {
+                  "path": "medicationCodeableConcept.text",
+                  "quote": "pemetrexed",
+                  "resource": "MedicationRequest/023d1fdc-faa0-dd49-bb75-95de866a3c67-mr-pemetrexed"
+                }
+              ],
+              "nccn_confirmed_by": null
+            },
+            {
+              "criterion_id": "I.B",
+              "status": "not_met",
+              "verified": true,
+              "policy_citation": {
+                "url": "https://policies.example.test/aetna-cpb-0890",
+                "page": null,
+                "as_of": "2026-11-20",
+                "quote": "Members who have experienced disease progression while on pr",
+                "section": "Policy > Pembrolizumab (Keytruda) > Exclusions, I.B",
+                "version": "register version of aetna-cpb-0890",
+                "chunk_ids": [
+                  "aetna-cpb-0890#chunk-10"
+                ],
+                "document_id": "aetna-cpb-0890",
+                "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
+              },
+              "chart_citations": [],
+              "nccn_confirmed_by": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

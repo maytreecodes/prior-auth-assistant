@@ -1188,6 +1188,56 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 
 ---
 
+## Task 25 — Show the sent packet (`feat/30-sent-packet`)
+
+*Added 2026-12-01 at Maitri's request. In the review-queue walkthrough she asked "where is the packet, what does it look like?" and chose "Add a 'Sent packet' view". Then: "start build task 25". Her choices: a new "Sent packet" tab, and all packets newest first. The rest is Claude's proposal.*
+
+**User story:** As a **PA coordinator**, I want to see exactly what was sent to CoverMyMeds for a case, so that **I can answer the insurer's questions and trust that only verified evidence went out**.
+
+**Business context:** on hand-off (and on each resubmit), `submit_case` builds the packet from verified facts and stores it in `submissions`, with the CoverMyMeds reference, the sender, the time and later the insurer's decision. No screen shows it today.
+
+**Scope**
+- **In:** a read-only `GET /cases/{id}/packets`; a "Sent packet" tab; the raw packet JSON in the Order & chart tab.
+- **Out:** a preview before approving; any change to how the packet is built or sent; editing a packet.
+
+**Acceptance criteria**
+1. **API.** `GET /cases/{id}/packets` returns the case's sent packets, newest first. Each has `reference`, `submitted_by`, `submitted_at`, `decision` (null until the insurer decides), `decided_at` and `packet`.
+   - Each `pa_citation` and `policy_citation` inside the packet gets `document_title` from the registry, as in Task 24 (null when unknown).
+   - A case with no submissions returns `[]`; an unknown case returns 404.
+2. **Tab.** The case page has a "Sent packet" tab beside Outbox and Audit trail.
+   - With no packet yet, it says "Nothing sent yet", plus a line explaining that the packet appears after "Approve and hand off".
+3. **One card per packet, newest first.** Each card shows:
+   - the CoverMyMeds reference
+   - who sent it, by name (Task 24's `useUserName`), and when
+   - the insurer's decision in plain words ("Approved by insurer", "Denied by insurer", "Pended by insurer"), or "Waiting for the insurer's decision"
+   - "First hand-off" or "Resubmission"; a resubmission shows its additional information
+4. **What was sent, in plain words:**
+   - the plan by name and the member ID
+   - the diagnoses (ICD-10 code and name)
+   - each drug with its product name, billing code (HCPCS) and dose, and whether PA was needed
+   - each rule with its plain name and verdict words, matched to the case's results; the policy title, section and page; and each chart quote with its Task 24 chart label
+
+   No internal IDs are visible, the same rule as Task 24: no patient ID, case ID, document ID, criterion ID, FHIR reference or field path.
+5. **Raw JSON.** The Order & chart tab gets a "Sent packets (raw JSON)" block, one per packet, shown only when packets exist.
+
+**Test cases** (API tests against the test database; Vitest with recorded fixtures):
+- each AC above
+- edge cases:
+  - a case handed off, pended, then resubmitted: two packets, the resubmission first, with its additional information
+  - the insurer's decision is shown on the packet it belongs to
+  - a document missing from the registry gives `document_title: null`, shown as "Insurer document"
+  - a packet rule with no matching case result (the case was re-checked later) is named by its policy text, not its ID
+  - a drug that needs no PA (a regimen partner) is listed with "PA not needed" and no rules
+  - the chart fails to load: chart labels fall back to "Patient chart" and the tab still renders
+  - an unknown case gives 404, and the tab shows an error, not a blank
+  - the developer-text sweep from Task 24 finds nothing in the open tab
+
+**Done when:** the tests pass and lint, typecheck and the end-to-end smoke test are clean.
+
+**Depends on:** Task 10 (hand-off and resubmit), Task 24 (plain labels).
+
+---
+
 ## To do: proposed, not started (added 2026-11-30 at Maitri's request)
 
 Maitri asked to put these on the to-do list ("Can you add this and speed cascade to todo list"). Neither is approved to build yet. Each becomes a full task (ACs, tests first, reviewer, tech-lead, its own PR) when she says go.
@@ -1211,9 +1261,7 @@ Maitri asked to put these on the to-do list ("Can you add this and speed cascade
 
 Maitri answered every open REVIEW_QUEUE item on 2026-12-01 ("Ask me one by one everything that is left in review queue"). These are the items she chose to add. None is approved to build yet: each becomes a full task (ACs, tests first, reviewer, tech-lead, its own PR) when she says go. The numbering continues after Task 24; Task 20 is in PR #35.
 
-### Proposed Task 25: show the sent packet
-- **Why:** the hand-off packet (what CoverMyMeds would receive) is saved in `submissions` but no screen shows it. Maitri: "I didn't see the packet at all… where is the packet, what does it look like?"
-- **Proposal:** after hand-off, the case page shows a readable "Sent packet" summary: drugs, rules with their status, and their policy and chart quotes. The raw JSON goes in the developer area (the Order & chart tab). A read-only endpoint `GET /cases/{id}/packet` serves it.
+### Task 25: promoted 2026-12-01, now the full Task 25 above the to-do list.
 
 ### Proposed Task 26: conflicting evidence forces Unknown (golden G08)
 - **Why:** with two disagreeing EGFR results, the AI can still mark the drivers rule met. The case reaches human review anyway, through conflict detection.
@@ -1250,6 +1298,7 @@ Maitri answered every open REVIEW_QUEUE item on 2026-12-01 ("Ask me one by one e
 - Move business rules from `app/workflow/` to `app/domain/`: the FDA stand-in adjustment, product rules decided by code, "text in no chunk → Unknown", case confidence, "PA needed but no criteria → review", and "plan changed → drift".
 - Move raw SQL from `api/simulation.py` and `workflow/drift_check.py` into `app/db/`.
 - Give `drug_id` one meaning. No behaviour change, and all tests stay green.
+- Sent packet tab (Task 25): when a later re-check drops a "not covered" (exclusion) rule from the case, the older packet shows it as "Doesn't meet" instead of "Doesn't apply", because the stored packet has no rule kind. Look the kind up from the criteria files. Maitri chose on 2026-12-01 to leave this out of PR #46 and fix it here.
 
 ### Proposed Task 35: policy ingest and version checks (REVIEW_QUEUE item 2)
 - Rejoin words split across PDF lines ("treat-" / "ment") before chunking, then re-ingest.
