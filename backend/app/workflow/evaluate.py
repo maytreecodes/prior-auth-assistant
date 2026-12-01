@@ -552,8 +552,10 @@ def _verify_item(
     chunks = ctx.item_chunks[item.criterion.id]
     if not chunks:
         # The reviewed text isn't in the ingested document, so nothing the model says about
-        # it can be checked, even a verdict with no quote (missing evidence, absence).
-        return _unknown(item, f"criterion text not found in the chunks of {item.source_doc}")
+        # it can be checked, even a verdict with no quote (missing evidence, absence). The
+        # model's reasons are kept so the Unknown can be explained afterwards.
+        unknown = _unknown(item, f"criterion text not found in the chunks of {item.source_doc}")
+        return replace(unknown, reasons=verdict.reasons) if verdict else unknown
     if verdict is None:
         return _unknown(item, missing_note)
     verified = verify_criterion_result(

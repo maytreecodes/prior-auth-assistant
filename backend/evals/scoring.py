@@ -26,6 +26,9 @@ class DrugOutcome:
     met_unverified: list[str]  # criteria counted as met whose citations didn't verify
     # criteria the model answered with a quote that failed the check (made up or misquoted)
     rejected_citations: list[str] = field(default_factory=list)
+    # Task 32: why each Unknown is Unknown: {criterion_id: {"note": ..., "model_reasons": ...}}.
+    # Saved for explaining a run afterwards; no metric reads it.
+    unknown_reasons: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
