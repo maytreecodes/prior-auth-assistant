@@ -122,6 +122,11 @@ def _drug_outcome(drug: DrugResult) -> DrugOutcome:
         criteria={r.criterion_id: r.status for r in drug.results},
         met_unverified=[r.criterion_id for r in drug.results if r.status in MET and not r.verified],
         rejected_citations=[r.criterion_id for r in drug.results if _rejected(r)],
+        unknown_reasons={
+            r.criterion_id: {"note": r.verification_note, "model_reasons": r.reasons}
+            for r in drug.results
+            if r.status == "unknown"
+        },
     )
 
 

@@ -1253,3 +1253,20 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - `reviewer`: no blockers. Applied: the docstring now says the rule assumes no exclusion needs an attestation. Logged: the screen-wording gap, and the model's own "Why" text may still say "not met".
 - `tech-lead`: CHANGES REQUIRED, with 2 required findings: (1) no log line when the rule rewrites a result; (2) the PR's test counts and its screen-wording claim were wrong. Both fixed. Advisory applied: a named helper `_rests_on_missing_attestation`. Re-check: APPROVE (a variable renamed afterwards, at its suggestion).
 **Production note:** no prompt change, so no live golden run is needed for this task alone.
+
+### 2026-12-01 07:30 UTC — 04-testing — Task 32: save the reason for every Unknown
+**Maitri asked/decided:** "complete all pending tasks overnight". The spec's choice is hers: follow-up "(a) only".
+**Claude did:**
+- `test-author` wrote the red tests first and they were staged:
+  - files: `tests/evals/test_unknown_reasons.py`, `tests/workflow/test_unknown_reasons.py`
+  - red run: 32 tests. 19 failed for the expected reason (`DrugOutcome` had no `unknown_reasons`; the chunk path dropped the model's reasons). 13 passed red as guards on paths that already kept them.
+- Built:
+  - `DrugOutcome.unknown_reasons` (with a default, so older entries still load) in `evals/scoring.py`
+  - filled in `_drug_outcome` in `evals/run.py`
+  - `_verify_item` keeps the model's reasons on the "criterion text not found in the chunks" Unknown
+**Claude proposed, Maitri changed/rejected:** none. A question is in REVIEW_QUEUE: should the careful re-check's Unknowns keep the first answer's reasons? That is outside the ACs.
+**Verification:**
+- backend 1456 passed; ruff and mypy clean. No frontend change.
+- `reviewer`: no required findings. Its suggestion (the careful re-check path) is queued as a question; the nit (a task tag in a code comment) was applied.
+- `tech-lead`: APPROVE, with 3 PR-text advisories, all applied: the case-screen side effect, how the "Done when" run was shown, and the reviews filled in.
+**Production note:** no PHI is added to results files; the model's reasons are capped at 2000 characters by the schema.
