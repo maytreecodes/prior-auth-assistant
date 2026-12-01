@@ -115,21 +115,34 @@ def _running_lines(pages: list[list[str]]) -> set[str]:
 
 
 _SPLIT_END = re.compile(r"([A-Za-z0-9]+)-$")
+_WORD = re.compile(r"[a-z0-9]+")
 
 
-def _join_split(line: str, next_line: str, keep: frozenset[str]) -> str | None:
+def _join_split(
+    line: str, next_line: str, keep: frozenset[str], seen: frozenset[str]
+) -> str | None:
     """`line` ending in "<letter or digit>-" and `next_line` starting with a letter are one word
-    split across lines (Task 35). The hyphen is dropped only between lowercase letters and when
-    the word isn't a listed prefix ("treat-"+"ment"); it stays otherwise ("non-small", "PD-L1",
-    "HER2-positive"). Anything else (a spaced dash, a blank line, a digit or symbol) isn't joined.
+    split across lines (Task 35). The hyphen is dropped only between lowercase letters, when the
+    word isn't a listed prefix, and when the joined word is written unhyphenated elsewhere in the
+    document (`seen`): "treat-"+"ment" → "treatment". It stays otherwise ("non-small", "PD-L1",
+    "HER2-positive", "bevacizumab-awwb", "life-threatening"). Anything else (a spaced dash, a
+    blank line, a digit or symbol) isn't joined.
     """
     match = _SPLIT_END.search(line)
     if match is None or not next_line or not next_line[0].isalpha():
         return None
     stem = match.group(1)
     word = re.findall(r"[A-Za-z]*$", stem)[0].lower()
-    drop = stem[-1].islower() and next_line[0].islower() and word not in keep
+    rest = re.match(r"[a-z]+", next_line.lower())  # None for a non-ASCII letter: kept
+    joined = stem.lower() + rest.group(0) if rest else ""
+    drop = stem[-1].islower() and next_line[0].islower() and word not in keep and joined in seen
     return line[:-1] + next_line if drop else line + next_line
+
+
+def _vocabulary(pages: list[list[str]]) -> frozenset[str]:
+    """Every whole word (lowercase; a hyphen or punctuation ends a word) in the document's body
+    text. A split word's own fragments are separate words, so a split never counts itself."""
+    return frozenset(w for lines in pages for line in lines for w in _WORD.findall(line.lower()))
 
 
 def _rejoin(pages: list[list[str]], keep: frozenset[str]) -> list[list[str]]:
@@ -137,6 +150,7 @@ def _rejoin(pages: list[list[str]], keep: frozenset[str]) -> list[list[str]]:
     body line (running headers and footers are already gone, and so are blank lines at a page's
     edges). The word stays on the first page."""
     pages = [_trim_blanks(lines) for lines in pages]
+    seen = _vocabulary(pages)
     for i, lines in enumerate(pages):
         j = 0
         while j < len(lines):
@@ -146,7 +160,7 @@ def _rejoin(pages: list[list[str]], keep: frozenset[str]) -> list[list[str]]:
                 target_lines, next_index = pages[i + 1], 0  # the next page's first body line
             else:
                 break
-            joined = _join_split(lines[j], target_lines[next_index], keep)
+            joined = _join_split(lines[j], target_lines[next_index], keep, seen)
             if joined is None:
                 j += 1
                 continue

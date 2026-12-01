@@ -55,7 +55,8 @@ PDF = make_pdf(
             "Preferred Product Criteria apply.",
             FOOTER,
         ],
-        [HEADER.format(n=3), "References", "Policy history.", FOOTER],
+        # "treatment" written elsewhere, so the split "treat-" / "ment" drops its hyphen (AC1).
+        [HEADER.format(n=3), "References", "Policy history.", "Prior treatment.", FOOTER],
     ]
 )
 REJOINED_QUOTE = (

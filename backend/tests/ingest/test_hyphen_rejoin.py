@@ -2,7 +2,9 @@
 
 Two lines are joined when the first ends in a letter or digit directly followed by "-" and the next
 body line starts with a letter. The hyphen is dropped only for lowercase + lowercase when the word
-before it isn't a listed prefix (`ingest.hyphen_keep_prefixes`); otherwise it is kept.
+before it isn't a listed prefix (`ingest.hyphen_keep_prefixes`) AND the joined word appears
+unhyphenated elsewhere in the same document (whole word, case-insensitive, outside this split;
+Maitri decided 2026-12-01, "Drop only if word seen"); otherwise it is kept.
 Synthetic PDFs from `tests.fixtures.pdf.make_pdf`; a " " line extracts as a blank line.
 """
 
@@ -36,7 +38,10 @@ def _one_page_lines(tmp_path: Path, lines: list[str], **kwargs: object) -> list[
 
 
 def test_ac1_lowercase_split_word_is_rejoined_without_the_hyphen(tmp_path: Path) -> None:
-    lines = _one_page_lines(tmp_path, ["Covered for the treat-", "ment of adult patients."])
+    lines = _one_page_lines(
+        tmp_path,
+        ["Covered for the treat-", "ment of adult patients.", "Prior treatment is documented."],
+    )
     assert "Covered for the treatment of adult patients." in lines
     joined = "\n".join(lines)
     assert "treat-" not in joined
@@ -45,7 +50,15 @@ def test_ac1_lowercase_split_word_is_rejoined_without_the_hyphen(tmp_path: Path)
 
 def test_ac1_rejoined_word_reaches_the_section_text_used_for_chunking(tmp_path: Path) -> None:
     (section,) = _parse(
-        tmp_path, [["Coverage Rationale", "Used as first-line treat-", "ment for NSCLC."]]
+        tmp_path,
+        [
+            [
+                "Coverage Rationale",
+                "Used as first-line treat-",
+                "ment for NSCLC.",
+                "Prior treatment is documented.",
+            ]
+        ],
     )
     assert "Used as first-line treatment for NSCLC." in section.text
     assert "treat- ment" not in " ".join(section.text.split())
@@ -54,7 +67,12 @@ def test_ac1_rejoined_word_reaches_the_section_text_used_for_chunking(tmp_path: 
 def test_ac1_several_split_words_on_one_page_are_all_rejoined(tmp_path: Path) -> None:
     lines = _one_page_lines(
         tmp_path,
-        ["Documentation of the patho-", "logy report and the mainte-", "nance dose is required."],
+        [
+            "Documentation of the patho-",
+            "logy report and the mainte-",
+            "nance dose is required.",
+            "The pathology and maintenance notes are kept.",
+        ],
     )
     assert "Documentation of the pathology report and the maintenance dose is required." in lines
 
@@ -103,6 +121,125 @@ def test_ac1_lowercase_before_and_uppercase_after_keeps_the_hyphen(tmp_path: Pat
     assert "Given with anti-VEGF agents or with pro-PD1 drugs." in lines
 
 
+# ---- the joined word must be seen elsewhere in the document (Maitri, 2026-12-01) --------------
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "expected", "wrong"),
+    [
+        ("Use bevacizumab-", "awwb or Mvasi.", "Use bevacizumab-awwb or Mvasi.", "bevacizumabawwb"),
+        (
+            "Risk of life-",
+            "threatening bleeding.",
+            "Risk of life-threatening bleeding.",
+            "lifethreatening",
+        ),
+        (
+            "Use ustekinumab-",
+            "aauz (Selarsdi).",
+            "Use ustekinumab-aauz (Selarsdi).",
+            "ustekinumabaauz",
+        ),
+    ],
+)
+def test_ac1_joined_word_seen_nowhere_else_keeps_the_hyphen(
+    tmp_path: Path, first: str, second: str, expected: str, wrong: str
+) -> None:
+    lines = _one_page_lines(tmp_path, [first, second, "Other criteria apply."])
+    assert expected in lines
+    assert wrong not in "\n".join(lines).lower()
+
+
+def test_ac1_split_url_keeps_its_hyphen(tmp_path: Path) -> None:
+    lines = _one_page_lines(
+        tmp_path,
+        ["See https://www.example.org/compendia-", "templates/x for the template."],
+    )
+    assert "See https://www.example.org/compendia-templates/x for the template." in lines
+    assert "compendiatemplates" not in "\n".join(lines)
+
+
+def test_ac1_the_split_itself_does_not_count_as_seen_elsewhere(tmp_path: Path) -> None:
+    # The only "treatment" in the document is this split, so the hyphen is kept as printed.
+    lines = _one_page_lines(tmp_path, ["Covered for the treat-", "ment of adult patients."])
+    assert "Covered for the treat-ment of adult patients." in lines
+    assert "treatment" not in "\n".join(lines)
+
+
+def test_ac1_word_seen_elsewhere_in_a_different_case_still_drops_the_hyphen(
+    tmp_path: Path,
+) -> None:
+    lines = _one_page_lines(
+        tmp_path,
+        ["Treatment is covered when:", "Covered for the treat-", "ment of adult patients."],
+    )
+    assert "Covered for the treatment of adult patients." in lines
+    assert "treat-ment" not in "\n".join(lines)
+
+
+def test_ac1_word_seen_only_inside_a_longer_word_does_not_count(tmp_path: Path) -> None:
+    # "pretreatment" contains "treatment" but not as a whole word: the hyphen is kept.
+    lines = _one_page_lines(
+        tmp_path,
+        ["A pretreatment scan is required.", "Covered for the treat-", "ment of adult patients."],
+    )
+    assert "Covered for the treat-ment of adult patients." in lines
+    assert "Covered for the treatment of adult patients." not in lines
+
+
+def test_ac1_word_seen_on_another_page_counts(tmp_path: Path) -> None:
+    # The vocabulary is the whole document: "treatment" on page 1, the split on page 2.
+    sections = _parse(
+        tmp_path,
+        [
+            ["Coverage Rationale", "Prior treatment is documented."],
+            ["Preferred Product Criteria", "Covered for the treat-", "ment of adult patients."],
+        ],
+    )
+    lines = _lines(sections)
+    assert "Covered for the treatment of adult patients." in lines
+    assert "treat-ment" not in "\n".join(lines)
+
+
+def test_ac1_split_across_a_page_break_without_the_word_elsewhere_keeps_the_hyphen(
+    tmp_path: Path,
+) -> None:
+    sections = _parse(
+        tmp_path,
+        [
+            [HEADER.format(n=1), "Coverage Rationale", "Risk of life-", FOOTER],
+            [HEADER.format(n=2), "threatening bleeding.", "More criteria.", FOOTER],
+            [HEADER.format(n=3), "References", "Policy history.", FOOTER],
+        ],
+    )
+    lines = _lines(sections)
+    assert "Risk of life-threatening bleeding." in lines
+    assert "lifethreatening" not in "\n".join(lines)
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (
+            ["Metastatic non-", "small cell lung cancer.", "Nonsmall is seen."],
+            "Metastatic non-small cell lung cancer.",
+        ),
+        (
+            ["Tumor expresses PD-", "L1 positive.", "PDL1 is seen."],
+            "Tumor expresses PD-L1 positive.",
+        ),
+        (
+            ["Disease is HER2-", "positive by IHC.", "HER2positive is seen."],
+            "Disease is HER2-positive by IHC.",
+        ),
+    ],
+)
+def test_ac1_prefix_uppercase_and_digit_keep_the_hyphen_even_when_the_word_is_seen(
+    tmp_path: Path, body: list[str], expected: str
+) -> None:
+    assert expected in _one_page_lines(tmp_path, body)
+
+
 # ---- the prefix list is config ----------------------------------------------------------------
 
 
@@ -131,10 +268,11 @@ def test_ac1_prefix_list_is_read_from_settings_yaml(tmp_path: Path) -> None:
 def test_ac1_parser_uses_the_prefix_list_it_is_given(tmp_path: Path) -> None:
     lines = _one_page_lines(
         tmp_path,
-        ["A co-", "operative group and a non-", "small cell tumor."],
+        ["A co-", "operative group and a non-", "small cell tumor.", "Cooperative and nonsmall."],
         hyphen_keep_prefixes=("co",),
     )
-    # "co" is now listed (kept); "non" is not (dropped: lowercase + lowercase).
+    # "co" is now listed (kept, even though "cooperative" is seen elsewhere); "non" is not
+    # (dropped: lowercase + lowercase, and "nonsmall" is seen elsewhere).
     assert "A co-operative group and a nonsmall cell tumor." in lines
 
 
@@ -201,7 +339,7 @@ def test_ac1_edge_split_word_across_a_page_break_after_the_running_header(tmp_pa
         [
             [HEADER.format(n=1), "Coverage Rationale", "Covered for the first-line treat-", FOOTER],
             [HEADER.format(n=2), "ment of adult patients with NSCLC.", "More criteria.", FOOTER],
-            [HEADER.format(n=3), "References", "Policy history.", FOOTER],
+            [HEADER.format(n=3), "References", "Policy history.", "Prior treatment.", FOOTER],
         ],
     )
     lines = _lines(sections)
@@ -230,9 +368,33 @@ def test_ac1_page_numbers_are_still_kept_after_rejoining(tmp_path: Path) -> None
         tmp_path,
         [
             ["Coverage Rationale", "Covered for the treat-", "ment of adults."],
-            ["Preferred Product Criteria", "Intolerance to Mvasi."],
+            ["Preferred Product Criteria", "Intolerance to Mvasi.", "Prior treatment failed."],
         ],
     )
     assert [s.page for s in sections] == [1, 2]
     assert sections[0].title == "Coverage Rationale"
     assert "Covered for the treatment of adults." in sections[0].text
+
+
+# ---- review guards (added after the reviewer's check of the reworked rule) --------------------
+
+
+def test_ac1_a_word_seen_only_in_the_running_header_does_not_count(tmp_path: Path) -> None:
+    header = "Treatment Policy {n} | Proprietary Information"
+    sections = _parse(
+        tmp_path,
+        [
+            [header.format(n=1), "Coverage Rationale", "Covered for the treat-", FOOTER],
+            [header.format(n=2), "ment of adult patients.", "More criteria.", FOOTER],
+            [header.format(n=3), "References", "Policy history.", FOOTER],
+        ],
+    )
+    joined = "\n".join(_lines(sections))
+    assert "Covered for the treat-ment of adult patients." in joined
+    assert "Treatment Policy" not in joined  # the header is removed, so it can't count
+
+
+def test_ac1_a_next_line_starting_with_a_non_ascii_letter_keeps_the_hyphen() -> None:
+    from app.ingest.parsers import _join_split
+
+    assert _join_split("Caf-", "ément x", frozenset(), frozenset({"cafément"})) == ("Caf-ément x")

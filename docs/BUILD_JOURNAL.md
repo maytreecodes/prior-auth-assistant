@@ -1332,3 +1332,24 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 **Claude proposed, Maitri changed/rejected:** none.
 **Verification:** `tech-lead` session audit: CHANGES REQUIRED, with 6 required findings. 1–5 are fixed here. 6 (design-doc entries for Task 35) goes with the #57 rework, after Maitri decides the split-word rule. The audit re-ran the checks at the top branch: backend 1579, frontend 374, ruff, mypy, eslint and tsc clean. It found no secrets and no PHI in the new log lines; the stacking is linear. Its advisory items (duplicated lookups and strings, rules still in `app/workflow/`, a stale Task 34 AC1 item) are listed for Task 34 in REVIEW_QUEUE.
 **Production note:** none.
+
+### 2026-12-01 09:10 UTC — 04-testing — Task 35 resumed: the split-word rule Maitri chose
+**Maitri asked/decided:** she was back briefly and asked what was needed to continue. In popups she chose:
+- for the AC1 split-word rule, **"Drop only if word seen (Recommended)"**: a hyphen is dropped only when the joined word is written unhyphenated elsewhere in the same document
+- for Task 34, **"Wait until merged"**: Task 34 waits until she has merged the stacked PRs
+
+**Claude did:**
+- AC1 in `docs/03-tasks.md` updated with her decision (attributed) and the detail (whole word, case-insensitive, a hyphen ends a word; Claude's proposal).
+- `test-author` updated the tests first. Older fixtures only gained a line that writes the joined word elsewhere; every assertion is unchanged. It added new cases. Red run: 7 failed, all because the parser still dropped the hyphen (bevacizumab-awwb, life-threatening, ustekinumab-aauz, a split link, the split itself, "pretreatment", across a page break); 49 passed. The tests were staged.
+- Built `_vocabulary` and the "seen" check in `_join_split` (`backend/app/ingest/parsers.py`). After review: letters-only match on the next line, and two guard tests (a word seen only in the running header doesn't count; a non-ASCII next line keeps the hyphen).
+- The design doc gained Task 35's entries (the audit's finding 6) and the new rule.
+- Dev database re-synced (all documents current, every criterion found) and re-ingested.
+- Review queue: the urgent item moved to Resolved; merge-order and dev-database notes updated.
+**Claude proposed, Maitri changed/rejected:** Claude's first AC1 rule was wrong on real data; Maitri chose the replacement rule.
+**Verification:**
+- backend 1593 passed (private DB); frontend 374; ruff, mypy, eslint and tsc clean; e2e 8/8
+- on the real PDFs only "Neu-" + "lasta" → "Neulasta" drops its hyphen; every other join keeps it, all correctly (the reviewer checked each one)
+- **Live golden run, NIM, after the rule change** (`evals/results/golden-nim-20261201-085157.json`): every metric passed: path 15/15, valid citations 15/15, no rejected citations 15/15, invented 0, correct Unknown 4/4, PA needed 45/45, criteria statuses 15/15; mean 71 s, max 147 s. That is the third full live run this session (plus one G06-only run).
+- `reviewer`: no required findings. Its suggestions applied: the design clause, two guard tests, the letters-only match.
+- `tech-lead`: code passes. Its 3 required findings were fixed: the PR text was corrected and trimmed; the golden result file and this journal entry are in the commit. Advisories applied: the edge-case wording and the "pre-treatment" clause in AC1.
+**Production note:** #57 no longer needs to wait; merge it after #56. Task 34 starts after everything is merged.

@@ -1712,8 +1712,11 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 
 **Acceptance criteria**
 1. **Split words rejoined (PDF only).** Before chunking, two lines are **joined** when the first ends in a letter or digit followed directly by "-", and the next body line starts with a letter. Whether the hyphen stays:
-   - **Dropped** when the character before the hyphen is a lowercase letter, the next line starts with a lowercase letter, and the word before the hyphen isn't a listed prefix: "treat-" + "ment" → "treatment".
+   - **Dropped** when the character before the hyphen is a lowercase letter, the next line starts with a lowercase letter, the word before the hyphen isn't a listed prefix, **and the joined word appears unhyphenated elsewhere in the same document**: "treat-" + "ment" → "treatment" when "treatment" is written elsewhere in the document.
+     - *Maitri decided 2026-12-01 (popup, "Drop only if word seen") after the reviewer found the first rule damaged real text: "ustekinumab-" + "aauz" → "ustekinumabaauz", "life-" + "threatening" → "lifethreatening", and two links. Those now keep the hyphen ("ustekinumab-aauz", "life-threatening"), because the joined word appears nowhere else in their documents.*
+     - A word is "elsewhere in the document" when it appears as a whole word (case-insensitive) in the document's text outside this split (Claude's proposal for the detail); a hyphen ends a word, so "treatment" inside "pre-treatment" counts, but inside "pretreatment" it doesn't.
    - **Kept** in every other joined case:
+     - the joined word appears nowhere else in the document: "bevacizumab-" + "awwb" → "bevacizumab-awwb"; "life-" + "threatening" → "life-threatening"; a split link keeps its hyphen
      - after a listed prefix: "non-" + "small" → "non-small"
      - after an uppercase letter: "PD-" + "L1" → "PD-L1"
      - after a digit: "HER2-" + "positive" → "HER2-positive"
@@ -1739,7 +1742,7 @@ Each item below becomes its own task, with its own test list and PR, if it is st
   - "PD-" / "L1" → "PD-L1"
   - "non-" / "small" → "non-small"
   - "HER2-" / "positive" → "HER2-positive"
-  - "treat-" at the end of a page, then a running header, then "ment" on the next page → "treatment"
+  - "treat-" at the end of a page, then a running header, then "ment" on the next page → "treatment" (with "treatment" written elsewhere in the document)
   - a line ending in " - " (a spaced dash) → not joined
   - a line ending in "-" followed by a blank line → not joined
   - a line ending in "-" followed by a line starting with "(" or a digit → not joined
