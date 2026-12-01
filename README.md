@@ -143,8 +143,8 @@ Built: Tasks 1–17, 19 and 21–24: backend, workflow and worker, API, drift de
 
 **PowerShell tip:** if `npm` or `npx` says *"running scripts is disabled on this system"*, type `npm.cmd` and `npx.cmd` instead (see the top of the [beginner's guide](docs/beginners-guide.md)).
 
-**Before the first run:** download the public policy files into `data/policies/` (gitignored) from the URLs in [data/sources.md](data/sources.md), saving each under the file name listed there. The registry sync refuses any file that's missing or whose hash doesn't match.
-- **Known issue (tested 2026-12-01 on a fresh clone):** 9 of the 11 files the app uses download with a matching hash. The two Aetna web pages (`aetna-cpb-0890-pembrolizumab.html`, `aetna-cpb-0685-bevacizumab.html`) never match: Aetna embeds an anti-bot script with a random path in every download, although the policy text is the same. Until proposed Task 36 is built (it hashes the page text instead), ask Maitri for her copies of these two files.
+**Before the first run:** download the public policy files into `data/policies/` (gitignored) from the URLs in [data/sources.md](data/sources.md), saving each under the file name listed there. The registry sync refuses any file that's missing or whose hash or text fingerprint doesn't match.
+- Web pages (`.html`) are checked by a fingerprint of their readable text, so scripts that change on every download don't matter (see the note in [data/sources.md](data/sources.md)).
 - You don't need `aetna-cpb-0890-pembrolizumab.pdf`. It's an image-only print kept for provenance, and the app doesn't read it.
 
 **One-time setup** (and after pulling changes to the policies, criteria or migrations), in PowerShell:

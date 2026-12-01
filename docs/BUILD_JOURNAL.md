@@ -1039,3 +1039,29 @@ Claude's check of her `.env` was denied by the permission classifier; it's left 
 **Claude proposed, Maitri changed/rejected:** Claude recommended fingerprinting the page text, and Maitri chose it.
 **Verification:** each README setup command ran successfully on the fresh clone, and the demo case ran end to end. Not tested: installing Python, Docker or Node (already on the machine), and the `.env` copy, which a deny rule blocked.
 **Production note:** production would pull policies from the payers' feeds, or a licensed content vendor, rather than scraped pages.
+
+### 2026-12-01 03:30 UTC — 03-build — Task 36: fingerprint policy web pages by their text
+**Maitri asked/decided:** she chose "Fingerprint the page text" and then "All of 26–36". On 2026-11-30 she decided that HTML comments are ignored, so they don't count toward the fingerprint.
+**Claude did:**
+- **Red (test-author):** `tests/registry/test_fingerprint.py` and `tests/integration/test_fingerprint_sync.py` errored with `ModuleNotFoundError: app.registry.fingerprint`. In `tests/test_policy_fingerprint_docs.py`, 2 failed (no sources note; README still had the known issue) and 2 passed. The tests were staged and are unchanged.
+- **Green:**
+  - New `backend/app/registry/fingerprint.py`, `document_fingerprint(path, fmt)`. For HTML: decode as UTF-8 with replacement; remove `script`, `style` and `noscript` and HTML comments; `get_text(" ")`; collapse whitespace; SHA-256. Other formats use the whole-file SHA-256.
+  - `registry/sync.py` (`_document_status`) and `ingest/ingest.py` both use it with the catalog document's format.
+  - `data/sources.md`: re-recorded the 4 HTML rows (UHC injectable chemo, Aetna CPB 0890 and 0685, CMS initiatives), plus a note with the exact algorithm and the parser version (`beautifulsoup4==4.15.0`, Python 3.12.16).
+  - `README.md`: removed the Aetna known issue; the image-only PDF note stays.
+  - `tests/integration/test_registry_sync.py`: HTML fixtures are now registered by `document_fingerprint(path, "html")`. `tampered.html` now edits visible text (`<p>edited</p>`) instead of adding a comment, which no longer counts. The assertions are unchanged.
+- **Reviewer** (no required findings; 3 suggested, all applied):
+  - recorded structure-only edits as a known risk in `docs/05-production-readiness.md`
+  - recorded the parser version in the note
+  - flagged the design wording (see below)
+- **Tech-lead** (CHANGES REQUIRED, then fixed):
+  - added `tests/registry/test_fingerprint_rules.py`: comments are ignored, and the fingerprint drops only elements the chunk parser also drops
+  - added a "why" comment on `_NON_TEXT`
+  - fuller PR description
+  - the proposed design wording goes to Maitri. `docs/02-design.md` §11 says "file hash"; Claude proposes "fingerprint (page text for HTML, whole file otherwise)". The approved doc is left untouched.
+**Claude proposed, Maitri changed/rejected:** the single-space join with trimmed ends is Claude's proposal and still needs Maitri's review.
+**Verification:**
+- Backend: 1223 passed (solo run on `priorauth_t36_test`). `ruff check`, `ruff format --check` and `mypy app` are clean.
+- AC4, by hand: the sync over the real `data/policies/` marked all 11 documents `current`, with criteria and PA lists active. Ingest (HashEmbedder, test database) stored chunks for all 11.
+- AC5, by hand: fresh downloads of both Aetna pages differ from Maitri's copies byte for byte, but their fingerprints match the recorded ones (`da17c0df…` for 0890, `38834c73…` for 0685).
+**Production note:** structure-only HTML edits (wrapping text in `<nav>`, changing heading levels) aren't detected. Production should fingerprint the parser's output and pull policies from payer feeds rather than scraped pages.

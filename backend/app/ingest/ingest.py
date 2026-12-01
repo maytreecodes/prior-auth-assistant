@@ -1,6 +1,5 @@
 """Chunk, embed and store every `current` policy document (design §6.2). Re-ingesting replaces."""
 
-import hashlib
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -13,6 +12,7 @@ from app.ingest.parsers import parse_document
 from app.logging_setup import get_logger
 from app.ports.embeddings import Embedder
 from app.registry.catalog import Catalog
+from app.registry.fingerprint import document_fingerprint
 
 log = get_logger()
 _BATCH = 64
@@ -72,9 +72,10 @@ def ingest_documents(
 ) -> dict[str, int]:
     """Ingest documents whose registry status is `current`. Returns chunk counts per document.
 
-    The file is re-hashed first: one changed since the last sync is marked `hash_mismatch` and
-    its chunks are removed, so tampered text can never be retrieved or cited. Documents that
-    aren't current, or that parse to nothing, are left with no chunks.
+    The file is re-fingerprinted first, as the sync does (`registry/fingerprint.py`): one
+    changed since the last sync is marked `hash_mismatch` and its chunks are removed, so
+    tampered text can never be retrieved or cited. Documents that aren't current, or that
+    parse to nothing, are left with no chunks.
     """
     with Session(engine) as session:
         rows = session.execute(
@@ -89,7 +90,7 @@ def ingest_documents(
             _delete_chunks(engine, doc.id)
             continue
         path = policies_dir / doc.file
-        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected[doc.id]:
+        if not path.is_file() or document_fingerprint(path, doc.format) != expected[doc.id]:
             log.warning("policy_document_changed_since_sync", document_id=doc.id)
             _mark_hash_mismatch(engine, doc.id)
             continue

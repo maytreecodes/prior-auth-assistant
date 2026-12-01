@@ -1,4 +1,3 @@
-import hashlib
 from pathlib import Path
 
 import pytest
@@ -7,6 +6,7 @@ from sqlalchemy import Engine, text
 from app.adapters.embeddings.fake import HashEmbedder
 from app.ingest.ingest import ingest_documents
 from app.registry.catalog import load_catalog
+from app.registry.fingerprint import document_fingerprint
 from app.registry.sources import load_sources
 from app.registry.sync import sync_registry
 
@@ -34,8 +34,8 @@ coverage:
 OK_HTML = "<html><body><main><h2>Policy</h2><p>Must be MSI-H for J9271.</p></main></body></html>"
 
 
-def _sha(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+def _html_fingerprint(path: Path) -> str:
+    return document_fingerprint(path, "html")
 
 
 @pytest.fixture
@@ -45,9 +45,9 @@ def workspace(tmp_path: Path) -> dict[str, Path]:
     policies.mkdir()
     criteria.mkdir()
     (policies / "ok.html").write_text(OK_HTML, encoding="utf-8")
-    (policies / "tampered.html").write_text(OK_HTML + "<!-- edited -->", encoding="utf-8")
+    (policies / "tampered.html").write_text(OK_HTML + "<p>edited</p>", encoding="utf-8")
     (policies / "unregistered.html").write_text(OK_HTML, encoding="utf-8")
-    ok_sha = _sha((policies / "ok.html").read_bytes())
+    ok_sha = _html_fingerprint(policies / "ok.html")
     rows = [
         f"| OK policy | `ok.html` | v1 | https://x.test/ok | 2026-11-29 | `{ok_sha}` |",
         f"| Tampered | `tampered.html` | v1 | https://x.test/t | 2026-11-29 | `{ok_sha}` |",
@@ -272,8 +272,9 @@ def test_empty_document_logs_a_warning_and_has_no_chunks(
     (workspace["policies"] / "ok.html").write_bytes(empty)
     sources = (workspace["root"] / "sources.md").read_text(encoding="utf-8")
     old_sha = sources.split("`ok.html` | v1 | https://x.test/ok | 2026-11-29 | `")[1][:64]
+    new_sha = _html_fingerprint(workspace["policies"] / "ok.html")
     (workspace["root"] / "sources.md").write_text(
-        sources.replace(old_sha, _sha(empty)), encoding="utf-8"
+        sources.replace(old_sha, new_sha), encoding="utf-8"
     )
     _sync(workspace, clean_engine)
     with capture_logs() as logs:
@@ -425,9 +426,10 @@ def test_fda_label_quote_must_be_verbatim_too(
     )
     (workspace["root"] / "payers.yaml").write_text(catalog, encoding="utf-8")
     sources = workspace["root"] / "sources.md"
+    label_sha = _html_fingerprint(workspace["policies"] / "label.html")
     sources.write_text(
         sources.read_text(encoding="utf-8")
-        + f"| Label | `label.html` | v1 | https://x.test/l | 2026-11-29 | `{_sha(label.encode())}` |\n",
+        + f"| Label | `label.html` | v1 | https://x.test/l | 2026-11-29 | `{label_sha}` |\n",
         encoding="utf-8",
     )
     base = _criteria_yaml().replace(
@@ -588,10 +590,10 @@ def _add_summary_document(ws: dict[str, Path]) -> None:
         encoding="utf-8",
     )
     sources = ws["root"] / "sources.md"
+    summary_sha = _html_fingerprint(ws["policies"] / "summary.html")
     sources.write_text(
         sources.read_text(encoding="utf-8")
-        + f"| Summary | `summary.html` | v1 | https://x.test/s | 2026-11-29 | "
-        f"`{_sha(SUMMARY_HTML.encode())}` |\n",
+        + f"| Summary | `summary.html` | v1 | https://x.test/s | 2026-11-29 | `{summary_sha}` |\n",
         encoding="utf-8",
     )
 
