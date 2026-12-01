@@ -1278,6 +1278,480 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 
 ---
 
+## Tasks 26–35: specs written 2026-12-01
+
+*Maitri: "All of 26–36", then "First write all the tasks user stories so they can be picked up by test author agent 1 by 1". Each spec quotes her choices (from the 2026-12-01 review-queue walkthrough and her popup answers). Everything else is Claude's proposal and is labelled as such. Branch names are suggestions; the number is the next free one when the task starts.*
+
+**Build order and parallel tracks (from the handoff plan):**
+- **Main session, in order (they change AI outcomes, so they stay sequential):** 26 → 27 → 28 → 29 → 32 → 33 → 35. Task 35 comes last because it also edits `evaluate_target_drug`. Then one live golden-set run covers 33 and 35 together, to stay within about 3 live runs per session.
+- **Builder 2:** 30, then 31 (both change the Simulate dialog).
+- **Last:** 34, once everything else is merged.
+- *This changes the handoff plan, which had Builder 1 build 35 in parallel. The tech-lead's spec review found it would conflict with 26–33 in `evaluate.py`. This is Claude's proposal.*
+
+---
+
+## Task 26 — Conflicting test results force Unknown (`feat/NN-conflict-unknown`)
+
+*Maitri chose "Force Unknown" for G08 (2026-12-01), and for which rules: "Any rule about it" (popup, 2026-12-01). The rest is Claude's proposal.*
+
+**User story:** As a **PA coordinator**, I want a rule to show "A person needs to check" whenever the chart has test results that disagree about the biomarker it depends on, so that **the assistant never picks one result over the other for me**.
+
+**Business context:** a biomarker is a gene or protein test result, such as EGFR, that decides whether a drug fits. `find_conflicts` (`app/domain/conflicts.py`) already detects disagreeing results, and the drug goes to human review. The model can still mark the rule itself "met" from the result that suits it, so the screen shows "Meets the rule" next to a conflict.
+
+**Scope**
+- **In:** a pure domain function that forces Unknown on the affected results; it is called from `evaluate_target_drug`; plain wording on the case screen.
+- **Out:** detecting conflicts in free-text notes (a known limitation in `conflicts.py`); any change to how conflicts are detected; product rules decided by code (they use no biomarker).
+
+**Acceptance criteria**
+1. **Which rules.** A criterion or exclusion result becomes Unknown when the chart has a conflict for a biomarker and either:
+   - the criterion's `evidence_needed` names that biomarker (`biomarker:EGFR`, including inside an `a|b` group), or
+   - one of the result's chart citations is one of the conflicting Observations.
+2. **What Unknown looks like.**
+   - `status` is `unknown` and `verified` is false. This covers `met`, `met_fda_stand_in`, `not_met` and `missing_evidence` answers.
+   - `verification_note` is `conflicting <MARKER> results in the chart` (e.g. `conflicting EGFR results in the chart`).
+   - The model's `reasons` and its citations are kept, so a person can see what it claimed.
+   - It runs after the cascade and verification, and before confidence and routing. Product-kind results are not touched.
+3. **Only what the conflict touches.** Rules that neither name the biomarker nor cite a conflicting result keep their status. A conflict in a biomarker that none of the drug's rules use changes nothing (as today, `find_conflicts` is limited to the drug's markers).
+4. **Routing and confidence.** The drug still goes to `NEEDS_HUMAN_REVIEW` with the conflict note, as today. Confidence is scored on the results after the change.
+5. **Plain words, no Observation IDs on screen** (Claude's proposal):
+   - `verificationReason` (`frontend/src/lib/format.ts`) shows the criterion's note as "the chart has results for EGFR that disagree".
+   - The drug note (today `conflicting EGFR results: Observation/…, Observation/…`, `evaluate.py`) becomes "the chart has results for EGFR that disagree". This is the note the drug card and the case-header blockers show.
+   - The Observation references stay in the audit step. A new `conflicting_results` WARNING log line records `case_id` and the marker, with no resource IDs.
+6. **Lives in `app/domain/`** as a pure function (results + criteria markers + conflicts in, results out), so Task 34 has nothing to move.
+7. **Eval: not a rejected citation.** The new note is added to `NOT_A_REJECTION` in `backend/evals/run.py`, so it isn't counted in `rejected_citations`. A test shows this.
+8. **Golden set.** G08 already expects `II.U.1-drivers: unknown`; the expectation stays. G01 (the same patient without the conflict) is unchanged.
+   - Known live risk: if the model cites the EGFR Observation for another rule (e.g. `II.U.1-stage`), AC1's second bullet makes that rule Unknown too, and G08's `met` expectations for it would fail. That's the intended fail-safe; the live golden run will show whether it happens.
+
+**Test cases** (domain unit tests; workflow tests with `FakeLlm`; Vitest for the wording):
+- each AC above
+- the model answers "met" for the drivers rule on the G08 chart → Unknown with the conflict note
+- edge cases:
+  - the model answers `not_met` or `missing_evidence` on an affected rule → still Unknown
+  - the model already answered `unknown` → stays Unknown; the note becomes the conflict note
+  - an exclusion that names the biomarker → Unknown
+  - a rule that cites a conflicting Observation but names a different biomarker → Unknown
+  - a rule with an `EGFR|ALK` group where only ALK conflicts → Unknown
+  - no conflict → every result unchanged (the function returns them as given)
+  - a "mixed" single result ("exon 19 deletion detected; T790M not detected") counts as a conflict, as `find_conflicts` already treats it
+  - an empty results list → empty list, no error
+  - the forced Unknown is what the audit step and the saved results show
+  - the drug card and the case header show no `Observation/` text (Task 24 sweep)
+
+**Done when:** the tests pass, lint and typecheck are clean, and G08 passes with `FakeLlm` answering "met" for the drivers rule.
+
+**Depends on:** Task 8 (criteria evaluation), Task 24 (plain wording).
+
+---
+
+## Task 27 — Product rules only for the ordered product (`feat/NN-ordered-product-rules`)
+
+*Maitri chose "Only the ordered product's rule" (2026-12-01). For a preferred-product order she chose "Note, no rules" (popup, 2026-12-01). The rest is Claude's proposal.*
+
+**User story:** As a **PA coordinator**, I want to see only the preferred-product rule written about the product that was ordered, so that **a Mvasi order doesn't list four "met" rules about Avastin, Jobevne, Vegzelma and Zirabev**.
+
+**Business context:** a preferred product is the version of a drug the insurer wants used first (Mvasi, a biosimilar of Avastin). Every product rule in `data/criteria/` is written about non-preferred products (`applies_to_products`) and names the preferred ones (`preferred_products`). Today `_preferred_product_results` (`app/workflow/evaluate.py`) marks every rule that lists the ordered product as preferred "met, by code". The model is already asked only about rules whose `applies_to_products` include the ordered code.
+
+**Scope**
+- **In:**
+  - remove the "met by code" results for rules about other products
+  - add one plain note
+  - update the golden expectations, and any existing tests that assert the old behaviour
+  - update the PRD §9 G14 wording ("Preferred criterion met", `docs/01-prd.md`) to match Maitri's choice (proposed wording in the PR)
+- **Out:** changes to the criteria files; how non-preferred orders are evaluated (unchanged).
+
+**Acceptance criteria**
+1. **Only the ordered product's rules.** A product rule appears on a drug, as a result, only when the ordered HCPCS code is in its `applies_to_products`. Those rules are evaluated as today.
+2. **A preferred-product order gets a note, not rules.** When the ordered code is in some rule's `preferred_products` and in no rule's `applies_to_products`, the drug gets no product-rule results and one note: "<product> is the insurer's preferred product, so the preferred-product rules don't apply". The product name comes from the catalog (e.g. "Mvasi").
+3. **A product no rule mentions** gets no product results and no note.
+4. **Routing:** a preferred-product order is decided on its other criteria alone. G14 and G05 still reach `READY_FOR_REVIEW` (their stand-in criterion still needs the NCCN box). A test checks that their confidence, without the two removed "met" results, stays above Low; otherwise they would route to human review.
+5. **Golden expectations updated** (expected outcomes written before any code, per CLAUDE.md):
+   - G05 and G14: remove `PPC-intolerance` and `PPC-attestation`.
+   - G07: remove the four `CPS-*` rules.
+   - Each case's `notes:` is updated to say why.
+   - G03 (Avastin, non-preferred) keeps its product rules.
+6. **The packet and the screen** show no product rules for a preferred-product order; the note shows with the drug's other notes.
+
+**Test cases** (workflow tests with `FakeLlm`; golden-set unit tests):
+- each AC above
+- edge cases:
+  - UHC Mvasi order (G14): no `PPC-*` results, one note naming Mvasi
+  - Aetna Mvasi order (G07): no `CPS-*` results, one note
+  - UHC Avastin order (G03): both `PPC-*` rules evaluated as today
+  - Aetna Avastin order: only `CPS-avastin` evaluated, not the Jobevne, Vegzelma or Zirabev rules
+  - a code that is in one rule's `applies_to_products` and another rule's `preferred_products` (not in today's data): the `applies_to` rule is evaluated and no note is added
+  - a criteria set with no product rules: no note
+  - the note appears once per drug, however many rules name the product as preferred
+
+**Done when:** the tests pass, lint and typecheck are clean, and G05, G07 and G14 pass their updated expectations with `FakeLlm`.
+
+**Depends on:** Task 8.
+
+---
+
+## Task 28 — Decide PA for the known drugs when one code is unsupported (`feat/NN-unsupported-drug-pa`)
+
+*Maitri chose "Decide PA for the known drugs" for G10 (2026-12-01), and "PA answers only" (popup, 2026-12-01): no criteria check while an unsupported drug is in the order. The rest is Claude's proposal.*
+
+**User story:** As a **PA coordinator**, I want to see which of the drugs we know need PA even when the order includes a drug the assistant doesn't support, so that **I start the human review with part of the work done**.
+
+**Business context:** `split_regimen` (`app/workflow/graph.py`) halts the case when any code isn't in the catalog (e.g. nivolumab, J9299), before `pa_requirements` runs. The case shows no drugs and no PA answers.
+
+**Scope**
+- **In:**
+  - don't halt on unsupported codes
+  - decide "PA needed?" for the supported drugs
+  - list each unsupported code as a drug with an unknown PA answer
+  - skip the criteria check
+  - route to human review
+  - update design §7 (`docs/02-design.md`), which says an unsupported drug halts straight to `finalize`
+- **Out:** criteria checks for any drug in such an order; drift.
+
+**Acceptance criteria**
+1. **PA answers for the known drugs.** Each supported code gets its PA decision from the plan's PA list, with its citation, exactly as in a fully supported order.
+2. **Each unsupported code is listed** once, as a drug row (Claude's proposal for the stored values):
+   - `drug_id` is null, which needs a migration making `case_drugs.drug_id` nullable
+   - `role` is `unsupported`
+   - `hcpcs` is the code; the product name shown is the billing code ("J9299"), because the order event carries no product name
+   - `pa_required` is null
+   - `outcome` is `NEEDS_HUMAN_REVIEW`
+   - the note is "this drug isn't supported yet, so no PA answer or rules check"
+
+   A malformed code (e.g. "XYZ") isn't in the catalog either, so it's listed the same way. No separate check is added.
+3. **No criteria check.** While any code is unsupported, no drug's criteria are evaluated and no model call is made.
+   - A supported drug that needs PA gets `outcome: NEEDS_HUMAN_REVIEW` and the note "not checked: the order includes a drug that isn't supported".
+   - A supported drug that needs no PA gets `NO_PA_REQUIRED`, as today.
+4. **Case status** is `NEEDS_HUMAN_REVIEW`. The case header's blockers (from the `NEEDS_HUMAN_REVIEW` drugs' notes) name the unsupported drug in plain words, as Tasks 23 and 24 require, not as a raw list of codes.
+5. **Audit:** the `split_regimen` step still records the unsupported codes, and the `pa_requirements` step records the decisions for the known drugs.
+6. **No drafts** (document request or care-team note) are created for such a case.
+7. **Golden set:** G10's expectation (J9045 and J9305 not needed, J9299 null, `NEEDS_HUMAN_REVIEW`) passes. Update its `notes:` if needed.
+
+**Test cases** (workflow tests with `FakeLlm` that fail on any call; API and Vitest tests for the case screen):
+- each AC above
+- edge cases:
+  - every code unsupported → only unsupported rows, still `NEEDS_HUMAN_REVIEW`, no PA list errors
+  - the same unsupported code twice in the order → one row
+  - an unsupported code plus a supported target drug that needs PA (e.g. J9299 + J9271) → J9271 shows "PA needed" with its citation and no criteria; no model call
+  - lowercase or padded codes (" j9299 ") are normalised as today before the check
+  - an unsupported code on a plan with no PA list → the plan halt wins, as today
+  - a malformed code ("XYZ") → listed as an unsupported row, like any unknown code
+  - the migration upgrades and downgrades on a database with existing case rows
+  - the same order event sent twice → one case (idempotency unchanged)
+
+**Done when:** the tests pass, lint and typecheck are clean, and G10 passes.
+
+**Depends on:** Task 6 (PA decision), Task 23 (case header blockers).
+
+---
+
+## Task 29 — A missing attestation is "Information missing" (`feat/NN-attestation-missing`)
+
+*Maitri chose "Information missing" for G03 (2026-12-01). Claude's rationale: asking for the statement is the more useful next step. Doing it with a code rule rather than a prompt change is Claude's proposal.*
+
+**User story:** As a **PA coordinator**, I want a rule that needs a prescriber's statement to show "Information missing" when the chart has none, so that **the next step is to ask the prescriber for it, not to give up on the request**.
+
+**Business context:** an attestation is a signed statement by the prescribing doctor (UHC `PPC-attestation`: the physician attests the intolerance wouldn't recur with the non-preferred product). Prompt v3 tells the model that an undocumented preferred-product rule is `not_met`, and `not_met_by_absence` lets that rest on no evidence. So a missing statement reads as "Doesn't meet".
+
+**Scope**
+- **In:** a domain rule applied after verification; the G03 expectation; plain wording.
+- **Out:** prompt changes (so no golden rerun is needed for this task alone); other evidence types (an absent intolerance stays `not_met`, as G03 expects).
+
+**Acceptance criteria**
+1. **The rule.** A result whose criterion's `evidence_needed` is exactly `[prescriber_attestation]`, with status `not_met` and no chart citations (resting on absence), becomes `missing_evidence` with the verification note `no prescriber attestation found in the chart`.
+2. **A documented refusal stays "Not met".** A `not_met` that cites chart evidence (e.g. a note that the physician declined to attest) is unchanged.
+3. **Other answers unchanged:** `met`, `missing_evidence` and `unknown` are left as they are.
+4. **Routing follows the existing rules.** On G03, `PPC-intolerance` is still `not_met`, so the drug and case stay `NOT_MET`. A case where the attestation was the only gap goes to `NEEDS_DOCS`, and its document request goes to internal staff (the prescriber is in the practice; `choose_recipient` already defaults to it).
+5. **Golden set:** G03's `PPC-attestation` expectation changes from `not_met` to `missing_evidence`, written before the code.
+6. **Plain words:** the case screen shows "Information missing" and `verificationReason` gives "no statement from the prescriber was found in the chart".
+7. **Lives in `app/domain/`** as a pure function.
+
+**Test cases** (domain unit tests; workflow tests with `FakeLlm`; Vitest for the wording):
+- each AC above
+- edge cases:
+  - a criterion with `[prescriber_attestation, intolerance:preferred_product]` (two evidence types) → unchanged
+  - an attestation rule answered `not_met` with a policy citation but no chart citation → `missing_evidence`
+  - an attestation rule that is Unknown because its citation failed → stays Unknown
+  - a case whose only unmet item is the attestation → `NEEDS_DOCS`, with one document request to internal staff. The fixture chart must have no outside-lab or referring-provider note, because with nothing cited `choose_recipient` scans the whole chart.
+  - the G03 care-team note no longer lists the attestation as a "not met" reason
+
+**Done when:** the tests pass, lint and typecheck are clean, and G03 passes its updated expectation with `FakeLlm`.
+
+**Depends on:** Task 8, Task 9 (document requests).
+
+---
+
+## Task 30 — Custom order: choose the insurer, then its patients (`feat/NN-insurer-filter`)
+
+*Maitri chose "Filter patients by insurer" (REVIEW_QUEUE 2c, 2026-12-01). How it works (insurer first, then only its patients, with no fake coverage data) is Claude's proposal.*
+
+**User story:** As **a person running the demo**, I want to pick the insurer first in the custom order, so that **I can build an order for a specific payer without guessing which synthetic patient has it**.
+
+**Business context:** in `SimulateOrderDialog.tsx`, the custom order lists every prepared patient with their insurer in the label. A patient's insurer comes from their synthetic coverage (`GET /simulation/scenarios` gives `payer` per patient).
+
+**Scope**
+- **In:** an insurer select before the patient select; the patient list filtered to that insurer; Randomise respects it.
+- **Out:** changing any patient's coverage; adding patients; the regimen list (Task 31).
+
+**Acceptance criteria**
+1. **Insurer first.** The custom order shows an "Insurer" select. It lists each insurer that at least one prepared patient has, by name (`payerName`), sorted alphabetically by that name: Aetna, Medicare (CMS), UnitedHealthcare.
+2. **Patients filtered.** The patient select is disabled until an insurer is chosen, then lists only that insurer's patients.
+3. **Changing the insurer** clears a chosen patient who doesn't have the new insurer.
+4. **Randomise** picks an insurer, then one of its patients, then a regimen. With an insurer already chosen, it keeps that insurer.
+5. **Send** works as today (`patient_id` + codes); the request body doesn't change.
+6. **Wording:** the help text becomes: "Choose an insurer, then one of its prepared patients (insurance comes from each patient's synthetic coverage) and a supported regimen. A random mix often lacks the evidence its policy needs, so it usually lands in Needs documents or Needs human review."
+
+**Test cases** (Vitest with recorded scenarios):
+- each AC above
+- edge cases:
+  - scenarios that fail to load → the error shows and the selects are disabled
+  - an insurer with one patient → that patient is the only option
+  - no scenarios → no insurers, Send disabled
+  - Send stays disabled until insurer, patient and regimen are all chosen
+  - the Task 24 developer-text sweep finds no payer IDs in the dialog: a case-sensitive check for `aetna`, `uhc` and `cms` as whole words, so "Aetna" passes
+
+**Done when:** the tests pass, and lint, typecheck and the end-to-end smoke test are clean.
+
+**Depends on:** Task 12 (Simulate dialog).
+
+---
+
+## Task 31 — `GET /simulation/regimens` from config (`feat/NN-regimens-endpoint`)
+
+*Maitri chose "Add the endpoint" (REVIEW_QUEUE 2d, 2026-12-01). Design §12 lists it. Putting the regimens in `config/payers.yaml` is Claude's proposal.*
+
+**User story:** As **someone maintaining the demo**, I want the custom-order regimens to come from config, so that **adding a regimen is a data change, not a code change**.
+
+**Business context:** `SimulateOrderDialog.tsx` hard-codes four regimens (`REGIMENS`). `config/payers.yaml` has the drugs and products, but no regimens.
+
+**Scope**
+- **In:** a `regimens:` section in `config/payers.yaml`, validated when it's loaded; a read-only endpoint; the dialog uses it.
+- **Out:** serving payer names (the `payerName` map in `format.ts` stays a known gap); new regimens beyond today's four.
+
+**Acceptance criteria**
+1. **Config.** `config/payers.yaml` gets `regimens:`, each with a `name` and `codes`, holding today's four regimens in today's order.
+2. **Validated on load:**
+   - every code must be a product in `drugs:`
+   - names must be unique
+   - a regimen must have at least one code, with no duplicate codes
+
+   A bad entry fails loudly wherever the catalog is loaded (`load_catalog`: the API and worker startup, and the registry sync), with a message naming the regimen.
+3. **Endpoint.** `GET /simulation/regimens` returns the regimens in config order: `name`, `codes`, and `products` (each `{hcpcs, name}` from the catalog). It is read-only and needs no acting user, like `/simulation/scenarios`.
+4. **Dialog.** The custom order's regimen select uses the endpoint (a `useRegimens` hook). The hard-coded list is removed. While loading, the select is disabled; on error, an error shows.
+5. **Design §12:** the row's "(to be built)" becomes the built description.
+
+**Test cases** (API tests; config-validation unit tests; Vitest):
+- each AC above
+- edge cases:
+  - an unknown code in config → load fails, naming the regimen and the code
+  - a duplicate regimen name → load fails
+  - an empty `codes` list → load fails
+  - no `regimens:` section → the endpoint returns `[]` and the dialog says no regimens are set up
+  - the endpoint fails → the dialog shows an error and Send stays disabled
+  - Randomise (Task 30) picks from the served regimens
+
+**Done when:** the tests pass, and lint, typecheck and the end-to-end smoke test are clean.
+
+**Depends on:** Task 30 (same dialog, so built after it).
+
+---
+
+## Task 32 — Save the reason for every Unknown (`feat/NN-unknown-reasons`)
+
+*Maitri chose follow-up "(a) only" in REVIEW_QUEUE 2m (2026-12-01): save the model's reason for every Unknown. Which places to fix is Claude's proposal.*
+
+**User story:** As **whoever reads an eval run**, I want every Unknown result saved with why it was Unknown and what the model said, so that **a one-off failure like G05's can be explained afterwards**.
+
+**Business context:** in the phase 04 run, G05's DSC-crc came back Unknown once and passed on the rerun. The golden results file (`evals/results/*.json`) keeps only each criterion's status (`DrugOutcome.criteria`), so the cause was lost. In the workflow, `_verify_item` drops the model's reasons when the criterion text isn't in any chunk.
+
+**Scope**
+- **In:** the eval results file; the workflow paths that create an Unknown without the model's reasons.
+- **Out:** the case screen (it already shows the verification reason and the model's "Why"); the eval scorecard and its metrics.
+
+**Acceptance criteria**
+1. **Eval results file.** Each drug outcome gains `unknown_reasons: {criterion_id: {"note": <verification_note>, "model_reasons": <the model's reasons, or "">}}`, with one entry per Unknown criterion. Drugs with no Unknown get `{}`.
+2. **The model's reasons are kept on every Unknown the workflow creates:**
+   - the "criterion text not found in the chunks" path keeps the model's reasons when a verdict exists
+   - the FDA stand-in adjustment keeps them (as today)
+   - the conflict override (Task 26) keeps them
+   - the "policy exception may apply" path keeps them
+3. **No verdict at all** (parse failure, provider failure, model gave no result): `model_reasons` is "" and the note is the existing one ("parse failure" or "the model gave no result"). The provider-failure wording changes in Task 33, not here.
+4. **The scorecard is unchanged:** same metrics, same pass/fail.
+5. **No PHI concerns are added:** the results file already holds synthetic data only. Model reasons are capped at the existing 2000 characters.
+
+**Test cases** (eval runner unit tests with `FakeLlm`; workflow tests):
+- each AC above
+- edge cases:
+  - a model "unknown" answer → note "model reported unknown" and its reasons
+  - a citation that fails verification → the failure note and the model's reasons
+  - a criterion whose text isn't in any chunk, with a model verdict → the chunk note and the model's reasons
+  - a parse failure → the parse note and `model_reasons: ""`
+  - a case with no Unknown → every `unknown_reasons` is `{}`
+  - the results JSON still loads as before for the fields that existed
+
+**Done when:** the tests pass, lint and typecheck are clean, and a `FakeLlm` eval run writes `unknown_reasons`.
+
+**Depends on:** Task 13 (eval runner); after Task 26.
+
+---
+
+## Task 33 — Small fixes: preferred drug named, timeout label, log lines (`feat/NN-small-fixes`)
+
+*Maitri chose these in REVIEW_QUEUE 2i, 2g, 2l and 2h (2026-12-01): the preferred drug named in the note, a timeout not called "parse failure", log lines for refused actions (hand-off, resubmit, decision, resolve) and drift steps, and a recorded-mode startup line. Shared eval reason codes were not chosen. Claude's proposals: the wording, the reason codes, and covering every `ActionError` (including NCCN confirmation, outbox send and documents received).*
+
+**User story:** As a **PA coordinator** and as **whoever runs the system**, I want the care-team note to name the preferred drug, a timeout to say so, and every refused action to leave a log line, so that **messages are actionable and problems are traceable**.
+
+**Business context:**
+- `ALTERNATIVES` (`app/workflow/drafts.py`) says "Consider the insurer's preferred product if one applies" without naming it, although the criteria file records it.
+- `_verify_item` labels criteria "parse failure" after any failed model call, including a timeout.
+- `ActionError`s are turned into HTTP errors with no log line.
+- Nothing at startup shows that recorded-LLM mode (`PRIOR_AUTH_RECORDED_LLM`) is on.
+
+**Scope**
+- **In:** the four fixes below.
+- **Out:** other log or message changes; the eval reason codes.
+
+**Acceptance criteria**
+1. **Preferred drug named.** When a drug is `NOT_MET` and one of its unmet product rules lists `preferred_products`, the care-team note's alternatives say "Consider the insurer's preferred product, Mvasi (Q5107), or request a peer-to-peer review with the insurer's medical director."
+   - Names come from the catalog. Several products are joined with "or".
+   - This applies to both the model-written note (tested through the `alternatives` value passed to the prompt, as the `FakeLlm` input) and the template fallback.
+   - With no unmet product rule, the current sentence stays.
+2. **Timeout label.**
+   - A criterion left Unknown because the model call failed for a reason other than an unreadable answer (timeout, provider error, provider unavailable) gets the note "the model couldn't be reached", not "parse failure".
+   - A real parse failure keeps "parse failure". A refused prompt (`prompt_refused`) keeps its current label.
+   - `verificationReason` shows "the assistant couldn't reach the AI model".
+   - The new note is added to `NOT_A_REJECTION` in `backend/evals/run.py`, so a timeout isn't counted as a rejected citation. A test shows this.
+3. **Refused actions log.** Every `ActionError` writes one `action_refused` WARNING line with:
+   - `case_id`, or `message_id` when the request names a message rather than a case (outbox send)
+   - `action`
+   - `reason_code` (snake case, e.g. `not_all_met_and_verified`, `wrong_status`, `unreviewed_criteria`)
+   - `actor`
+
+   This covers hand-off, resubmit, simulated decision, resolve, NCCN confirmation, outbox send and documents received. The line has no patient data, and `ActionError` carries the reason code.
+4. **Drift steps log.** The drift check writes one `drift_checked` INFO line with `case_id`, `drift` (true/false) and a `reason_code` (`new_drug`, `product_code_change`, `plan_changed`, `stopped_only`, `covered`).
+5. **Recorded-LLM startup line.** When recorded responses are configured, the API and the worker each log one `recorded_llm_mode_on` WARNING at startup with the recordings file name. Nothing is logged when it's off.
+
+**Test cases** (unit and API tests with `FakeLlm` and captured structlog output):
+- each AC above
+- edge cases:
+  - two preferred products → both named, in catalog order
+  - a preferred product code missing from the catalog → the code alone, no crash
+  - the template fallback (model fails) also names the preferred drug
+  - a parse failure followed by a successful retry → no note at all
+  - an unknown case ID on an action → `action_refused` with `reason_code: case_not_found`
+  - no log line contains a patient ID, member ID or name (checked against the synthetic fixtures)
+  - recorded mode off → no `recorded_llm_mode_on` line
+
+**Done when:** the tests pass, and lint, typecheck and the end-to-end smoke test are clean.
+
+**Depends on:** Task 9 (drafts), Task 10 (actions), Task 11 (drift); after Task 27 (product rules).
+
+---
+
+## Task 34 — Code-structure cleanup (`feat/NN-code-cleanup`)
+
+*Maitri chose "Add a cleanup task" (REVIEW_QUEUE 2l, 2026-12-01). The Sent packet label fix was added at her choice on PR #46 (2026-12-01). The rest is Claude's proposal.*
+
+**User story:** As **a developer joining the project**, I want business rules in `app/domain/` and SQL in `app/db/`, so that **I can find and test each rule in one place**.
+
+**Business context:** the review found business rules in `app/workflow/`, raw SQL in `api/simulation.py` and `workflow/drift_check.py`, and `drug_id` used with three meanings: the catalog ID, a product name in seeded rows, and HCPCS codes in drift alerts (`outbox.drug_id`).
+
+**Scope**
+- **In:**
+  - the moves and the rename below, with no behaviour change
+  - one small behaviour fix (AC4)
+- **Out:** new features; prompt or retrieval changes.
+
+**Acceptance criteria**
+1. **Rules move to `app/domain/`:**
+   - the FDA stand-in adjustment
+   - the preferred-product note rule (Task 27)
+   - "criterion text in no chunk → Unknown"
+   - case confidence
+   - "PA needed but no criteria → review"
+   - "plan changed → drift"
+
+   Each move keeps its tests green, and each rule gets a direct unit test where it now lives.
+2. **SQL moves to `app/db/`** from `api/simulation.py` and `workflow/drift_check.py`. A test checks that no module in `app/api/` or `app/workflow/` calls SQLAlchemy `text(`.
+3. **`drug_id` means the catalog drug ID everywhere,** or null for an unsupported code's row (Task 28). Seeded rows store the catalog ID, and drift alerts store it (with the codes in a separate field). An Alembic migration converts existing rows. The design doc says what `drug_id` means.
+4. **Sent packet label (the one intended behaviour change).** `GET /cases/{id}/packets` adds `kind` to every packet criterion, looked up from the criteria files, without changing the stored packet. The tab uses it when a rule is no longer on the case, so an unmet exclusion shows "Doesn't apply", not "Doesn't meet".
+5. **Nothing else changes:**
+   - the full backend and frontend suites pass unchanged, apart from tests moved with their code and the new tests for AC3 and AC4
+   - the end-to-end test passes
+   - a `FakeLlm` golden run gives the same outcomes as before the task
+
+**Test cases:**
+- each AC above
+- edge cases:
+  - the migration on a database with seeded rows, drift alerts and normal rows; downgrade restores them
+  - a packet criterion whose criteria file is gone → no `kind`, and the tab falls back to ordinary wording as today
+  - the "no `text(` outside `app/db/`" check fails if one is added back (the test's own fixture shows it)
+
+**Done when:** the tests pass, lint and typecheck are clean, and the `FakeLlm` golden outcomes are identical.
+
+**Depends on:** all of Tasks 25–33, 35 and 36 merged.
+
+---
+
+## Task 35 — Policy ingest: rejoin split words; warn on a policy version change (`feat/NN-ingest-version-checks`)
+
+*Maitri chose both reviewer follow-ups (REVIEW_QUEUE item 2, 2026-12-01). For a version change she chose "Warn only" (popup, 2026-12-01). The rest is Claude's proposal: the hyphen rule, the note wording, the audit step, the coverage-screen marker and the config key.*
+
+**User story:** As a **PA coordinator**, I want policy quotes to read as the policy does and to be told when a policy has changed since its rules were reviewed, so that **citations match the policy text and I know when to double-check**.
+
+**Business context:**
+- PDF text keeps words split across lines ("treat-" / "ment"), so chunks and quotes contain "treat- ment".
+- Each criteria file records the `policy_version` it was reviewed against. The registry records each document's current version (from `data/sources.md`). Nothing compares them.
+
+**Scope**
+- **In:**
+  - the PDF parser
+  - re-ingest
+  - a version comparison
+  - a warning note on the drug and the coverage screen
+- **Out:** HTML and XML parsing; blocking or re-routing a case on a version change (Maitri chose warn only); automatic re-review.
+
+**Acceptance criteria**
+1. **Split words rejoined (PDF only).** Before chunking, two lines are **joined** when the first ends in a letter or digit followed directly by "-", and the next body line starts with a letter. Whether the hyphen stays:
+   - **Dropped** when the character before the hyphen is a lowercase letter, the next line starts with a lowercase letter, and the word before the hyphen isn't a listed prefix: "treat-" + "ment" → "treatment".
+   - **Kept** in every other joined case:
+     - after a listed prefix: "non-" + "small" → "non-small"
+     - after an uppercase letter: "PD-" + "L1" → "PD-L1"
+     - after a digit: "HER2-" + "positive" → "HER2-positive"
+   - The prefix list is config key `ingest.hyphen_keep_prefixes`, starting with `non`, `first`, `second`, `third`, `anti`.
+   - **Not joined:** a spaced dash (" - "), or a next line that is blank or starts with a digit or a symbol.
+   - **Across a page break:** after the running header and footer are removed, a hyphenated last line joins the first body line of the next page.
+2. **Re-ingest:** the real documents are re-ingested. The registry sync still verifies every criterion's text in its chunks, and if any reviewed criterion's text no longer matches, that's reported, not hidden.
+3. **Version check.** When a case cites a criteria file's own policy document, and that document's registry version differs from the file's `policy_version`:
+   - the drug gets the note "the policy has changed since its rules were reviewed (reviewed: <old>; now: <new>)"
+   - the case continues as normal
+   - an audit step and a `policy_version_changed` WARNING log line record it
+4. **Coverage screen:** the registry coverage matrix (`GET /registry/coverage` and its screen) marks a plan × drug whose rules were reviewed against a different version.
+5. **Only the criteria file's own policy is compared.** FDA labels and program summaries cited from it have their own versions, and they aren't compared to `policy_version`.
+6. **No false warnings on today's data.**
+   - Versions are compared after collapsing whitespace, with no other normalisation.
+   - The aetna-cpb-0890 HTML row in `data/sources.md` has the remark "(same version as the PDF)" inside its version cell. That remark moves to the note above the table (a data edit), so the version reads exactly as the criteria files record it. It doesn't go in the Document cell, which is the document's title on screen.
+   - A test runs the comparison over today's registry and criteria files and finds no mismatch.
+7. **Golden rerun:** retrieval changes, so per CLAUDE.md the golden set is rerun live. It's one run after this task, covering Task 33 too. The scores go in the journal.
+
+**Test cases** (parser unit tests with a synthetic PDF from `tests.fixtures.pdf.make_pdf`; registry and workflow tests against the test database):
+- each AC above
+- edge cases:
+  - "PD-" / "L1" → "PD-L1"
+  - "non-" / "small" → "non-small"
+  - "HER2-" / "positive" → "HER2-positive"
+  - "treat-" at the end of a page, then a running header, then "ment" on the next page → "treatment"
+  - a line ending in " - " (a spaced dash) → not joined
+  - a line ending in "-" followed by a blank line → not joined
+  - a line ending in "-" followed by a line starting with "(" or a digit → not joined
+  - versions equal → no note
+  - the document has no registry version → no note, plus one log line
+  - whitespace-only differences between versions → treated as equal
+
+**Done when:** the tests pass, lint and typecheck are clean, the registry sync over the real files reports every document `current` with every criterion found, and the live golden rerun is recorded.
+
+**Depends on:** Task 3 (ingest), Task 36 (fingerprint; same registry code), and Task 33 (it also edits `evaluate_target_drug`), so it's built after both merge.
+
+---
+
 ## To do: proposed, not started (added 2026-11-30 at Maitri's request)
 
 Maitri asked to put these on the to-do list ("Can you add this and speed cascade to todo list"). Neither is approved to build yet. Each becomes a full task (ACs, tests first, reviewer, tech-lead, its own PR) when she says go.
@@ -1299,49 +1773,10 @@ Maitri asked to put these on the to-do list ("Can you add this and speed cascade
 
 ## To do: from the review-queue walkthrough (added 2026-12-01)
 
-Maitri answered every open REVIEW_QUEUE item on 2026-12-01 ("Ask me one by one everything that is left in review queue"). These are the items she chose to add. None is approved to build yet: each becomes a full task (ACs, tests first, reviewer, tech-lead, its own PR) when she says go. The numbering continues after Task 24; Task 20 is in PR #35.
+Maitri answered every open REVIEW_QUEUE item on 2026-12-01 ("Ask me one by one everything that is left in review queue"). These are the items she chose to add. On 2026-12-01 she approved building all of them ("All of 26–36"). Each is now a full task (ACs, tests first, reviewer, tech-lead, its own PR). The numbering continues after Task 24; Task 20 is in PR #35.
 
 ### Task 25: promoted 2026-12-01, now the full Task 25 above the to-do list.
 
-### Proposed Task 26: conflicting evidence forces Unknown (golden G08)
-- **Why:** with two disagreeing EGFR results, the AI can still mark the drivers rule met. The case reaches human review anyway, through conflict detection.
-- **Proposal:** a rule whose evidence includes a conflicting biomarker is set to Unknown by code, with a plain reason. G08's expectation is updated to match.
-
-### Proposed Task 27: product rules only for the ordered product (G05, G07, G14)
-- **Why:** on a Mvasi order, every "preferred product" rule that mentions Mvasi shows as met, including rules written about Avastin, Jobevne, Vegzelma and Zirabev.
-- **Proposal:** show and evaluate only the rule for the ordered product. Update the golden expectations.
-
-### Proposed Task 28: decide PA for supported drugs when one code is unsupported (G10)
-- **Why:** today one unsupported code (e.g. nivolumab) stops the case before any PA decision. Maitri chose "Decide PA for the known drugs".
-- **Proposal:** still decide "PA needed?" for the supported drugs and show them. The case still goes to human review because of the unsupported drug. Update G10's expectation.
-
-### Proposed Task 29: a missing attestation is "Information missing" (G03)
-- **Why:** Maitri chose "Information missing" over "Not met" when the chart lacks a statement the policy asks for. Asking for the statement is the more useful next step.
-- **Proposal:** change G03's expectation. If the code or prompt reads absence as "not met" for attestation rules, adjust that rule and rerun the golden set.
-
-### Proposed Task 30: custom order, filter patients by insurer (REVIEW_QUEUE 2c)
-- **Proposal:** in the Simulate dialog's custom order, pick an insurer first, then only its patients are listed. No fake coverage data.
-
-### Proposed Task 31: `GET /simulation/regimens` (REVIEW_QUEUE 2d)
-- **Proposal:** a read-only endpoint built from `config/payers.yaml` (supported drugs and demo regimens). The dialog uses it in place of its hard-coded list. Design §12 already lists it.
-
-### Proposed Task 32: save the model's reason for every Unknown (REVIEW_QUEUE 2m)
-- **Why:** G05 failed once with an Unknown whose reason wasn't saved, so nobody could tell why.
-
-### Proposed Task 33: small fixes (REVIEW_QUEUE 2i, 2g, 2l, 2h)
-- The care-team note for a non-preferred drug names the preferred one (e.g. Mvasi). Today it says only "consider the insurer's preferred product".
-- A model timeout is labelled "the model couldn't be reached", not "parse failure".
-- Refused actions (hand-off, resubmit, decision, resolve) and drift steps write log lines with the case ID and a reason code.
-- A startup log line when recorded-LLM mode is on, so it can't be left on by accident.
-
-### Proposed Task 34: code-structure cleanup (REVIEW_QUEUE 2l)
-- Move business rules from `app/workflow/` to `app/domain/`: the FDA stand-in adjustment, product rules decided by code, "text in no chunk → Unknown", case confidence, "PA needed but no criteria → review", and "plan changed → drift".
-- Move raw SQL from `api/simulation.py` and `workflow/drift_check.py` into `app/db/`.
-- Give `drug_id` one meaning. No behaviour change, and all tests stay green.
-- Sent packet tab (Task 25): when a later re-check drops a "not covered" (exclusion) rule from the case, the older packet shows it as "Doesn't meet" instead of "Doesn't apply", because the stored packet has no rule kind. Look the kind up from the criteria files. Maitri chose on 2026-12-01 to leave this out of PR #46 and fix it here.
-
-### Proposed Task 35: policy ingest and version checks (REVIEW_QUEUE item 2)
-- Rejoin words split across PDF lines ("treat-" / "ment") before chunking, then re-ingest.
-- Warn when a citation's document version differs from the version its criteria file was reviewed against (`policy_version`).
+### Tasks 26–35: promoted 2026-12-01, now full specs above the to-do list ("Tasks 26–35: specs written 2026-12-01").
 
 ### Task 36: promoted 2026-12-01, now the full Task 36 above the to-do list.
