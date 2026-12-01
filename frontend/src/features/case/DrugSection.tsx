@@ -82,7 +82,7 @@ function PaNeeded({ drug }: { drug: CaseDrug }) {
             </blockquote>
           )}
         </ShowProof>
-      ) : (
+      ) : drug.role === "unsupported" ? null : ( // Task 28: the PA list wasn't looked up; the row's note says why
         <Muted className="block text-xs">
           {drug.pa_required === null
             ? "No PA-list citation: treated as unknown, so a person must check."

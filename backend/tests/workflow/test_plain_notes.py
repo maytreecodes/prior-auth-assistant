@@ -335,8 +335,10 @@ def test_edge_ac12_same_unsupported_insurer_event_twice_gives_the_same_plain_rea
 def test_ac12_unsupported_drug_halt_reason_keeps_its_hcpcs_codes() -> None:
     result = _run(_deps({}), "g10-unsupported-drug")
     assert len(result.reasons) == 1
-    assert result.reasons[0].startswith("unsupported drug code(s):")
-    assert "J9299" in result.reasons[0]
+    # Task 28: the reason is the unsupported drug's labelled note; it still names the code.
+    assert result.reasons == [
+        "J9299: this drug isn't supported yet, so no PA answer or rules check"
+    ]
 
 
 # ---- AC14: notes don't repeat the drug name -----------------------------------------------
@@ -432,4 +434,6 @@ def test_edge_ac14_backbone_and_target_notes_on_one_case_each_name_their_drug_on
 def test_ac11_unsupported_drug_halt_reason_is_unchanged() -> None:
     result = _run(_deps({}), "g10-unsupported-drug")
     assert len(result.reasons) == 1
-    assert result.reasons[0].startswith("unsupported drug code(s):")
+    assert result.reasons == [
+        "J9299: this drug isn't supported yet, so no PA answer or rules check"
+    ]  # Task 28 wording

@@ -76,8 +76,10 @@ def test_ac1_unsupported_drug_halt_reason_stays_in_reasons() -> None:
     result = _run("g10-unsupported-drug", {})
     assert result.status == "NEEDS_HUMAN_REVIEW"
     assert len(result.reasons) == 1
-    assert result.reasons[0].startswith("unsupported drug code(s):")
-    assert "J9299" in result.reasons[0]
+    # Task 28: the reason is the unsupported drug's labelled note; it still names the code.
+    assert result.reasons == [
+        "J9299: this drug isn't supported yet, so no PA answer or rules check"
+    ]
 
 
 # AC2: blocker notes kept, labelled ---------------------------------------------------------

@@ -79,7 +79,7 @@ export type CriterionResult = {
 
 export type CaseDrug = {
   id: number;
-  drug_id: string;
+  drug_id: string | null; // null: a code the catalog doesn't support (Task 28)
   hcpcs: string;
   product: string;
   role: string;
