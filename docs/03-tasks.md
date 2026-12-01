@@ -1493,6 +1493,7 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 
 **Acceptance criteria**
 1. **Insurer first.** The custom order shows an "Insurer" select. It lists each insurer that at least one prepared patient has, by name (`payerName`), sorted alphabetically by that name: Aetna, Medicare (CMS), UnitedHealthcare.
+   - *Maitri decided 2026-12-01 (popup, during the build): the Cigna patient (G09, an unsupported insurer) is listed too, as "Cigna". The list reads Aetna, Cigna, Medicare (CMS), UnitedHealthcare.*
 2. **Patients filtered.** The patient select is disabled until an insurer is chosen, then lists only that insurer's patients.
 3. **Changing the insurer** clears a chosen patient who doesn't have the new insurer.
 4. **Randomise** picks an insurer, then one of its patients, then a regimen. With an insurer already chosen, it keeps that insurer.
