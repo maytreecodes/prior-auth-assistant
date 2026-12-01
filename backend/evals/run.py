@@ -37,7 +37,7 @@ from app.db.seeds import load_seed_file
 from app.domain.drift import compare_regimens
 from app.domain.results import VerifiedResult
 from app.workflow.deps import WorkflowDeps
-from app.workflow.evaluate import PROMPT_ID, PROMPT_VERSION, DrugResult
+from app.workflow.evaluate import INVENTED_NOTE, PROMPT_ID, PROMPT_VERSION, DrugResult
 from app.workflow.events import EhrOrderEvent, OrderedItem
 from app.workflow.factory import build_deps
 from app.workflow.graph import run_case
@@ -47,7 +47,6 @@ from evals.scoring import MET, CaseOutcome, DrugOutcome, Metric, Scorecard, scor
 
 RESULTS_DIR = REPO_ROOT / "evals" / "results"
 PROVIDERS = ("nim", "openrouter", "ollama")
-INVENTED_NOTE = "dropped a result for"  # app/workflow/evaluate.py, an invented criterion id
 # Verification notes that are NOT a rejected quote: the model said Unknown, didn't answer, or
 # the code decided the result itself. Anything else on an Unknown means a quote failed the check.
 NOT_A_REJECTION = (
@@ -127,7 +126,7 @@ def _drug_outcome(drug: DrugResult) -> DrugOutcome:
 
 
 def _invented(drugs: list[DrugResult]) -> int:
-    return sum(1 for d in drugs for n in d.notes if n.startswith(INVENTED_NOTE))
+    return sum(1 for d in drugs for n in d.notes if n == INVENTED_NOTE)
 
 
 def _drift(

@@ -13,7 +13,7 @@ from sqlalchemy import text
 
 from app.adapters.chart.mock import DEFAULT_BUILD_DIR, MockChart
 from app.api.deps import EngineDep, UserDep
-from app.db.case_store import accept_event
+from app.db.case_store import accept_event, plan_names
 from app.db.seeds import load_seed_file
 from app.logging_setup import get_logger
 from app.patients.build import is_demo_case
@@ -64,10 +64,12 @@ class SimulatedOrder(BaseModel):
 
 
 @router.get("/scenarios")
-def scenarios() -> list[dict[str, Any]]:
+def scenarios(engine: EngineDep) -> list[dict[str, Any]]:
     """The 5 demo cases first (in order), then the golden-set and spare patients.
-    `regimen_change` says whether "Simulate regimen change" has a prepared preset for it."""
+    `regimen_change` says whether "Simulate regimen change" has a prepared preset for it;
+    `plan_name` is the registry's name for the plan (None if it isn't registered)."""
     presets = set(load_seed_file().get("regimen_changes", {}))
+    names = plan_names(engine)
     items = [
         {
             "id": case_id,
@@ -77,6 +79,7 @@ def scenarios() -> list[dict[str, Any]]:
             "patient_id": entry["patient_id"],
             "payer": entry["payer"],
             "plan": entry["plan"],
+            "plan_name": names.get(entry["plan"]),
             "drugs": entry["drugs"],
             "regimen_change": case_id in presets,
             "label_is_simulation": True,

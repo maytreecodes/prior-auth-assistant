@@ -124,7 +124,8 @@ describe("simulation controls", () => {
     await waitFor(() => expect(calls.some((c) => c.path === "/simulation/regimen-change")).toBe(true));
     const post = calls.find((c) => c.path === "/simulation/regimen-change");
     expect(post?.body).toEqual({ case_id: approved.id, preset: "g6-keytruda-to-qlex" });
-    expect(await screen.findByRole("link", { name: /case-next/ })).toBeInTheDocument();
+    // Task 24 AC4: the link reads in words; the case ID is only in its address.
+    expect(await screen.findByRole("link", { name: "Open the new case" })).toHaveAttribute("href", "#/cases/case-next");
   });
 });
 

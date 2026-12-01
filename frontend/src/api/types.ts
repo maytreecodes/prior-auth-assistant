@@ -22,6 +22,8 @@ export type QueueItem = {
   status: CaseStatus;
   payer: string | null;
   plan_id: string | null;
+  /** The registry's name for the plan; null when the plan isn't registered (Task 24). */
+  plan_name: string | null;
   confidence_level: ConfidenceLevel | null;
   confidence_score: number | null;
   used_unreviewed_criteria: boolean;
@@ -32,6 +34,8 @@ export type QueueItem = {
 
 export type PaCitation = {
   document_id: string;
+  /** The registry's title for the document; null when it has none (Task 24). */
+  document_title?: string | null;
   section: string | null;
   page: number | null;
   quote: string | null;
@@ -40,6 +44,7 @@ export type PaCitation = {
 
 export type PolicyCitation = {
   document_id: string;
+  document_title?: string | null;
   section: string | null;
   page: number | null;
   quote: string | null;
@@ -100,6 +105,7 @@ export type CaseDetail = {
   status: CaseStatus;
   payer: string | null;
   plan_id: string | null;
+  plan_name: string | null;
   member_id: string | null;
   plan_in_program: boolean | null;
   ordered_on: string | null;
@@ -162,9 +168,11 @@ export type LogLine = Record<string, unknown> & { event?: string; level?: string
 export type CoverageRow = {
   payer_id: string;
   plan_id: string;
+  plan_name: string | null;
   drug_id: string;
   document_id: string;
-  title: string;
+  /** Null when the registry has no real title for the document (Task 24). */
+  title: string | null;
   version: string | null;
   url: string;
   retrieved: string;
@@ -184,6 +192,7 @@ export type Scenario = {
   patient_id: string;
   payer: string;
   plan: string;
+  plan_name: string | null;
   drugs: string[];
   regimen_change: boolean;
   label_is_simulation: boolean;

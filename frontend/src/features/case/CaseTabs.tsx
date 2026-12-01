@@ -1,11 +1,14 @@
 // Outbox, Audit trail, Logs and Order & chart tabs (design §13, Task 22): what will be sent, and why the agent did what it did.
+// Outbox and Audit trail speak plainly; raw step details fold under "Technical details" (Task 24).
+// Logs and Order & chart are the developer views.
 import { Mail } from "lucide-react";
 import { useAudit, useLogs, useOutbox, useSendDraft } from "@/api/queries";
-import type { AgentStep, OutboxItem } from "@/api/types";
+import type { AgentStep, CaseStatus, OutboxItem } from "@/api/types";
 import { EmptyState, ErrorAlert, Muted, ToneBadge } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { recipientName, when } from "@/lib/format";
+import { STATUS_LABEL, actionLabel, outboxKindLabel, recipientName, stepLabel, when } from "@/lib/format";
+import { useUserName } from "@/lib/user-name";
 import { OrderChartTab } from "./OrderChartTab";
 
 function Json({ value }: { value: unknown }) {
@@ -18,24 +21,25 @@ function Json({ value }: { value: unknown }) {
 
 function OutboxCard({ item }: { item: OutboxItem }) {
   const send = useSendDraft();
+  const userName = useUserName();
   return (
     <li className="space-y-2 rounded-md border bg-card p-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <Mail className="size-4 text-muted-foreground" aria-hidden />
         <span className="font-medium">To: {recipientName(item.recipient)}</span>
-        <ToneBadge tone="neutral">{item.kind.replace(/_/g, " ")}</ToneBadge>
-        <ToneBadge tone={item.status === "sent" ? "success" : "warning"}>{item.status}</ToneBadge>
+        <ToneBadge tone="neutral">{outboxKindLabel(item.kind)}</ToneBadge>
+        <ToneBadge tone={item.status === "sent" ? "success" : "warning"}>{item.status === "sent" ? "Sent" : "Draft"}</ToneBadge>
         <Muted className="text-xs">{item.generated_by === "llm" ? "drafted by the assistant" : "from a template"}</Muted>
       </div>
       <div className="text-sm font-medium">{item.subject}</div>
       <p className="text-sm whitespace-pre-wrap">{item.body}</p>
       {item.status === "draft" ? (
         <Button size="sm" variant="outline" disabled={send.isPending} onClick={() => send.mutate(item.id)}>
-          Send (notification port, mocked)
+          Send (simulated)
         </Button>
       ) : (
         <Muted className="block text-xs">
-          Sent by {item.sent_by} · {when(item.sent_at)}
+          Sent by {userName(item.sent_by)} · {when(item.sent_at)}
         </Muted>
       )}
       {send.error && <ErrorAlert title="Couldn't send" error={send.error} />}
@@ -61,23 +65,24 @@ function Step({ step }: { step: AgentStep }) {
   return (
     <li className="space-y-1 py-2">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-mono text-sm font-medium">{step.node}</span>
-        {step.prompt_id && (
-          <ToneBadge tone="info">
-            {step.prompt_id} v{step.prompt_version}
-          </ToneBadge>
-        )}
-        {step.model && (
-          <Muted className="text-xs">
-            {step.provider} · {step.model}
-          </Muted>
-        )}
+        <span className="text-sm font-medium">{stepLabel(step.node)}</span>
         {step.confidence && <Muted className="text-xs">confidence {step.confidence}</Muted>}
-        {step.latency_ms !== null && <Muted className="text-xs">{step.latency_ms} ms</Muted>}
         <Muted className="ml-auto text-xs">{when(step.at)}</Muted>
       </div>
       <details className="text-xs">
-        <summary className="cursor-pointer text-muted-foreground">Inputs and output</summary>
+        <summary className="cursor-pointer text-muted-foreground">Technical details</summary>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <span className="font-mono">{step.node}</span>
+          {step.prompt_id && (
+            <ToneBadge tone="info">{`${step.prompt_id} v${step.prompt_version}`}</ToneBadge>
+          )}
+          {step.model && (
+            <Muted className="text-xs">
+              {step.provider} · {step.model}
+            </Muted>
+          )}
+          {step.latency_ms !== null && <Muted className="text-xs">{step.latency_ms} ms</Muted>}
+        </div>
         <div className="mt-1 grid gap-2 md:grid-cols-2">
           <Json value={step.inputs} />
           <Json value={step.output} />
@@ -89,8 +94,12 @@ function Step({ step }: { step: AgentStep }) {
   );
 }
 
+/** A transition's reason; a bare status code (e.g. "READY_FOR_REVIEW") in its plain words. */
+const reasonText = (reason: string) => (reason in STATUS_LABEL ? STATUS_LABEL[reason as CaseStatus] : reason);
+
 function AuditTrail({ caseId }: { caseId: string }) {
   const audit = useAudit(caseId);
+  const userName = useUserName();
   if (audit.error) return <ErrorAlert title="Couldn't load the audit trail" error={audit.error} />;
   if (audit.isPending) return <Muted>Loading…</Muted>;
   const { transitions, steps, human_actions } = audit.data;
@@ -102,11 +111,11 @@ function AuditTrail({ caseId }: { caseId: string }) {
           <ol className="space-y-2 text-xs">
             {transitions.map((t, i) => (
               <li key={i} className="border-l-2 pl-2">
-                <span className="font-mono font-medium">{`${t.from_status ?? "start"} → ${t.to_status}`}</span>
+                <span className="font-medium">{`${t.from_status ? STATUS_LABEL[t.from_status] : "Start"} → ${STATUS_LABEL[t.to_status]}`}</span>
                 <div className="text-muted-foreground">
-                  {t.actor} · {when(t.at)}
+                  {userName(t.actor)} · {when(t.at)}
                 </div>
-                <div>{t.reason}</div>
+                <div>{reasonText(t.reason)}</div>
               </li>
             ))}
           </ol>
@@ -119,7 +128,7 @@ function AuditTrail({ caseId }: { caseId: string }) {
             <ol className="space-y-1 text-xs">
               {human_actions.map((a, i) => (
                 <li key={i}>
-                  <span className="font-medium">{a.actor}</span> {a.action.replace(/_/g, " ")} · {when(a.at)}
+                  <span className="font-medium">{userName(a.actor)}</span> {actionLabel(a.action)} · {when(a.at)}
                 </li>
               ))}
             </ol>

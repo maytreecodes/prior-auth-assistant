@@ -5,6 +5,7 @@
   "status": "READY_FOR_REVIEW",
   "payer": "aetna",
   "plan_id": "aetna-commercial",
+  "plan_name": "Aetna Commercial",
   "member_id": "SYN-AET-0001",
   "plan_in_program": true,
   "ordered_on": "2026-11-28",
@@ -31,7 +32,8 @@
         "page": 1,
         "quote": "Participating provider precertification list for Aetna\u00ae Updated December 1, 2026",
         "section": "Participating provider precertification list (title page)",
-        "document_id": "aetna-precert-list"
+        "document_id": "aetna-precert-list",
+        "document_title": "Aetna participating provider precertification list"
       },
       "bundle": "per_drug",
       "outcome": "NO_PA_REQUIRED",
@@ -59,7 +61,8 @@
         "page": 1,
         "quote": "Participating provider precertification list for Aetna\u00ae Updated December 1, 2026",
         "section": "Participating provider precertification list (title page)",
-        "document_id": "aetna-precert-list"
+        "document_id": "aetna-precert-list",
+        "document_title": "Aetna participating provider precertification list"
       },
       "bundle": "per_drug",
       "outcome": "NO_PA_REQUIRED",
@@ -87,7 +90,8 @@
         "page": 31,
         "quote": "PD1/PDL1 drugs (precertification required for the drug and site of care): \u2026 Keytruda (pembrolizumab, J9271) Keytruda Qlex (pembrolizumab and berahyaluronidase alfa-pmph, J9277)",
         "section": "Other drugs and medical injectables > PD1/PDL1 drugs",
-        "document_id": "aetna-precert-list"
+        "document_id": "aetna-precert-list",
+        "document_title": "Aetna participating provider precertification list"
       },
       "bundle": "per_drug",
       "outcome": "READY_FOR_REVIEW",
@@ -120,7 +124,8 @@
             "chunk_ids": [
               "aetna-cpb-0890#chunk-6"
             ],
-            "document_id": "aetna-cpb-0890"
+            "document_id": "aetna-cpb-0890",
+            "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
           },
           "chart_citations": [
             {
@@ -155,7 +160,8 @@
             "chunk_ids": [
               "aetna-cpb-0890#chunk-7"
             ],
-            "document_id": "aetna-cpb-0890"
+            "document_id": "aetna-cpb-0890",
+            "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
           },
           "chart_citations": [
             {
@@ -205,7 +211,8 @@
             "chunk_ids": [
               "aetna-cpb-0890#chunk-8"
             ],
-            "document_id": "aetna-cpb-0890"
+            "document_id": "aetna-cpb-0890",
+            "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
           },
           "chart_citations": [
             {
@@ -245,7 +252,8 @@
             "chunk_ids": [
               "aetna-cpb-0890#chunk-10"
             ],
-            "document_id": "aetna-cpb-0890"
+            "document_id": "aetna-cpb-0890",
+            "document_title": "Aetna CPB 0890: Pembrolizumab (Keytruda, Keytruda Qlex)"
           },
           "chart_citations": [],
           "reasons": "scripted not_met",

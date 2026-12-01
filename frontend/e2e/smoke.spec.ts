@@ -19,12 +19,20 @@ async function openSimulator(page: Page): Promise<Locator> {
   return page.getByRole("dialog");
 }
 
-/** The case id the dialog reports after an order is sent. */
-async function sentCaseId(dialog: Locator): Promise<string> {
-  const link = dialog.getByRole("link", { name: /^case-/ });
+/** The case id behind a link to a case (Task 24 AC4: the link reads in words, the id is in its address). */
+async function linkedCaseId(link: Locator): Promise<string> {
   await expect(link).toBeVisible();
-  return (await link.textContent())!.trim();
+  const href = (await link.getAttribute("href"))!;
+  return decodeURIComponent(href.replace(/^#\/cases\//, ""));
 }
+
+/** The case id the dialog links to after an order is sent. */
+async function sentCaseId(dialog: Locator): Promise<string> {
+  return linkedCaseId(dialog.getByRole("link", { name: "Open the case" }));
+}
+
+/** Task 24 AC4: the short reference shown for a case ("Ref" + the id without "case-", upper case). */
+const caseRef = (caseId: string) => `Ref ${caseId.replace(/^case-/, "").toUpperCase()}`;
 
 async function sendDemoOrder(page: Page, scenario: string): Promise<string> {
   const dialog = await openSimulator(page);
@@ -45,7 +53,7 @@ async function waitInQueue(page: Page, caseId: string, label: string) {
 
 async function openCase(page: Page, caseId: string) {
   await page.goto(`/#/cases/${encodeURIComponent(caseId)}`);
-  await expect(page.getByText(caseId).first()).toBeVisible();
+  await expect(page.getByText(caseRef(caseId)).first()).toBeVisible();
 }
 
 const approveButton = (page: Page) => page.getByRole("button", { name: /approve and hand off to covermymeds/i });
@@ -127,9 +135,7 @@ test("AC5: a regimen change on the seeded approval shows drift and opens a new c
   await openCase(page, approved);
   await expect(page.getByText("Approved by insurer").first()).toBeVisible();
   await page.getByRole("button", { name: /simulate regimen change/i }).click();
-  const newCase = page.getByText("Regimen change sent. New case").getByRole("link");
-  await expect(newCase).toBeVisible();
-  const newCaseId = (await newCase.textContent())!.trim();
+  const newCaseId = await linkedCaseId(page.getByRole("link", { name: "Open the new case" }));
   expect(newCaseId).not.toBe(approved);
   await expect(async () => {
     await page.reload();

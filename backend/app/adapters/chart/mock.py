@@ -54,13 +54,13 @@ class MockEligibility:
             and e["resource"].get("status") == "active"
         ]
         if len(active) != 1:
-            raise UnsupportedCoverage(f"{patient_id}: {len(active)} active Coverage resources")
+            raise UnsupportedCoverage(f"{len(active)} active Coverage resources")
         coverage = active[0]
         plan_type = _extension(coverage, PLAN_TYPE_URL)
         in_program = _extension(coverage, PLAN_IN_PROGRAM_URL)
         if plan_type is None or in_program is None:
             # never guess: a Medicare plan read as commercial would get the wrong PA rules
-            raise UnsupportedCoverage(f"{patient_id}: Coverage lacks plan type or program flag")
+            raise UnsupportedCoverage("Coverage lacks plan type or program flag")
         try:
             return EligibilityResult(
                 payer=coverage["payor"][0]["display"],
@@ -71,4 +71,4 @@ class MockEligibility:
                 coverage_id=coverage["id"],
             )
         except (KeyError, IndexError):
-            raise UnsupportedCoverage(f"{patient_id}: Coverage is missing payer or plan") from None
+            raise UnsupportedCoverage("Coverage is missing payer or plan") from None

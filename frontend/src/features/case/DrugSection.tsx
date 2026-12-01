@@ -3,12 +3,16 @@
 import { ChevronDown, ChevronRight, FileText, Quote } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useConfirmNccn } from "@/api/queries";
-import type { CaseDrug, ChartCitation, CriterionResult } from "@/api/types";
+import type { CaseDrug, ChartCitation, CriterionResult, FhirBundle } from "@/api/types";
 import { ErrorAlert, Muted, ToneBadge } from "@/components/common";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { confidenceText, criterionVerdict, outcomeLabel } from "@/lib/format";
+import { citationLabel } from "@/lib/chart-labels";
+import { confidenceText, criterionVerdict, outcomeLabel, roleLabel, verificationReason } from "@/lib/format";
+
+/** A cited document's title, never its internal ID (Task 24). */
+const documentTitle = (title: string | null | undefined) => title ?? "Insurer document";
 
 /** A disclosure button; the folded content isn't rendered until it's opened. */
 function ShowProof({
@@ -57,7 +61,7 @@ function SourceLine({ parts }: { parts: (string | null | undefined)[] }) {
   );
 }
 
-function ChartEvidence({ citations }: { citations: ChartCitation[] }) {
+function ChartEvidence({ citations, chart }: { citations: ChartCitation[]; chart: FhirBundle | undefined }) {
   return (
     <div>
       <div className="font-medium">From the patient's chart</div>
@@ -70,8 +74,8 @@ function ChartEvidence({ citations }: { citations: ChartCitation[] }) {
             />
             <span>
               <span className="font-medium">{c.quote}</span>{" "}
-              <span className="text-muted-foreground">
-                · {c.resource} · {c.path}
+              <span className="text-muted-foreground" title={`${c.resource} · ${c.path}`}>
+                · {citationLabel(chart, c)}
               </span>
             </span>
           </li>
@@ -105,7 +109,7 @@ function PaNeeded({ drug }: { drug: CaseDrug }) {
           {c.note && <div>{c.note}</div>}
           <SourceLine
             parts={[
-              c.document_id,
+              documentTitle(c.document_title),
               c.section,
               c.page !== null ? `p. ${c.page}` : null,
             ]}
@@ -191,10 +195,12 @@ function CriterionItem({
   caseId,
   result,
   editable,
+  chart,
 }: {
   caseId: string;
   result: CriterionResult;
   editable: boolean;
+  chart: FhirBundle | undefined;
 }) {
   const p = result.policy_citation;
   const verdict = criterionVerdict(result.kind, result.status);
@@ -217,9 +223,9 @@ function CriterionItem({
           <ToneBadge tone="danger">citation not verified</ToneBadge>
         )}
         {!result.verified && result.verification_note && (
-          <Muted className="text-xs">
-            Why not verified: {result.verification_note}
-          </Muted>
+          <span className="text-xs text-muted-foreground" title={result.verification_note}>
+            Why not verified: {verificationReason(result.verification_note)}
+          </span>
         )}
       </div>
       <p className="text-sm font-medium">
@@ -256,20 +262,17 @@ function CriterionItem({
               )}
               <SourceLine
                 parts={[
-                  p.document_id,
+                  documentTitle(p.document_title),
                   p.section,
                   p.page !== null ? `p. ${p.page}` : null,
                   p.version,
                   p.as_of && `as of ${p.as_of}`,
                 ]}
               />
-              <div className="font-mono text-muted-foreground">
-                rule {result.criterion_id}
-              </div>
             </div>
           )}
           {result.chart_citations.length > 0 && (
-            <ChartEvidence citations={result.chart_citations} />
+            <ChartEvidence citations={result.chart_citations} chart={chart} />
           )}
           {result.verified &&
             result.verification_note &&
@@ -288,10 +291,13 @@ export function DrugSection({
   caseId,
   drug,
   editable,
+  chart,
 }: {
   caseId: string;
   drug: CaseDrug;
   editable: boolean;
+  /** The patient's chart, for plain citation labels; undefined while it loads or if it failed. */
+  chart?: FhirBundle;
 }) {
   const headingId = `drug-${drug.id}`;
   const confidence = confidenceText(
@@ -307,7 +313,7 @@ export function DrugSection({
         >
           {drug.product}
           <span className="text-xs font-normal text-muted-foreground">
-            {drug.role}
+            {roleLabel(drug.role)}
           </span>
           <span className="font-mono text-xs font-normal text-muted-foreground">
             billing code {drug.hcpcs}
@@ -354,6 +360,7 @@ export function DrugSection({
                   caseId={caseId}
                   result={r}
                   editable={editable}
+                  chart={chart}
                 />
               ))}
             </ul>

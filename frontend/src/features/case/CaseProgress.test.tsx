@@ -220,11 +220,11 @@ describe("Task 17 AC2: step list", () => {
     await expectStates(["done", "done", "done", "current", "to do", "to do"]);
   });
 
-  it("test_edge_new_case_has_no_steps_first_is_current_and_says_waiting_for_the_worker", async () => {
+  it("test_edge_new_case_has_no_steps_first_is_current_and_says_waiting_for_the_background_service", async () => {
     const c = working("NEW", ago(5_000));
     renderApp(`#/cases/${c.id}`, routes(c, []));
     await expectStates(["current", "to do", "to do", "to do", "to do", "to do"]);
-    expect(await panel()).toHaveTextContent(/waiting for the worker/i);
+    expect(await panel()).toHaveTextContent(/waiting for the background service/i); // Task 24 AC10
   });
 
   it("test_edge_steps_recorded_before_updated_at_are_ignored", async () => {
@@ -313,12 +313,12 @@ describe("Task 17 AC3: slow notice", () => {
 });
 
 describe("Task 17 AC4: stuck warning", () => {
-  it("test_ac4_after_stuck_threshold_warns_may_be_stuck_and_to_check_the_worker", async () => {
+  it("test_ac4_after_stuck_threshold_warns_may_be_stuck_and_to_check_the_background_service", async () => {
     const c = working("CHECKING", ago(STUCK_AFTER_MS + 1_000));
     renderApp(`#/cases/${c.id}`, routes(c));
     const region = await panel();
     await waitFor(() => expect(region).toHaveTextContent(STUCK));
-    expect(region).toHaveTextContent(/worker/i);
+    expect(region).toHaveTextContent(/background service/i); // Task 24 AC10: "worker" became "the background service"
     expect(region).toHaveTextContent(/running/i);
   });
 
@@ -335,7 +335,7 @@ describe("Task 17 AC4: stuck warning", () => {
     renderApp(`#/cases/${c.id}`, routes(c));
     const region = await panel();
     await waitFor(() => expect(region).toHaveTextContent(STUCK));
-    expect(region).toHaveTextContent(/worker/i);
+    expect(region).toHaveTextContent(/background service/i); // Task 24 AC10
   });
 });
 

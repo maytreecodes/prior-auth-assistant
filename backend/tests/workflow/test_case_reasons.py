@@ -26,7 +26,7 @@ from tests.workflow.conftest import (
     verdicts,
 )
 from tests.workflow.test_cascade import CarefulLlm, _fast, _with_cascade
-from tests.workflow.test_workflow import DEMO1_MET, DRIVERS, NOTE
+from tests.workflow.test_workflow import DEMO1_MET, DRIVERS, DROPPED_NOTE, NOTE
 
 REGIMEN_NOTE = "part of the regimen request; decided with the target drug"
 G14_MET = {"DSC-crc": Verdict("met", [("dx-crc", "code.text")])}
@@ -97,7 +97,7 @@ def test_ac2_unreviewed_criteria_demo_off_note_is_labelled_with_the_product(
     assert keytruda.product == "Keytruda"
     assert keytruda.outcome == "NEEDS_HUMAN_REVIEW"
     (note,) = keytruda.notes
-    assert "not yet reviewed" in note
+    assert note == "Keytruda's rules haven't been reviewed by a person yet"  # Task 24 AC11
     assert result.reasons == [f"Keytruda: {note}"]
     assert all(r.startswith("Keytruda: ") for r in result.reasons)
 
@@ -132,7 +132,10 @@ def test_ac2_two_drugs_needing_review_give_one_labelled_line_per_note_in_drug_or
     expected = [f"{d.product}: {n}" for d in blocked for n in d.notes]
     assert len(expected) >= 2
     assert result.reasons == expected
-    assert any(r.startswith("Keytruda: ") and "not yet reviewed" in r for r in result.reasons)
+    assert any(
+        r.startswith("Keytruda: ") and "haven't been reviewed by a person yet" in r
+        for r in result.reasons
+    )
 
 
 # AC3: other drug notes left out --------------------------------------------------------------
@@ -175,7 +178,7 @@ def test_ac3_note_of_a_ready_drug_is_left_out_but_stays_on_the_drug() -> None:
     assert result.status == "READY_FOR_REVIEW"
     mvasi = _drug(result, "bevacizumab")
     assert mvasi.outcome == "READY_FOR_REVIEW"
-    assert any("line-of-therapy" in n for n in mvasi.notes)
+    assert DROPPED_NOTE in mvasi.notes  # Task 24 AC11: the invented id is logged, not shown
     assert result.reasons == []
 
 

@@ -21,12 +21,15 @@ from app.domain.confidence import Level  # noqa: E402
 from app.domain.pa_requirements import InvalidCode, UnsupportedPlan, decide  # noqa: E402
 from app.domain.routing import Outcome, route_case  # noqa: E402
 from app.domain.state_machine import CaseStatus, Transition, transition  # noqa: E402
+from app.logging_setup import get_logger  # noqa: E402
 from app.ports.chart import EligibilityResult, FhirBundle, PatientNotFound, UnsupportedCoverage  # noqa: E402
 from app.workflow.deps import WorkflowDeps  # noqa: E402
 from app.workflow.drafts import draft_messages  # noqa: E402
 from app.workflow.evaluate import DrugResult, OrderedDrug, evaluate_target_drug  # noqa: E402
 from app.workflow.events import EhrOrderEvent  # noqa: E402
 from app.workflow.recorder import StepRecord  # noqa: E402
+
+log = get_logger()
 
 _LEVEL_RANK: dict[Level, int] = {"low": 0, "medium": 1, "high": 2}
 
@@ -80,14 +83,16 @@ def build_graph(deps: WorkflowDeps) -> Any:
         try:
             return {"bundle": deps.chart.get(event.patient_id)}
         except PatientNotFound:
-            return _halt(state, f"patient {event.patient_id} not found in the chart")
+            log.warning("patient_not_found", case_id=state["case_id"])  # no patient ID: PHI
+            return _halt(state, "the patient's chart couldn't be found")
 
     def eligibility(state: CaseState) -> CaseState:
         try:
             result = deps.eligibility.check(state["event"].patient_id)
         except UnsupportedCoverage as exc:
             step(state["case_id"], "eligibility", outcome="unsupported_coverage")
-            return _halt(state, str(exc))
+            log.warning("unsupported_coverage", case_id=state["case_id"], reason=exc.reason)
+            return _halt(state, "the patient's insurance coverage couldn't be read")
         step(state["case_id"], "eligibility", payer=result.payer, plan=result.plan_id)
         plans = {p.id: p for p in deps.catalog.plans}
         if result.plan_id not in plans or not plans[result.plan_id].supported:

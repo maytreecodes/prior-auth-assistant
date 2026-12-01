@@ -5,7 +5,7 @@ import { EmptyState, ErrorAlert, Muted, ToneBadge } from "@/components/common";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { WORKING } from "@/config";
 import { formatElapsed, useElapsed } from "@/lib/elapsed";
-import { STATUS_LABEL, STATUS_TONE, confidenceText, payerName, when } from "@/lib/format";
+import { STATUS_LABEL, STATUS_TONE, caseRef, confidenceText, payerName, when } from "@/lib/format";
 import { href } from "@/lib/route";
 
 /** "· 0:42" since the case entered its status; nothing if the timestamp is unusable (Task 17). */
@@ -18,9 +18,9 @@ function Row({ item }: { item: QueueItem }) {
   const confidence = confidenceText(item.confidence_level, item.confidence_score);
   return (
     <TableRow aria-label={`${item.id} ${STATUS_LABEL[item.status]}`} className="cursor-pointer" onClick={() => (window.location.hash = href.case(item.id))}>
-      <TableCell className="font-mono text-xs">
+      <TableCell className="text-xs tabular-nums">
         <a href={href.case(item.id)} className="text-primary hover:underline" onClick={(e) => e.stopPropagation()}>
-          {item.id}
+          Ref {caseRef(item.id)}
         </a>
       </TableCell>
       <TableCell>
@@ -39,7 +39,7 @@ function Row({ item }: { item: QueueItem }) {
       </TableCell>
       <TableCell>
         <div>{payerName(item.payer)}</div>
-        <Muted className="text-xs">{item.plan_id ?? "—"}</Muted>
+        <Muted className="text-xs">{item.plan_name ?? item.plan_id ?? "—"}</Muted>
       </TableCell>
       <TableCell className="max-w-72 whitespace-normal">{item.products.length ? item.products.join(", ") : <Muted>—</Muted>}</TableCell>
       <TableCell>{confidence ?? <Muted>—</Muted>}</TableCell>
