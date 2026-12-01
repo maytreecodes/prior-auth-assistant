@@ -2,7 +2,8 @@
 
 Nodes call plain functions in `app/domain/`; LLM calls go through our own port (no LangChain
 model wrappers); the case tables are the record. Any data problem stops the run early with a
-reason and routes the case to NEEDS_HUMAN_REVIEW (fail safe).
+reason and routes the case to NEEDS_HUMAN_REVIEW (fail safe), except an unsupported drug code,
+which is listed as its own row and sent to review with the other drugs' PA answers (Task 28).
 """
 
 import os
@@ -24,10 +25,11 @@ from app.domain.pa_requirements import (  # noqa: E402
     UnsupportedPlan,
     decide,
 )
-from app.domain.routing import Outcome, route_case  # noqa: E402
+from app.domain.routing import DrugInputs, Outcome, drug_outcome, route_case  # noqa: E402
 from app.domain.state_machine import CaseStatus, Transition, transition  # noqa: E402
 from app.logging_setup import get_logger  # noqa: E402
 from app.ports.chart import EligibilityResult, FhirBundle, PatientNotFound, UnsupportedCoverage  # noqa: E402
+from app.registry.catalog import HCPCS_PATTERN  # noqa: E402
 from app.workflow.deps import WorkflowDeps  # noqa: E402
 from app.workflow.drafts import draft_messages  # noqa: E402
 from app.workflow.evaluate import DrugResult, OrderedDrug, evaluate_target_drug  # noqa: E402
@@ -38,6 +40,11 @@ log = get_logger()
 
 _LEVEL_RANK: dict[Level, int] = {"low": 0, "medium": 1, "high": 2}
 
+# Task 28: an order with a code the catalog doesn't support gets PA answers only.
+UNSUPPORTED_ROLE = "unsupported"
+UNSUPPORTED_NOTE = "this drug isn't supported yet, so no PA answer or rules check"
+NOT_CHECKED_NOTE = "not checked: the order includes a drug that isn't supported"
+
 
 class CaseState(TypedDict, total=False):
     case_id: str
@@ -45,6 +52,7 @@ class CaseState(TypedDict, total=False):
     bundle: FhirBundle
     eligibility: EligibilityResult
     drugs: list[OrderedDrug]
+    unsupported: list[str]  # normalised codes the catalog doesn't support, once each
     results: list[DrugResult]
     reasons: list[str]
     halted: bool
@@ -109,7 +117,8 @@ def build_graph(deps: WorkflowDeps) -> Any:
             code = item.hcpcs.strip().upper()
             drug, product = deps.catalog.drug_for_code(code), deps.catalog.product_for_code(code)
             if drug is None or product is None:
-                unknown.append(code)
+                if code not in unknown:
+                    unknown.append(code)
                 continue
             drugs.append(OrderedDrug(drug.id, drug.role, code, product.name, item.dose))
         step(
@@ -119,11 +128,15 @@ def build_graph(deps: WorkflowDeps) -> Any:
             unsupported=unknown,
         )
         if unknown:
-            return {
-                **_halt(state, f"unsupported drug code(s): {', '.join(unknown)}"),
-                "drugs": drugs,
-            }
-        return {"drugs": drugs}
+            # Only well-formed codes reach the log: a malformed value is free text from the event.
+            codes = [c for c in unknown if HCPCS_PATTERN.match(c)]
+            log.warning(
+                "unsupported_drug_codes",
+                case_id=state["case_id"],
+                codes=codes,
+                malformed=len(unknown) - len(codes),
+            )
+        return {"drugs": drugs, "unsupported": unknown}
 
     def pa_requirements(state: CaseState) -> CaseState:
         plan_id = state["eligibility"].plan_id
@@ -162,7 +175,19 @@ def build_graph(deps: WorkflowDeps) -> Any:
             plan=plan_id,
             decisions={r.hcpcs: r.pa_required for r in results if r.pa},
         )
-        return {"results": results}
+        unsupported = [
+            DrugResult(
+                drug_id=None,
+                hcpcs=code,
+                product=code,  # the order event carries no product name, so the code is shown
+                role=UNSUPPORTED_ROLE,
+                pa=None,
+                outcome="NEEDS_HUMAN_REVIEW",
+                notes=[UNSUPPORTED_NOTE],
+            )
+            for code in state.get("unsupported", [])
+        ]
+        return {"results": results + unsupported}
 
     def evaluate_criteria(state: CaseState) -> CaseState:
         results = state["results"]
@@ -194,7 +219,23 @@ def build_graph(deps: WorkflowDeps) -> Any:
     def needs_evaluation(state: CaseState) -> str:
         if state.get("halted"):
             return "finalize"
+        if state.get("unsupported"):
+            return "pa_answers_only"
         return "evaluate_criteria" if any(r.pa_required for r in state["results"]) else "no_pa"
+
+    def pa_answers_only(state: CaseState) -> CaseState:
+        """Task 28: with an unsupported code in the order, no drug's criteria are checked and
+        no model call is made; a person takes it from the PA answers."""
+        for result in state["results"]:
+            if result.role == UNSUPPORTED_ROLE:
+                continue
+            # pa_required and unsupported decide the outcome; confidence never comes into it.
+            result.outcome = drug_outcome(
+                DrugInputs(pa_required=result.pa_required, unsupported=True), "low"
+            )
+            if result.outcome == "NEEDS_HUMAN_REVIEW":
+                result.notes.append(NOT_CHECKED_NOTE)
+        return {"results": state["results"]}
 
     def no_pa(state: CaseState) -> CaseState:
         for result in state["results"]:
@@ -218,6 +259,7 @@ def build_graph(deps: WorkflowDeps) -> Any:
         ("pa_requirements", pa_requirements),
         ("evaluate_criteria", evaluate_criteria),
         ("no_pa", no_pa),
+        ("pa_answers_only", pa_answers_only),
         ("drafts", drafts),
         ("finalize", lambda state: {}),
     ]:
@@ -231,10 +273,13 @@ def build_graph(deps: WorkflowDeps) -> Any:
         "split_regimen", go_on("pa_requirements"), ["pa_requirements", "finalize"]
     )
     graph.add_conditional_edges(
-        "pa_requirements", needs_evaluation, ["evaluate_criteria", "no_pa", "finalize"]
+        "pa_requirements",
+        needs_evaluation,
+        ["evaluate_criteria", "no_pa", "pa_answers_only", "finalize"],
     )
     graph.add_edge("evaluate_criteria", "drafts")
     graph.add_edge("no_pa", "finalize")
+    graph.add_edge("pa_answers_only", "finalize")
     graph.add_edge("drafts", "finalize")
     graph.add_edge("finalize", END)
     return graph.compile()

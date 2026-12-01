@@ -1209,3 +1209,28 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - `reviewer`: no required findings. Applied: name stripping, and the two design wording fixes. Not applied: with no regimens, Randomise no longer picks an insurer and patient. Send is impossible either way.
 - `tech-lead`: APPROVE, no required findings. Applied: name the product-code set; drop "branch 37" from the PR; add `main.py` to "Where to focus". Not applied: reusing `product_for_code`, because it returns an optional and would need narrowing.
 **Production note:** the API reads the catalog once at startup; the worker reads it per job.
+
+### 2026-12-01 06:20 UTC — 04-testing — Task 28: decide PA for the known drugs when one code is unsupported
+**Maitri asked/decided:** "complete all pending tasks overnight". The spec's choices are hers: "Decide PA for the known drugs" for G10, and "PA answers only".
+**Claude did:**
+- `test-author` wrote the red tests first and they were staged:
+  - files: `tests/workflow/test_unsupported_drug_pa.py`, `tests/integration/test_unsupported_drug_db.py`, `tests/integration/test_migration_unsupported_drug.py`, `tests/evals/test_unsupported_drug_golden.py`, `tests/test_unsupported_drug_design_doc.py`, `frontend/src/features/case/UnsupportedDrug.test.tsx`
+  - red run: 56 tests (45 backend, 11 Vitest). 36 failed for the expected reason (`split_regimen` still halted; no migration after 0006). 9 backend and all 11 Vitest tests passed red as guards. `tsc` was red too (`CaseDrug.drug_id` typed `string`). The rest of the backend suite stayed green (1318).
+- Built:
+  - `split_regimen` no longer halts; it de-duplicates unsupported codes and logs only well-formed ones
+  - `pa_requirements` adds an unsupported row per code
+  - new `pa_answers_only` node: outcomes come from the domain `drug_outcome(..., unsupported=True)`; no criteria check, no model call, no drafts
+  - migration `0007_unsupported_drug_rows.py`: `case_drugs.drug_id` nullable; the downgrade deletes those rows
+  - `DrugResult.drug_id` and the frontend `CaseDrug.drug_id` are nullable; `drafts.py` skips unsupported rows
+  - the "No PA-list citation" line is hidden on unsupported rows
+  - design §7: diagram, node table, text
+  - screenshot `docs/screenshots/task-28/`
+- Three older tests (`test_case_reasons.py` ac1, `test_plain_notes.py` ac11 and ac12) asserted the old halt reason. They now assert the exact new reason, which still names the code, as Task 24 AC12 asks.
+- To take the screenshot, the dev database was upgraded to 0007 and the dev worker restarted (it was running old code).
+**Claude proposed, Maitri changed/rejected:** not yet seen by Maitri: the downgrade deletes unsupported rows; the unsupported row's "No PA-list citation" line is hidden.
+**Verification:**
+- backend 1379 passed (private test DB); frontend 359 passed; ruff, mypy, eslint and tsc clean; e2e 8/8
+- G10 passes with FakeLlm
+- `reviewer`: no code blockers. Applied: log only well-formed codes plus a malformed count; explain the drafts guard; note in the migration docstring that a downgraded case's reasons still name the code; route outcomes through the domain rule.
+- `tech-lead`: CHANGES REQUIRED, with 4 required findings: (1) the design diagram and table were stale; (2) the `OutboxDraft.drug_id` type disagreed with the database; (3) positional arguments for the unsupported row; (4) the PR omitted the downgrade proposal and the dev-database note. All fixed. Advisories applied: domain routing, module docstring, the hidden line. Re-check: APPROVE (two polish items applied: a comment on the unused confidence argument, a shorter PR text).
+**Production note:** an unsupported code's row has `drug_id` null; Task 34 settles what `drug_id` means everywhere.

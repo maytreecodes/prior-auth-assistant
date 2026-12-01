@@ -88,7 +88,7 @@ class OrderedDrug:
 
 @dataclass
 class DrugResult:
-    drug_id: str
+    drug_id: str | None  # None: a code the catalog doesn't support (Task 28)
     hcpcs: str
     product: str
     role: str

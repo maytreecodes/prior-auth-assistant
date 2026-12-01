@@ -259,20 +259,23 @@ stateDiagram-v2
   split_regimen --> pa_requirements
   pa_requirements --> no_pa: no drug needs PA
   pa_requirements --> evaluate_criteria: ≥1 drug needs PA
+  pa_requirements --> pa_answers_only: an unsupported code in the order
   evaluate_criteria --> drafts
   no_pa --> finalize
+  pa_answers_only --> finalize
   drafts --> finalize
   finalize --> [*]
 ```
 
-*(Updated 2026-12-01 to match the build; Maitri approved the change: "Accept, update the design doc".)* The graph has fewer nodes than first designed. Citation checks, confidence scoring and routing run as plain functions **inside** `evaluate_criteria`. `drafts` writes the document request (NEEDS_DOCS) or the care-team note (NOT_MET). Any step that halts (unsupported insurer, plan or drug) goes straight to `finalize`. The case packet is built when the coordinator approves the hand-off (Task 10), not by a graph node. The rows below describe the work, wherever it runs.
+*(Updated 2026-12-01 to match the build; Maitri approved the change: "Accept, update the design doc".)* The graph has fewer nodes than first designed. Citation checks, confidence scoring and routing run as plain functions **inside** `evaluate_criteria`. `drafts` writes the document request (NEEDS_DOCS) or the care-team note (NOT_MET). Any step that halts (unsupported insurer or plan) goes straight to `finalize`. An unsupported drug code doesn't halt (Task 28): the known drugs get their PA answers, the code is listed as an unsupported drug row, and `pa_answers_only` routes the case to human review with no criteria check and no model call. The case packet is built when the coordinator approves the hand-off (Task 10), not by a graph node. The rows below describe the work, wherever it runs.
 
 | Node | What it does | LLM? |
 |---|---|---|
 | `load_chart` | Load the FHIR bundle for the patient in the event | No |
 | `eligibility` | Payer, plan type, plan-in-program flag. Unsupported payer → NEEDS_HUMAN_REVIEW (G9) | No |
-| `split_regimen` | Map ordered drugs to HCPCS codes from `config/payers.yaml`. Unsupported drug → NEEDS_HUMAN_REVIEW (G10) | No |
+| `split_regimen` | Map ordered drugs to HCPCS codes from `config/payers.yaml`. An unsupported code is listed once as its own drug row (`drug_id` null, role `unsupported`, the code shown as its name); the run continues (Task 28, G10) | No |
 | `pa_requirements` | Per drug, look up the plan's PA list and attach the citation. Apply UHC regimen bundling. | No |
+| `pa_answers_only` | Runs when an unsupported code is in the order (Task 28): drugs that need PA → NEEDS_HUMAN_REVIEW ("not checked…"), the others → NO_PA_REQUIRED. No criteria check, no drafts. | No |
 | `evaluate_criteria` | For each drug needing PA, select the matching indication from reviewed criteria and ask the LLM to judge **each criterion** against the chart. The output schema allows only: criterion ID, status, policy quote, chart resource ID + quote, reasons. | **Yes** |
 | `verify_citations` | Strict code check (D10). A failed check downgrades the result to **Unknown** and records why. | No |
 | `score_confidence` | Rule-based High/Medium/Low plus a numeric score (§9) | No |

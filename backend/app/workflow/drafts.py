@@ -65,6 +65,10 @@ def draft_messages(
     results: list[DrugResult],
 ) -> None:
     for result in results:
+        if result.drug_id is None:
+            # Unreachable today (such cases skip `drafts`); it states the rule and narrows the
+            # type: an unsupported code's row is never evaluated, so it never gets a draft.
+            continue
         if result.outcome == "NEEDS_DOCS":
             missing = [r for r in result.results if r.status == "missing_evidence"]
             cited = [c.resource for r in missing for c in r.charts]
