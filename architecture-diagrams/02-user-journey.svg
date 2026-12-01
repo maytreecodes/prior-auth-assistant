@@ -1,0 +1,208 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -48 1520 798" width="1520" height="798" role="img" aria-label="User journey. An oncologist's order triggers the agent's automatic check. The case lands in the coordinator's queue with one of five statuses: ready for review, needs documents, criteria not met, needs human review, or no PA needed. Each status leads to a different coordinator action. After approval, a regimen change triggers a drift check and a new case.">
+<style>
+text{font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+rect{rx:6px}
+.h{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.tb{font-size:12px;font-weight:600}
+.t{font-size:11px}
+.ts{font-size:10px}
+.tm,.tn{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace;font-weight:500}
+.tm{font-size:10.5px} .tn{font-size:11px}
+.proc{stroke-width:1.5} .code{stroke-width:1.2} .ai{stroke-width:1.8} .human{stroke-width:1.8}
+.mock{stroke-width:1.2;stroke-dasharray:5 3} .store{stroke-width:1.2} .storebox{stroke-width:1.8}
+.lg{stroke-width:2.5} .zoom{stroke-width:1.2;stroke-dasharray:3 3}
+.pill{stroke-width:2;rx:20px}
+.e,.e2,.ln,.dash{stroke-width:1.4;fill:none}
+.e{marker-end:url(#ar)} .e2{marker-end:url(#ar);marker-start:url(#ar)}
+.dash{stroke-dasharray:5 4}
+
+.bg{fill:#ffffff}
+text{fill:#17202e}
+.ts{fill:#55627a}
+.proc{fill:#f3f5f8;stroke:#c5ccd8}
+.code{fill:#e9edf3;stroke:#6b7a93}
+.ai{fill:#f8e1f1;stroke:#b0308f}
+.human{fill:#dcf3ea;stroke:#1d8a6b}
+.mock{fill:#ffffff;stroke:#55627a}
+.store{fill:#e2ebfb;stroke:#3767c4}
+.storebox{fill:#ffffff;stroke:#3767c4}
+.lg{fill:#fdf5e6;stroke:#c96f06}
+.zoom{fill:#ffffff;stroke:#b0308f}
+.pill{fill:#ffffff;stroke:#17202e}
+.lgt{fill:#c96f06} .ait{fill:#b0308f}
+.e,.e2,.ln,.dash{stroke:#55627a}
+.arh{fill:#55627a}
+@media (prefers-color-scheme: dark){
+.bg{fill:#181e28}
+text{fill:#e6eaf1}
+.ts{fill:#9aa6ba}
+.proc{fill:#10141b;stroke:#364052}
+.code{fill:#232b38;stroke:#7d8ba3}
+.ai{fill:#3a1c33;stroke:#e877c9}
+.human{fill:#15332b;stroke:#4cc3a0}
+.mock{fill:#181e28;stroke:#9aa6ba}
+.store{fill:#1a2a47;stroke:#6f9bf0}
+.storebox{fill:#181e28;stroke:#6f9bf0}
+.lg{fill:#261d10;stroke:#f0a13a}
+.zoom{fill:#181e28;stroke:#e877c9}
+.pill{fill:#181e28;stroke:#e6eaf1}
+.lgt{fill:#f0a13a} .ait{fill:#e877c9}
+.e,.e2,.ln,.dash{stroke:#9aa6ba}
+.arh{fill:#9aa6ba}
+}</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arh" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="bg" x="0" y="-48" width="1520" height="798" style="rx:0"/>
+<g>
+<text class="h" x="20" y="-23">Legend</text>
+<rect class="human" x="90" y="-35" width="24" height="16"/><text class="tb" x="122" y="-23">PA coordinator (the user)</text>
+<rect class="code" x="300" y="-35" width="24" height="16"/><text class="tb" x="332" y="-23">The agent, automatic</text>
+<rect class="mock" x="490" y="-35" width="24" height="16"/><text class="tb" x="522" y="-23">Other people and systems (simulated in the demo)</text>
+<rect class="pill" x="850" y="-35" width="30" height="16"/><text class="tb" x="888" y="-23">Case status in the work queue</text>
+</g>
+<text class="h" x="20" y="28">Automatic</text>
+<text class="h" x="320" y="28">The case lands in the coordinator's work queue with one of five statuses</text>
+
+<!-- left column -->
+<rect class="mock" x="20" y="60" width="230" height="80"/>
+<text class="tb" x="32" y="82">Oncologist orders a regimen</text>
+<text class="ts" x="32" y="100">in the EHR (demo: Simulate button)</text>
+<text class="ts" x="32" y="116">e.g. Keytruda + chemotherapy</text>
+<path class="e" d="M135 140V170"/>
+<rect class="code" x="20" y="170" width="230" height="62"/>
+<text class="tb" x="32" y="190">Order event received</text>
+<text class="ts" x="32" y="206">one case per event, even if the EHR</text>
+<text class="ts" x="32" y="220">sends it twice · status New</text>
+<path class="e" d="M135 232V262"/>
+<rect class="code" x="20" y="262" width="230" height="258"/>
+<text class="tb" x="32" y="282">Agent checks the order</text>
+<text class="ts" x="32" y="297">status Checking · seconds to ~4 min</text>
+<g class="t">
+<text x="32" y="322">1  Reads the chart</text>
+<text x="32" y="340">2  Confirms insurer and plan</text>
+<text x="32" y="358">3  Splits the regimen into drugs</text>
+<text x="32" y="376">4  Is PA needed? Per drug, citing</text>
+<text x="48" y="392">the insurer's own list</text>
+<text x="32" y="410">5  Checks each policy rule against</text>
+<text x="48" y="426">the chart (AI), then code</text>
+<text x="48" y="442">verifies every quote</text>
+<text x="32" y="460">6  Scores confidence, takes the</text>
+<text x="48" y="476">most cautious outcome</text>
+<text x="32" y="494">7  Drafts messages (AI wording)</text>
+</g>
+
+<path class="ln" d="M250 391H285M285 115V570"/>
+<path class="e" d="M285 115H320"/><path class="e" d="M285 225H320"/><path class="e" d="M285 345H320"/><path class="e" d="M285 465H320"/><path class="e" d="M285 570H320"/>
+
+<!-- row A -->
+<rect class="pill" x="320" y="95" width="160" height="40"/><text class="tb" x="400" y="119" text-anchor="middle">Ready for review</text>
+<path class="e" d="M480 115H520"/>
+<rect class="human" x="520" y="80" width="220" height="70"/>
+<text class="tb" x="532" y="101">Opens the case, checks proof</text>
+<text class="ts" x="532" y="118">policy quote + chart quote per rule;</text>
+<text class="ts" x="532" y="133">ticks NCCN box if FDA label stood in</text>
+<path class="e" d="M740 115H780"/>
+<rect class="human" x="780" y="80" width="220" height="70"/>
+<text class="tb" x="792" y="101">Approve and hand off</text>
+<text class="ts" x="792" y="118">a person always approves;</text>
+<text class="ts" x="792" y="133">nothing is auto-submitted</text>
+<path class="e" d="M1000 115H1040"/>
+<rect class="mock" x="1040" y="80" width="210" height="70"/>
+<text class="tb" x="1052" y="101">CoverMyMeds (mock)</text>
+<text class="ts" x="1052" y="118">receives the packet, returns a</text>
+<text class="ts" x="1052" y="133">reference · status Submitted</text>
+<path class="e" d="M1250 115H1290"/>
+<rect class="mock" x="1290" y="80" width="190" height="70"/>
+<text class="tb" x="1302" y="101">Insurer decision (sim.)</text>
+<text class="ts" x="1302" y="118">Approved · Denied · Pended</text>
+<path class="e" d="M1385 80V62H890V80"/>
+<text class="ts" x="1137" y="55" text-anchor="middle">Pended → coordinator resubmits with more information</text>
+
+<!-- row B -->
+<rect class="pill" x="320" y="205" width="160" height="40"/><text class="tb" x="400" y="229" text-anchor="middle">Needs documents</text>
+<path class="e" d="M480 225H520"/>
+<rect class="human" x="520" y="190" width="220" height="70"/>
+<text class="tb" x="532" y="211">Reviews the drafted request</text>
+<text class="ts" x="532" y="228">in the Outbox (AI wording, recipient</text>
+<text class="ts" x="532" y="243">chosen by rule), then clicks Send</text>
+<path class="e" d="M740 225H780"/>
+<rect class="mock" x="780" y="190" width="220" height="70"/>
+<text class="tb" x="792" y="211">Lab, referring doctor or staff</text>
+<text class="ts" x="792" y="228">sends the missing document</text>
+<text class="ts" x="792" y="243">(e.g. a pending biomarker result)</text>
+<path class="e" d="M1000 225H1040"/>
+<rect class="human" x="1040" y="190" width="210" height="70"/>
+<text class="tb" x="1052" y="211">Marks documents received</text>
+<text class="ts" x="1052" y="228">one click on the case</text>
+<path class="e" d="M1250 225H1290"/>
+<rect class="code" x="1290" y="190" width="190" height="70"/>
+<text class="tb" x="1302" y="211">Agent re-checks</text>
+<text class="ts" x="1302" y="228">the case gets a fresh status</text>
+
+<!-- row C -->
+<rect class="pill" x="320" y="325" width="160" height="40"/><text class="tb" x="400" y="349" text-anchor="middle">Criteria not met</text>
+<path class="e" d="M480 345H520"/>
+<rect class="human" x="520" y="310" width="220" height="70"/>
+<text class="tb" x="532" y="331">Reviews the care-team note</text>
+<text class="ts" x="532" y="348">reasons + alternatives: preferred</text>
+<text class="ts" x="532" y="363">product or peer-to-peer; clicks Send</text>
+<path class="e" d="M740 345H780"/>
+<rect class="mock" x="780" y="310" width="220" height="70"/>
+<text class="tb" x="792" y="331">Care team decides</text>
+<text class="ts" x="792" y="348">switch to the insurer's preferred</text>
+<text class="ts" x="792" y="363">product, or argue it peer-to-peer</text>
+<path class="e" d="M1000 345H1040"/>
+<rect class="mock" x="1040" y="310" width="210" height="70"/>
+<text class="tb" x="1052" y="331">A new order starts a new case</text>
+<text class="ts" x="1052" y="348">if the drug changes</text>
+
+<!-- row D -->
+<rect class="pill" x="320" y="445" width="160" height="40"/><text class="tb" x="400" y="469" text-anchor="middle">Needs human review</text>
+<path class="e" d="M480 465H520"/>
+<rect class="human" x="520" y="430" width="220" height="70"/>
+<text class="tb" x="532" y="451">Reads why the agent stopped</text>
+<text class="ts" x="532" y="468">unknown answer, conflicting results,</text>
+<text class="ts" x="532" y="483">unsupported plan or drug, model down</text>
+<path class="e" d="M740 465H780"/>
+<rect class="human" x="780" y="430" width="220" height="70"/>
+<text class="tb" x="792" y="451">Resolves it with a reason</text>
+<text class="ts" x="792" y="468">the reason is kept in the audit trail</text>
+<path class="e" d="M1000 465H1040"/>
+<rect class="code" x="1040" y="430" width="210" height="70"/>
+<text class="tb" x="1052" y="451">Case moves on</text>
+<text class="ts" x="1052" y="468">re-check · Ready for review ·</text>
+<text class="ts" x="1052" y="483">Criteria not met</text>
+
+<!-- row E -->
+<rect class="pill" x="320" y="550" width="160" height="40"/><text class="tb" x="400" y="574" text-anchor="middle">No PA needed</text>
+<path class="e" d="M480 570H520"/>
+<rect class="code" x="520" y="540" width="220" height="60"/>
+<text class="tb" x="532" y="563">Nothing to submit</text>
+<text class="ts" x="532" y="580">the cited PA list shows why</text>
+<path class="e" d="M740 570H780"/>
+<rect class="mock" x="780" y="540" width="220" height="60"/>
+<text class="tb" x="792" y="574">Treatment can proceed</text>
+
+<!-- drift -->
+<text class="h" x="320" y="644">Later: the approved regimen changes (authorization drift)</text>
+<path class="e" d="M1480 115H1500V695H1480"/>
+<text class="ts" transform="rotate(-90 1512 400)" x="1512" y="400" text-anchor="middle">after Approved</text>
+<rect class="mock" x="1210" y="660" width="270" height="70"/>
+<text class="tb" x="1222" y="683">Oncologist changes the regimen</text>
+<text class="ts" x="1222" y="700">after approval, e.g. FOLFOX → FOLFIRI</text>
+<path class="e" d="M1210 695H1170"/>
+<rect class="code" x="900" y="660" width="270" height="70"/>
+<text class="tb" x="912" y="683">Drift check (code, no AI)</text>
+<text class="ts" x="912" y="700">compares the new drug codes with</text>
+<text class="ts" x="912" y="715">what the approval covers</text>
+<path class="e" d="M900 695H860"/>
+<rect class="human" x="590" y="660" width="270" height="70"/>
+<text class="tb" x="602" y="683">Coordinator is alerted</text>
+<text class="ts" x="602" y="700">the approved case shows Drift:</text>
+<text class="ts" x="602" y="715">new authorization needed</text>
+<path class="e" d="M590 695H550"/>
+<rect class="code" x="320" y="660" width="230" height="70"/>
+<text class="tb" x="332" y="683">New case opens</text>
+<text class="ts" x="332" y="700">for the new regimen</text>
+<path class="e" d="M320 695H135V520"/>
+<text class="ts" x="150" y="688">runs the same checks</text>
+</svg>

@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -48 1500 678" width="1500" height="678" role="img" aria-label="How one policy rule is judged. A reviewed rule and the chart, rendered one field per line, go into a versioned prompt. The model returns a verdict with quotes. Code then runs five checks in order: the answer parses, the rule is on the reviewed list, the chart quote matches a real field, the policy quote sits in the cited chunks, and the evidence is complete. If all pass the status is kept; if any fails the rule becomes Unknown and a person reviews.">
+<style>
+text{font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+rect{rx:6px}
+.h{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.tb{font-size:12px;font-weight:600}
+.t{font-size:11px}
+.ts{font-size:10px}
+.tm,.tn{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace;font-weight:500}
+.tm{font-size:10.5px} .tn{font-size:11px}
+.proc{stroke-width:1.5} .code{stroke-width:1.2} .ai{stroke-width:1.8} .human{stroke-width:1.8}
+.mock{stroke-width:1.2;stroke-dasharray:5 3} .store{stroke-width:1.2} .storebox{stroke-width:1.8}
+.lg{stroke-width:2.5} .zoom{stroke-width:1.2;stroke-dasharray:3 3}
+.pill{stroke-width:2;rx:20px}
+.e,.e2,.ln,.dash{stroke-width:1.4;fill:none}
+.e{marker-end:url(#ar)} .e2{marker-end:url(#ar);marker-start:url(#ar)}
+.dash{stroke-dasharray:5 4}
+
+.bg{fill:#ffffff}
+text{fill:#17202e}
+.ts{fill:#55627a}
+.proc{fill:#f3f5f8;stroke:#c5ccd8}
+.code{fill:#e9edf3;stroke:#6b7a93}
+.ai{fill:#f8e1f1;stroke:#b0308f}
+.human{fill:#dcf3ea;stroke:#1d8a6b}
+.mock{fill:#ffffff;stroke:#55627a}
+.store{fill:#e2ebfb;stroke:#3767c4}
+.storebox{fill:#ffffff;stroke:#3767c4}
+.lg{fill:#fdf5e6;stroke:#c96f06}
+.zoom{fill:#ffffff;stroke:#b0308f}
+.pill{fill:#ffffff;stroke:#17202e}
+.lgt{fill:#c96f06} .ait{fill:#b0308f}
+.e,.e2,.ln,.dash{stroke:#55627a}
+.arh{fill:#55627a}
+@media (prefers-color-scheme: dark){
+.bg{fill:#181e28}
+text{fill:#e6eaf1}
+.ts{fill:#9aa6ba}
+.proc{fill:#10141b;stroke:#364052}
+.code{fill:#232b38;stroke:#7d8ba3}
+.ai{fill:#3a1c33;stroke:#e877c9}
+.human{fill:#15332b;stroke:#4cc3a0}
+.mock{fill:#181e28;stroke:#9aa6ba}
+.store{fill:#1a2a47;stroke:#6f9bf0}
+.storebox{fill:#181e28;stroke:#6f9bf0}
+.lg{fill:#261d10;stroke:#f0a13a}
+.zoom{fill:#181e28;stroke:#e877c9}
+.pill{fill:#181e28;stroke:#e6eaf1}
+.lgt{fill:#f0a13a} .ait{fill:#e877c9}
+.e,.e2,.ln,.dash{stroke:#9aa6ba}
+.arh{fill:#9aa6ba}
+}</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arh" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="bg" x="0" y="-48" width="1500" height="678" style="rx:0"/>
+<g>
+<text class="h" x="20" y="-23">Legend</text>
+<rect class="store" x="90" y="-35" width="24" height="16"/><text class="tb" x="122" y="-23">Data: rules, chart, policy text</text>
+<rect class="code" x="330" y="-35" width="24" height="16"/><text class="tb" x="362" y="-23">Deterministic code</text>
+<rect class="ai" x="500" y="-35" width="24" height="16"/><text class="tb" x="532" y="-23">AI model call</text>
+<rect class="human" x="640" y="-35" width="24" height="16"/><text class="tb" x="672" y="-23">Goes to a person</text>
+<rect class="proc" x="800" y="-35" width="24" height="16"/><text class="tb" x="832" y="-23">Group of steps</text>
+</g>
+<text class="h" x="20" y="28">Inputs</text>
+<text class="ts" x="80" y="28">example values are illustrative</text>
+
+<rect class="store" x="20" y="50" width="320" height="110"/>
+<text class="tb" x="32" y="70">Reviewed rule (from a signed-off file)</text>
+<text class="tm" x="32" y="88">[II.U.1-drivers]</text>
+<text class="ts" x="32" y="104">“…no EGFR exon 19 deletions or exon 21 L858R</text>
+<text class="ts" x="32" y="118">mutations or ALK, RET or ROS1 gene fusions…”</text>
+<text class="ts" x="32" y="136">evidence needed: EGFR, ALK, RET, ROS1 results</text>
+<text class="ts" x="32" y="150">section and page come from the reviewed file</text>
+
+<rect class="store" x="20" y="172" width="320" height="113"/>
+<text class="tb" x="32" y="192">Chart, one field per line (from FHIR)</text>
+<text class="tm" x="32" y="210">Observation/egfr-1 ·</text>
+<text class="tm" x="32" y="224">valueCodeableConcept.text ·</text>
+<text class="tm" x="32" y="238">"EGFR mutation not detected"</text>
+<text class="ts" x="32" y="258">code renders the lines, so each quote can be</text>
+<text class="ts" x="32" y="272">traced back to one exact field</text>
+
+<rect class="store" x="20" y="297" width="320" height="90"/>
+<text class="tb" x="32" y="317">Policy chunks holding this rule</text>
+<text class="ts" x="32" y="335">code finds the 1–3 consecutive chunks of one</text>
+<text class="ts" x="32" y="349">section that contain the rule's text</text>
+<text class="ts" x="32" y="367">none found → the rule is Unknown, AI not trusted</text>
+
+<path class="e" d="M340 105H360V160H380"/>
+<path class="e" d="M340 228H360V200H380"/>
+<path class="e" d="M340 342H952"/>
+<text class="ts" x="640" y="335" text-anchor="middle">the text the policy quote is checked against</text>
+
+<rect class="code" x="380" y="90" width="240" height="180"/>
+<text class="tb" x="392" y="111">Prompt: criterion_eval.v3</text>
+<text class="ts" x="392" y="129">a versioned file in prompts/</text>
+<text class="ts" x="392" y="151">rule and chart go inside &lt;criteria&gt; and</text>
+<text class="ts" x="392" y="165">&lt;chart&gt; tags: data, never instructions</text>
+<text class="ts" x="392" y="187">chart text containing a delimiter →</text>
+<text class="ts" x="392" y="201">the prompt is refused, nothing is sent</text>
+<text class="ts" x="392" y="223">+ the JSON Schema of the only</text>
+<text class="ts" x="392" y="237">answer shape allowed</text>
+<path class="e" d="M620 180H660"/>
+
+<rect class="ai" x="660" y="90" width="240" height="180"/>
+<text class="tb" x="672" y="111">Model answers (a claim, not a fact)</text>
+<text class="tm" x="672" y="133">criterion_id: "II.U.1-drivers"</text>
+<text class="tm" x="672" y="151">status: "met"</text>
+<text class="tm" x="672" y="169">policy_quote: "no EGFR exon 19…"</text>
+<text class="tm" x="672" y="187">chart_evidence: [{resource,</text>
+<text class="tm" x="672" y="203">  path, quote}, …]</text>
+<text class="tm" x="672" y="221">reasons: "…"</text>
+<text class="tm" x="672" y="239">self_confidence: "high"</text>
+<text class="ts" x="672" y="258">status may only be one of four values</text>
+<text class="ts" x="672" y="290">fast pass: all rules in one call, thinking off</text>
+<text class="ts" x="672" y="304">careful pass: one rule per call, thinking on</text>
+<path class="e" d="M900 180H940"/>
+
+<rect class="proc" x="940" y="36" width="330" height="470"/>
+<text class="tb" x="952" y="56">Code checks every claim, in order</text>
+<rect class="code" x="952" y="66" width="306" height="60"/>
+<text class="tb" x="962" y="85">1 · Does it parse?</text>
+<text class="ts" x="962" y="101">JSON must match the schema · one retry ·</text>
+<text class="ts" x="962" y="115">still wrong → every rule Unknown</text>
+<rect class="code" x="952" y="134" width="306" height="60"/>
+<text class="tb" x="962" y="153">2 · Is the rule on the reviewed list?</text>
+<text class="ts" x="962" y="169">an answer for any other rule is dropped</text>
+<text class="ts" x="962" y="183">and counted as invented</text>
+<rect class="code" x="952" y="202" width="306" height="88"/>
+<text class="tb" x="962" y="221">3 · Chart quote</text>
+<text class="ts" x="962" y="237">the resource exists and the field has a value</text>
+<text class="ts" x="962" y="251">coded field: the quote must equal the whole value</text>
+<text class="ts" x="962" y="265">free-text note: 15+ characters, on whole words</text>
+<text class="ts" x="962" y="279">(so "detected" can't stand in for "not detected")</text>
+<rect class="code" x="952" y="298" width="306" height="88"/>
+<text class="tb" x="962" y="317">4 · Policy quote</text>
+<text class="ts" x="962" y="333">found in the cited chunks, and in the reviewed</text>
+<text class="ts" x="962" y="347">rule's own text</text>
+<text class="ts" x="962" y="361">document, section and page are set by code,</text>
+<text class="ts" x="962" y="375">never by the model</text>
+<rect class="code" x="952" y="394" width="306" height="100"/>
+<text class="tb" x="962" y="413">5 · Is the evidence complete and consistent?</text>
+<text class="ts" x="962" y="429">a Met needs one verified result per biomarker</text>
+<text class="ts" x="962" y="443">the rule lists (EGFR, ALK, RET, ROS1)</text>
+<text class="ts" x="962" y="457">chart results that disagree → Unknown</text>
+<text class="ts" x="962" y="471">a policy exception reported → Unknown</text>
+
+<path class="e" d="M1270 175H1310"/><text class="ts" x="1290" y="167" text-anchor="middle">pass</text>
+<rect class="code" x="1310" y="120" width="170" height="110"/>
+<text class="tb" x="1322" y="142">All checks pass</text>
+<text class="ts" x="1322" y="160">the status is kept: Met,</text>
+<text class="ts" x="1322" y="174">Not met or Information</text>
+<text class="ts" x="1322" y="188">missing, with both</text>
+<text class="ts" x="1322" y="202">citations saved</text>
+<path class="e" d="M1270 360H1310"/><text class="ts" x="1290" y="352" text-anchor="middle">fail</text>
+<rect class="human" x="1310" y="300" width="170" height="120"/>
+<text class="tb" x="1322" y="322">Any check fails</text>
+<text class="ts" x="1322" y="340">the rule becomes Unknown</text>
+<text class="ts" x="1322" y="354">and the reason is recorded</text>
+<text class="ts" x="1322" y="374">the case goes to a person,</text>
+<text class="ts" x="1322" y="388">never forward on a guess</text>
+
+<text class="h" x="20" y="532">After the fast pass, still decided by code</text>
+<rect class="code" x="20" y="546" width="460" height="68"/>
+<text class="tb" x="32" y="566">Risk rules pick which answers to re-ask</text>
+<text class="ts" x="32" y="583">an exclusion cleared while prior therapy is on file · a Not met with no</text>
+<text class="ts" x="32" y="597">biomarker result in the chart · any Unknown · a verified Met is never re-asked</text>
+<path class="e" d="M480 580H520"/>
+<rect class="ai" x="520" y="546" width="460" height="68"/>
+<text class="tb" x="532" y="566">Careful pass re-asks only those rules</text>
+<text class="ts" x="532" y="583">one rule per call, thinking on, up to 4 calls in parallel</text>
+<text class="ts" x="532" y="597">the same five checks run on each new answer</text>
+<path class="e" d="M980 580H1020"/>
+<rect class="code" x="1020" y="546" width="460" height="68"/>
+<text class="tb" x="1032" y="566">Confidence and routing, by rules</text>
+<text class="ts" x="1032" y="583">coded chart data scores higher than notes · the model's own rating can only</text>
+<text class="ts" x="1032" y="597">lower the score · across drugs, the most cautious outcome wins</text>
+</svg>

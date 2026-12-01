@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -8 1520 628" width="1520" height="628" role="img" aria-label="Policy knowledge pipeline. Public payer policies feed two build-time tracks. On the rules track, an AI subagent extracts rules, a second AI subagent re-checks them, and a person signs the file off. On the text track, code parses and chunks each policy and a local embedding model stores vectors in Postgres. At runtime, code loads the signed-off rules, reads the covering policy's chunks, locates each rule's text, the model judges it, and code checks the quote. Hybrid search is built but not on the case path.">
+<style>
+text{font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+rect{rx:6px}
+.h{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.tb{font-size:12px;font-weight:600}
+.t{font-size:11px}
+.ts{font-size:10px}
+.tm,.tn{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace;font-weight:500}
+.tm{font-size:10.5px} .tn{font-size:11px}
+.proc{stroke-width:1.5} .code{stroke-width:1.2} .ai{stroke-width:1.8} .human{stroke-width:1.8}
+.mock{stroke-width:1.2;stroke-dasharray:5 3} .store{stroke-width:1.2} .storebox{stroke-width:1.8}
+.lg{stroke-width:2.5} .zoom{stroke-width:1.2;stroke-dasharray:3 3}
+.pill{stroke-width:2;rx:20px}
+.e,.e2,.ln,.dash{stroke-width:1.4;fill:none}
+.e{marker-end:url(#ar)} .e2{marker-end:url(#ar);marker-start:url(#ar)}
+.dash{stroke-dasharray:5 4}
+
+.bg{fill:#ffffff}
+text{fill:#17202e}
+.ts{fill:#55627a}
+.proc{fill:#f3f5f8;stroke:#c5ccd8}
+.code{fill:#e9edf3;stroke:#6b7a93}
+.ai{fill:#f8e1f1;stroke:#b0308f}
+.human{fill:#dcf3ea;stroke:#1d8a6b}
+.mock{fill:#ffffff;stroke:#55627a}
+.store{fill:#e2ebfb;stroke:#3767c4}
+.storebox{fill:#ffffff;stroke:#3767c4}
+.lg{fill:#fdf5e6;stroke:#c96f06}
+.zoom{fill:#ffffff;stroke:#b0308f}
+.pill{fill:#ffffff;stroke:#17202e}
+.lgt{fill:#c96f06} .ait{fill:#b0308f}
+.e,.e2,.ln,.dash{stroke:#55627a}
+.arh{fill:#55627a}
+@media (prefers-color-scheme: dark){
+.bg{fill:#181e28}
+text{fill:#e6eaf1}
+.ts{fill:#9aa6ba}
+.proc{fill:#10141b;stroke:#364052}
+.code{fill:#232b38;stroke:#7d8ba3}
+.ai{fill:#3a1c33;stroke:#e877c9}
+.human{fill:#15332b;stroke:#4cc3a0}
+.mock{fill:#181e28;stroke:#9aa6ba}
+.store{fill:#1a2a47;stroke:#6f9bf0}
+.storebox{fill:#181e28;stroke:#6f9bf0}
+.lg{fill:#261d10;stroke:#f0a13a}
+.zoom{fill:#181e28;stroke:#e877c9}
+.pill{fill:#181e28;stroke:#e6eaf1}
+.lgt{fill:#f0a13a} .ait{fill:#e877c9}
+.e,.e2,.ln,.dash{stroke:#9aa6ba}
+.arh{fill:#9aa6ba}
+}</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arh" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="bg" x="0" y="-8" width="1520" height="628" style="rx:0"/>
+<g>
+<text class="h" x="20" y="22">Legend</text>
+<rect class="store" x="90" y="10" width="24" height="16"/><text class="tb" x="122" y="22">Data store: files, database tables</text>
+<rect class="ai" x="350" y="10" width="24" height="16"/><text class="tb" x="382" y="22">AI model</text>
+<rect class="human" x="470" y="10" width="24" height="16"/><text class="tb" x="502" y="22">A person decides</text>
+<rect class="code" x="630" y="10" width="24" height="16"/><text class="tb" x="662" y="22">Deterministic code</text>
+<rect class="mock" x="800" y="10" width="24" height="16"/><text class="tb" x="832" y="22">Built, but not used when a case runs</text>
+<rect class="proc" x="1080" y="10" width="24" height="16"/><text class="tb" x="1112" y="22">Explanatory note</text>
+</g>
+<rect class="store" x="20" y="50" width="1020" height="62"/>
+<text class="tb" x="32" y="72">Public payer policies (data/policies/, source files not committed)</text>
+<text class="ts" x="32" y="90">PDF, HTML and FDA-label XML from UHC, Aetna, CMS and DailyMed · data/sources.md records each document's URL, retrieval date and SHA-256</text>
+<path class="e" d="M260 112V150"/><path class="e" d="M800 112V150"/>
+<text class="h" x="20" y="140">Rules track</text>
+<text class="h" x="560" y="140">Text track</text>
+
+<rect class="ai" x="20" y="150" width="480" height="62"/>
+<text class="tb" x="32" y="171">policy-analyst subagent (AI)</text>
+<text class="ts" x="32" y="187">reads the policy and writes each rule with its verbatim text, section and page</text>
+<text class="ts" x="32" y="201">the file starts out marked unreviewed</text>
+<path class="e" d="M260 212V236"/>
+<rect class="ai" x="20" y="236" width="480" height="62"/>
+<text class="tb" x="32" y="257">criteria-checker subagent (AI)</text>
+<text class="ts" x="32" y="273">independently re-checks every quote against the source policy</text>
+<text class="ts" x="32" y="287">writes the review packet · never edits the rules, never signs</text>
+<path class="e" d="M260 298V322"/>
+<rect class="human" x="20" y="322" width="480" height="62"/>
+<text class="tb" x="32" y="343">Maitri reviews and signs off</text>
+<text class="ts" x="32" y="359">sets reviewed_by and reviewed_on in the file</text>
+<text class="ts" x="32" y="373">clinical-judgement items are flagged for a person, not decided by AI</text>
+<path class="e" d="M260 384V408"/>
+<rect class="store" x="20" y="408" width="480" height="62"/>
+<text class="tb" x="32" y="429">data/criteria/*.yaml + a criteria_sets row</text>
+<text class="ts" x="32" y="445">sync_registry.py stores each file's hash and reviewer in Postgres</text>
+<text class="ts" x="32" y="459">an unsigned or altered file is refused when a case runs</text>
+
+<rect class="code" x="560" y="150" width="480" height="62"/>
+<text class="tb" x="572" y="171">Fingerprint, then parse</text>
+<text class="ts" x="572" y="187">the file must match its SHA-256 in sources.md, or it is not used</text>
+<text class="ts" x="572" y="201">pypdf for PDF, BeautifulSoup for HTML · words split across PDF lines rejoined</text>
+<path class="e" d="M800 212V236"/>
+<rect class="code" x="560" y="236" width="480" height="62"/>
+<text class="tb" x="572" y="257">Chunk by section heading</text>
+<text class="ts" x="572" y="273">whole sentences, up to 1,200 characters, 200 characters of overlap</text>
+<text class="ts" x="572" y="287">stable ID: document # section # page # n</text>
+<path class="e" d="M800 298V322"/>
+<rect class="ai" x="560" y="322" width="480" height="62"/>
+<text class="tb" x="572" y="343">Embed with a local model (AI)</text>
+<text class="ts" x="572" y="359">BAAI/bge-small-en-v1.5 · 384 numbers per chunk · runs on the laptop CPU</text>
+<text class="ts" x="572" y="373">no policy text leaves the machine</text>
+<path class="e" d="M800 384V408"/>
+<rect class="store" x="560" y="408" width="480" height="62"/>
+<text class="tb" x="572" y="429">policy_chunks in Postgres</text>
+<text class="ts" x="572" y="445">text, section, page · pgvector embedding · tsvector keyword index</text>
+<text class="ts" x="572" y="459">only chunks of current, fingerprint-verified documents are ever read</text>
+
+<rect class="proc" x="1100" y="150" width="400" height="148"/>
+<text class="tb" x="1112" y="171">Why two tracks</text>
+<text class="t" x="1112" y="193">The rule list is fixed and signed, so the model can't</text>
+<text class="t" x="1112" y="209">add a rule or skip one while a case runs.</text>
+<text class="t" x="1112" y="233">The chunks hold the policy's exact words, so code</text>
+<text class="t" x="1112" y="249">can check every quote the model gives.</text>
+<text class="t" x="1112" y="273">Rules say what to check. Text proves the wording.</text>
+
+<path class="dash" d="M1040 439H1100"/>
+<rect class="mock" x="1100" y="322" width="400" height="148"/>
+<text class="tb" x="1112" y="343">Hybrid search: built, not on the case path</text>
+<text class="tm" x="1112" y="362">PgPolicyRetriever.search()</text>
+<text class="ts" x="1112" y="380">vector: pgvector cosine similarity, kept only above 0.65</text>
+<text class="ts" x="1112" y="396">keyword: Postgres full-text, for exact codes (J9271, MSI-H)</text>
+<text class="ts" x="1112" y="412">merged by reciprocal-rank fusion</text>
+<text class="ts" x="1112" y="434">called today only by the ingest script's --search check</text>
+<text class="ts" x="1112" y="450">and by its integration tests</text>
+
+<text class="h" x="20" y="502">When a case runs, for each drug that needs PA</text>
+<path class="e" d="M156 470V516"/><path class="e" d="M600 470V516"/>
+<rect class="code" x="20" y="516" width="280" height="84"/>
+<text class="tb" x="32" y="538">1 · Load the signed-off rules</text>
+<text class="ts" x="32" y="556">for this plan × drug, then pick the</text>
+<text class="ts" x="32" y="570">indication that fits the chart</text>
+<path class="e" d="M300 558H330"/>
+<rect class="code" x="330" y="516" width="310" height="84"/>
+<text class="tb" x="342" y="538">2 · Read the covering policy's chunks</text>
+<text class="ts" x="342" y="556">all of them, by document ID, in order</text>
+<text class="ts" x="342" y="570">a lookup, not a similarity search</text>
+<path class="e" d="M640 558H670"/>
+<rect class="code" x="670" y="516" width="260" height="84"/>
+<text class="tb" x="682" y="538">3 · Locate each rule's text</text>
+<text class="ts" x="682" y="556">shortest run of 1–3 consecutive chunks,</text>
+<text class="ts" x="682" y="570">preferring the rule's own section</text>
+<path class="e" d="M930 558H960"/>
+<rect class="ai" x="960" y="516" width="240" height="84"/>
+<text class="tb" x="972" y="538">4 · Model judges rule vs chart</text>
+<text class="ts" x="972" y="556">and copies a quote from the rule</text>
+<path class="e" d="M1200 558H1230"/>
+<rect class="code" x="1230" y="516" width="270" height="84"/>
+<text class="tb" x="1242" y="538">5 · Quote check</text>
+<text class="ts" x="1242" y="556">the quote must sit in those chunks and</text>
+<text class="ts" x="1242" y="570">in the rule's text, or the rule is Unknown</text>
+</svg>
