@@ -996,3 +996,10 @@ Advisories taken: (C) the "ID as title" rule is now one `NULLIF` in both queries
 - `tech-lead`: APPROVE. Advisories taken: the PR wording about the reverted rename, a Simulate dialog screenshot (`04-simulate-dialog.png`), and a duplicate `noqa` removed in `graph.py`.
 **Verification:** backend 1190 passed; ruff, ruff format and mypy clean. Frontend 273 passed; lint and typecheck clean. `npm run e2e` 8/8.
 **Production note:** none beyond the earlier Task 24 entries.
+
+### 2026-12-01 02:05 UTC — 04-testing — Task 24 merged
+**Maitri asked/decided:** "merged the PR". PR #42 (Task 24, ACs 1–14) is merged into `main`. REVIEW_QUEUE 2u (Claude's extra wording) stays open for her.
+**Claude did:** updated `main` (merge commit ee5d54d) and recorded the merge here.
+**Claude proposed, Maitri changed/rejected:** none.
+**Verification:** `main` holds both Task 24 commits (de68bf0, 68af60d).
+**Production note:** the background worker must be restarted to pick up the new note and halt wording; cases created before the merge keep their old text until rerun.
