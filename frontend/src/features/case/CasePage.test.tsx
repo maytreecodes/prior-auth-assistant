@@ -167,9 +167,11 @@ describe("case detail", () => {
   it("lists the agent's steps in the Audit trail tab", async () => {
     renderApp(`#/cases/${ready.id}`, caseRoutes(ready, { [`GET /cases/${ready.id}/audit`]: auditReady }));
     await userEvent.click(await screen.findByRole("tab", { name: /audit trail/i }));
-    expect(await screen.findByText("evaluate_criteria")).toBeInTheDocument();
-    expect(screen.getAllByText(/criterion_eval v3/).length).toBeGreaterThan(0); // Task 8 AC10
-    expect(screen.getByText(/CHECKING → READY_FOR_REVIEW/)).toBeInTheDocument();
+    // Task 24 AC9: plain step names and status words; the prompt version sits under "Technical details".
+    const step = (await screen.findByText("Checked the policy rules")).closest("li")!;
+    await userEvent.click(within(step).getByText(/technical details/i));
+    expect(within(step).getAllByText(/criterion_eval v3/).length).toBeGreaterThan(0); // Task 8 AC10
+    expect(screen.getByText(/Checking → Ready for review/)).toBeInTheDocument();
   });
 
   it("says 'Case not found' for an unknown case", async () => {
@@ -224,8 +226,10 @@ describe("case detail", () => {
     renderApp(`#/cases/${ready.id}`, caseRoutes(notMet));
     await screen.findByRole("region", { name: /Keytruda/ });
     expect(approveButton()).toBeDisabled();
-    expect(screen.getByText(/II\.U\.1-stage is missing evidence/)).toBeInTheDocument();
-    expect(screen.getByText(/exclusion I\.B applies/)).toBeInTheDocument();
+    // Task 24 AC3: a blocker names the rule by its plain label and verdict words, never its ID.
+    const blockers = screen.getAllByRole("listitem").map((li) => li.textContent ?? "");
+    expect(blockers.some((b) => b.includes(`Keytruda: ${results[0]!.plain_label}: Information missing`))).toBe(true);
+    expect(blockers.some((b) => b.includes(`Keytruda: ${results[3]!.plain_label}: Rules this out`))).toBe(true);
   });
 
   it("refreshes the Outbox when a checking case settles", async () => {

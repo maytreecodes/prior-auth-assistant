@@ -5,6 +5,7 @@
   "status": "READY_FOR_REVIEW",
   "payer": "uhc",
   "plan_id": "uhc-commercial",
+  "plan_name": "UHC Commercial",
   "member_id": "SYN-UHC-0005",
   "plan_in_program": true,
   "ordered_on": "2026-11-30",
@@ -31,7 +32,8 @@
         "page": null,
         "quote": "J0640 Leucovorin calcium (Wellcovorin)",
         "section": "Injectable chemotherapy and related cancer therapies > Program requirements",
-        "document_id": "uhc-injectable-chemo-pa"
+        "document_id": "uhc-injectable-chemo-pa",
+        "document_title": "UHC PA for injectable chemotherapy and related cancer therapies"
       },
       "bundle": "regimen",
       "outcome": null,
@@ -61,7 +63,8 @@
         "page": null,
         "quote": "Injectable chemotherapy drugs (J9000-J9999)",
         "section": "Injectable chemotherapy and related cancer therapies > Program requirements",
-        "document_id": "uhc-injectable-chemo-pa"
+        "document_id": "uhc-injectable-chemo-pa",
+        "document_title": "UHC PA for injectable chemotherapy and related cancer therapies"
       },
       "bundle": "regimen",
       "outcome": null,
@@ -91,7 +94,8 @@
         "page": null,
         "quote": "Injectable chemotherapy drugs that have a Q code",
         "section": "Injectable chemotherapy and related cancer therapies > Program requirements",
-        "document_id": "uhc-injectable-chemo-pa"
+        "document_id": "uhc-injectable-chemo-pa",
+        "document_title": "UHC PA for injectable chemotherapy and related cancer therapies"
       },
       "bundle": "regimen",
       "outcome": "READY_FOR_REVIEW",
@@ -124,7 +128,8 @@
             "chunk_ids": [
               "uhc-oncology-medication#chunk-0"
             ],
-            "document_id": "uhc-oncology-medication"
+            "document_id": "uhc-oncology-medication",
+            "document_title": "UHC Oncology Medication Clinical Coverage (Commercial and Individual Exchange)"
           },
           "chart_citations": [
             {
@@ -159,7 +164,8 @@
             "chunk_ids": [
               "uhc-oncology-medication#chunk-1"
             ],
-            "document_id": "uhc-oncology-medication"
+            "document_id": "uhc-oncology-medication",
+            "document_title": "UHC Oncology Medication Clinical Coverage (Commercial and Individual Exchange)"
           },
           "chart_citations": [
             {
@@ -194,7 +200,8 @@
             "chunk_ids": [
               "fda-label-bevacizumab#chunk-0"
             ],
-            "document_id": "fda-label-bevacizumab"
+            "document_id": "fda-label-bevacizumab",
+            "document_title": "FDA label (DailyMed SPL): AVASTIN (bevacizumab), NCCN stand-in"
           },
           "chart_citations": [
             {
@@ -227,7 +234,8 @@
         "page": null,
         "quote": "Injectable chemotherapy drugs (J9000-J9999)",
         "section": "Injectable chemotherapy and related cancer therapies > Program requirements",
-        "document_id": "uhc-injectable-chemo-pa"
+        "document_id": "uhc-injectable-chemo-pa",
+        "document_title": "UHC PA for injectable chemotherapy and related cancer therapies"
       },
       "bundle": "regimen",
       "outcome": null,

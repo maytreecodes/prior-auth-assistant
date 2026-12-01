@@ -20,11 +20,17 @@ from app.domain.citations import (
 from app.domain.confidence import Confidence, ConfidenceInputs, score_confidence
 from app.domain.conflicts import find_conflicts
 from app.domain.criteria import (
+    AmbiguousIndication,
     CriteriaError,
+    CriteriaNotFound,
     CriteriaSet,
     Criterion,
+    IncompleteReview,
     Indication,
+    InvalidCriteria,
+    NoMatchingIndication,
     ProductCriterion,
+    UnreviewedCriteria,
     select_indication,
 )
 from app.domain.pa_requirements import PaDecision
@@ -46,6 +52,9 @@ from app.workflow.recorder import StepRecord
 
 Kind = Literal["criterion", "exclusion", "product"]
 log = get_logger()
+
+# The note on a drug for each answer to a rule that isn't on its reviewed list. The eval counts it.
+INVENTED_NOTE = "the AI answered a rule that isn't on the reviewed list; that answer was ignored"
 PROMPT_ID, PROMPT_VERSION = "criterion_eval", 3
 
 
@@ -312,6 +321,24 @@ def _adjust_stand_in(v: VerifiedResult) -> VerifiedResult:
     )
 
 
+def _criteria_error_note(exc: CriteriaError) -> str:
+    """Task 24 AC11/AC14: why a drug's rules can't be used, in plain words with no file or policy
+    ID and no drug name (the drug card and the header label name it). The raw error is logged."""
+    if isinstance(exc, CriteriaNotFound):
+        return "no reviewed rules are on file"
+    if isinstance(exc, InvalidCriteria):
+        return "the rules file failed its integrity check"
+    if isinstance(exc, UnreviewedCriteria):
+        return "the rules haven't been reviewed by a person yet"
+    if isinstance(exc, IncompleteReview):
+        return "the rules review is incomplete: it needs both a reviewer and a date"
+    if isinstance(exc, NoMatchingIndication):
+        return "none of the uses the policy covers matches this patient"
+    if isinstance(exc, AmbiguousIndication):
+        return "more than one use the policy covers could match; a person must choose"
+    return "the rules couldn't be used"
+
+
 def evaluate_target_drug(
     deps: WorkflowDeps,
     case_id: str,
@@ -326,14 +353,15 @@ def evaluate_target_drug(
     doc = deps.catalog.covering_document(plan_id, drug.drug_id)
     if doc is None:
         result.outcome = "NEEDS_HUMAN_REVIEW"
-        result.notes.append(f"no criteria policy covers {plan_id} × {drug.drug_id}")
+        result.notes.append("no policy for this plan covers this drug")
         return
     try:
         loaded = deps.criteria.load(doc, drug.drug_id)
         indication = select_indication(loaded.criteria, case_facts(bundle, regimen, drug.drug_id))
     except CriteriaError as exc:
         result.outcome = "NEEDS_HUMAN_REVIEW"
-        result.notes.append(str(exc))
+        result.notes.append(_criteria_error_note(exc))
+        log.warning("criteria_unusable", case_id=case_id, error=type(exc).__name__, detail=str(exc))
         return
     criteria = loaded.criteria
     result.policy_id, result.criteria_sha256 = criteria.policy_id, loaded.file_sha256
@@ -561,7 +589,7 @@ def _drop_invented(
 ) -> None:
     """Answers for ids that aren't reviewed criteria of this drug are invented: drop and note."""
     for extra in [k for k in verdicts if k not in asked]:  # the model's order, stable
-        result.notes.append(f"dropped a result for {extra!r}: not a criterion in the reviewed list")
+        result.notes.append(INVENTED_NOTE)
         log.warning("invented_criterion_dropped", case_id=case_id, criterion_id=extra)
 
 

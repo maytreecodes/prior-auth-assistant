@@ -148,7 +148,7 @@ describe("AC3: the citation, the policy's wording and the chart evidence sit und
     const card = await findCard(LABELS["PPC-intolerance"]!);
 
     expect(proofToggle(card)).toHaveAttribute("aria-expanded", "false");
-    expectFolded(card, p.document_id);
+    expectFolded(card, p.document_title);
     expectFolded(card, p.section!);
     expectFolded(card, p.version!);
     expectFolded(card, new RegExp(`as of ${p.as_of}`));
@@ -156,7 +156,9 @@ describe("AC3: the citation, the policy's wording and the chart evidence sit und
     expectFolded(card, chart.quote);
 
     await openProof(card);
-    expectShown(card, p.document_id);
+    // Task 24 AC2: the cited document shows by its title, never its ID.
+    expectShown(card, p.document_title);
+    expect(within(card).queryByText(p.document_id)).not.toBeInTheDocument();
     expectShown(card, p.section!);
     expect(within(card).getByText(/p\. 2\b/)).toBeVisible();
     expectShown(card, p.version!);
@@ -255,7 +257,9 @@ describe("AC5: the PA-needed block asks the question in plain words", () => {
     await userEvent.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "true"));
     expect(within(keytruda).getByText(/PD1\/PDL1 drugs \(precertification required/)).toBeVisible();
-    expectShown(keytruda, pa.document_id);
+    // Task 24 AC2: the PA list shows by its title, never its ID.
+    expectShown(keytruda, pa.document_title);
+    expect(within(keytruda).queryByText(pa.document_id, { exact: false })).not.toBeInTheDocument();
     expect(within(keytruda).getByText(/p\. 31/)).toBeVisible();
   });
 
@@ -365,6 +369,8 @@ describe("AC4: the reason a citation failed is never folded away", () => {
     renderApp(`#/cases/${body.id}`, caseRoutes(body));
     const card = await findCard(LABELS["II.U.1-stage"]!);
     expect(proofToggle(card)).toHaveAttribute("aria-expanded", "false");
-    expect(within(card).getByText(/policy quote not found in the cited chunks/)).toBeVisible();
+    // Task 24 AC7: a plain reason on screen; the raw note stays reachable as a tooltip.
+    expect(within(card).getByText(/the quoted policy text wasn't found in the policy/)).toBeVisible();
+    expect(card.querySelector('[title*="policy quote not found in the cited chunks"]')).not.toBeNull();
   });
 });

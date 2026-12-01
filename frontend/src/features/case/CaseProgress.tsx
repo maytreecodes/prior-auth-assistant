@@ -76,9 +76,8 @@ function Notice({ elapsed, status }: { elapsed: number; status: CaseDetail["stat
       <p role="status" className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
         <span>
-          {status === "NEW" ? "Still waiting for the worker" : "Still checking"} after more than {STUCK_AFTER_TEXT}, so
-          it may be stuck. Check that the worker is running (<code>uv run python -m app.worker</code> in{" "}
-          <code>backend/</code>).
+          {status === "NEW" ? "Still waiting to start" : "Still checking"} after more than {STUCK_AFTER_TEXT}, so it may
+          be stuck. Check that the background service that runs the checks is running.
         </span>
       </p>
     );
@@ -109,7 +108,9 @@ export function CaseProgress({ c }: { c: CaseDetail }) {
           <span className="font-normal tabular-nums text-muted-foreground">· {formatElapsed(elapsed)} elapsed</span>
         )}
       </div>
-      {c.status === "NEW" && <p className="text-muted-foreground">Waiting for the worker to pick this case up.</p>}
+      {c.status === "NEW" && (
+        <p className="text-muted-foreground">Waiting for the background service to start checking this case.</p>
+      )}
       {audit.data && <StepList states={stepStates(audit.data.steps, parseTime(c.updated_at))} />}
       {elapsed !== null && <Notice elapsed={elapsed} status={c.status} />}
     </section>

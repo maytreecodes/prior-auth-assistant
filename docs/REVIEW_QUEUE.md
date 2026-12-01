@@ -14,6 +14,18 @@ What needs Maitri's review or decision. Claude updates this after every build ta
 ## 🟡 When you're back
 
 1. Done 2026-11-30: the stack and #24 are merged (see Resolved).
+2u. **Task 24 plain labels (PR for `feat/27-friendly-labels`, added 2026-12-01): wording choices that are mine, not yours yet.**
+   - **Three more "rules can't be used" notes** the task didn't list: "<drug>'s rules review is incomplete: it needs both a reviewer and a date", "none of the uses the policy covers for <drug> matches this patient", "more than one use the policy covers for <drug> could match; a person must choose".
+   - **"Why not verified"**, beyond the task's three phrases (the task said "the citation couldn't be checked" for everything else, which wrongly implied a citation had failed):
+     - model left it unknown → "the assistant couldn't decide this rule from the chart"
+     - unreadable answer → "the assistant's answer couldn't be read"
+     - the policy's own exception → "the policy says a person must check this: <condition>"
+     - rule text missing from the policy → "the rule's text wasn't found in the policy"
+     - FDA label → "the FDA label doesn't support this use"
+     - a failed careful re-check still says "the citation couldn't be checked", as the task's tests require
+   - **Done 2026-12-01 (AC12–14, "yes fix the remaining IDs and drop the repeated drug name"):** scenario names, plain halt reasons, and no repeated drug name. One addition is mine: a PA list that exists but failed the registry's checks now says "this plan's PA list hasn't passed its checks yet", instead of "no list yet".
+   - **Coverage that can't be read** now halts with "the patient's insurance coverage couldn't be read" (the old text started with the patient ID).
+   - Old cases keep their old note text; rerun a case to refresh it.
 2r. **Task 22 Order & chart tab (PR for `feat/24-order-and-chart`, added 2026-11-30): three small build choices, yours to keep or change.**
    - The patient's age is counted to today, not to the order date.
    - The order's raw JSON includes product names added from the drug registry, and says so in its title. The rest is the stored event as received.

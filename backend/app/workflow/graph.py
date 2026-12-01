@@ -18,15 +18,23 @@ from langgraph.graph import END, START, StateGraph  # noqa: E402
 
 from app.config import Thresholds  # noqa: E402
 from app.domain.confidence import Level  # noqa: E402
-from app.domain.pa_requirements import InvalidCode, UnsupportedPlan, decide  # noqa: E402
+from app.domain.pa_requirements import (  # noqa: E402
+    InvalidCode,
+    PaListNotActive,
+    UnsupportedPlan,
+    decide,
+)
 from app.domain.routing import Outcome, route_case  # noqa: E402
 from app.domain.state_machine import CaseStatus, Transition, transition  # noqa: E402
+from app.logging_setup import get_logger  # noqa: E402
 from app.ports.chart import EligibilityResult, FhirBundle, PatientNotFound, UnsupportedCoverage  # noqa: E402
 from app.workflow.deps import WorkflowDeps  # noqa: E402
 from app.workflow.drafts import draft_messages  # noqa: E402
 from app.workflow.evaluate import DrugResult, OrderedDrug, evaluate_target_drug  # noqa: E402
 from app.workflow.events import EhrOrderEvent  # noqa: E402
 from app.workflow.recorder import StepRecord  # noqa: E402
+
+log = get_logger()
 
 _LEVEL_RANK: dict[Level, int] = {"low": 0, "medium": 1, "high": 2}
 
@@ -80,19 +88,27 @@ def build_graph(deps: WorkflowDeps) -> Any:
         try:
             return {"bundle": deps.chart.get(event.patient_id)}
         except PatientNotFound:
-            return _halt(state, f"patient {event.patient_id} not found in the chart")
+            log.warning("patient_not_found", case_id=state["case_id"])  # no patient ID: PHI
+            return _halt(state, "the patient's chart couldn't be found")
 
     def eligibility(state: CaseState) -> CaseState:
         try:
             result = deps.eligibility.check(state["event"].patient_id)
         except UnsupportedCoverage as exc:
             step(state["case_id"], "eligibility", outcome="unsupported_coverage")
-            return _halt(state, str(exc))
+            log.warning("unsupported_coverage", case_id=state["case_id"], reason=exc.reason)
+            return _halt(state, "the patient's insurance coverage couldn't be read")
         step(state["case_id"], "eligibility", payer=result.payer, plan=result.plan_id)
         plans = {p.id: p for p in deps.catalog.plans}
         if result.plan_id not in plans or not plans[result.plan_id].supported:
+            log.warning(
+                "unsupported_plan",
+                case_id=state["case_id"],
+                payer=result.payer,
+                plan=result.plan_id,
+            )
             return {
-                **_halt(state, f"unsupported insurer/plan: {result.payer} / {result.plan_id}"),
+                **_halt(state, "this patient's insurance plan isn't supported yet"),
                 "eligibility": result,
             }
         return {"eligibility": result}
@@ -136,7 +152,21 @@ def build_graph(deps: WorkflowDeps) -> Any:
                 )
                 for d in state["drugs"]
             ]
-        except (UnsupportedPlan, InvalidCode) as exc:
+        except UnsupportedPlan as exc:
+            step(state["case_id"], "pa_requirements", plan=plan_id, outcome="unsupported")
+            payer = state["eligibility"].payer
+            log.warning(
+                "no_pa_list",
+                case_id=state["case_id"],
+                payer=payer,
+                plan=plan_id,
+                error=type(exc).__name__,
+                detail=str(exc),
+            )
+            if isinstance(exc, PaListNotActive):
+                return _halt(state, "this plan's PA list hasn't passed its checks yet")
+            return _halt(state, "there's no list yet of which drugs need PA under this plan")
+        except InvalidCode as exc:
             step(state["case_id"], "pa_requirements", plan=plan_id, outcome="unsupported")
             return _halt(state, str(exc))
         step(

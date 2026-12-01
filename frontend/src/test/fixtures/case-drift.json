@@ -5,6 +5,7 @@
   "status": "DRIFT_DETECTED",
   "payer": "uhc",
   "plan_id": "uhc-commercial",
+  "plan_name": "UHC Commercial",
   "member_id": null,
   "plan_in_program": null,
   "ordered_on": "2026-08-05",

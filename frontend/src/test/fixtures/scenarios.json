@@ -7,6 +7,7 @@
     "patient_id": "023d1fdc-faa0-dd49-bb75-95de866a3c67",
     "payer": "aetna",
     "plan": "aetna-commercial",
+    "plan_name": "Aetna Commercial",
     "drugs": [
       "carboplatin",
       "pemetrexed",
@@ -23,6 +24,7 @@
     "patient_id": "2163d940-1786-5e9d-0b7b-7ceaa8dec213",
     "payer": "aetna",
     "plan": "aetna-commercial",
+    "plan_name": "Aetna Commercial",
     "drugs": [
       "pembrolizumab"
     ],
@@ -37,6 +39,7 @@
     "patient_id": "21d38ce9-19dc-4cc9-b9c3-fdf567e268b8",
     "payer": "uhc",
     "plan": "uhc-commercial",
+    "plan_name": "UHC Commercial",
     "drugs": [
       "oxaliplatin",
       "leucovorin",
@@ -54,6 +57,7 @@
     "patient_id": "007c369c-6a06-3bb9-d952-0adf0050e573",
     "payer": "cms",
     "plan": "medicare-traditional",
+    "plan_name": "Traditional Medicare (fee-for-service)",
     "drugs": [
       "oxaliplatin",
       "leucovorin",
@@ -71,6 +75,7 @@
     "patient_id": "2a56f430-d46f-53d0-7ce4-1c14fc3eaa1a",
     "payer": "uhc",
     "plan": "uhc-commercial",
+    "plan_name": "UHC Commercial",
     "drugs": [
       "oxaliplatin",
       "leucovorin",
@@ -88,6 +93,7 @@
     "patient_id": "32bd03b9-e977-8b9e-cb93-8e3f5e25ad20",
     "payer": "aetna",
     "plan": "aetna-commercial",
+    "plan_name": "Aetna Commercial",
     "drugs": [
       "carboplatin",
       "pemetrexed",
@@ -104,6 +110,7 @@
     "patient_id": "42c98fed-6a09-98fe-b6fc-c3b2b5cc78cf",
     "payer": "aetna",
     "plan": "aetna-commercial",
+    "plan_name": "Aetna Commercial",
     "drugs": [
       "carboplatin",
       "pemetrexed",
@@ -120,6 +127,7 @@
     "patient_id": "43dbb5e5-26a4-168d-69b3-b0775bc0048e",
     "payer": "aetna",
     "plan": "aetna-commercial",
+    "plan_name": "Aetna Commercial",
     "drugs": [
       "carboplatin",
       "pemetrexed",
@@ -136,6 +144,7 @@
     "patient_id": "2be9a987-ffc2-7252-5614-0659f1aff208",
     "payer": "uhc",
     "plan": "uhc-commercial",
+    "plan_name": "UHC Commercial",
     "drugs": [
       "oxaliplatin",
       "leucovorin",
@@ -153,6 +162,7 @@
     "patient_id": "4f85a662-02cf-46e4-7f84-3c6838f2b51b",
     "payer": "aetna",
     "plan": "aetna-commercial",
+    "plan_name": "Aetna Commercial",
     "drugs": [
       "carboplatin",
       "pemetrexed",
@@ -169,6 +179,7 @@
     "patient_id": "52a05b4d-4bc0-f5af-1425-754b8916a9d0",
     "payer": "aetna",
     "plan": "aetna-commercial",
+    "plan_name": "Aetna Commercial",
     "drugs": [
       "carboplatin",
       "pemetrexed",
@@ -185,6 +196,7 @@
     "patient_id": "40d21d8c-1b90-731e-ff08-b28e2da96950",
     "payer": "aetna",
     "plan": "aetna-commercial",
+    "plan_name": "Aetna Commercial",
     "drugs": [
       "irinotecan",
       "leucovorin",
@@ -202,6 +214,7 @@
     "patient_id": "56c72bfc-f95b-a94f-a144-1a7303e5d3b4",
     "payer": "aetna",
     "plan": "aetna-commercial",
+    "plan_name": "Aetna Commercial",
     "drugs": [
       "carboplatin",
       "pemetrexed",
@@ -218,6 +231,7 @@
     "patient_id": "57e3b14d-44d4-abad-3fb4-77c5ef55cfd5",
     "payer": "cigna",
     "plan": "cigna-commercial",
+    "plan_name": null,
     "drugs": [
       "carboplatin",
       "pemetrexed",
@@ -234,6 +248,7 @@
     "patient_id": "5ba486ef-8165-126d-a3bb-6077d8d9498a",
     "payer": "aetna",
     "plan": "aetna-commercial",
+    "plan_name": "Aetna Commercial",
     "drugs": [],
     "regimen_change": false,
     "label_is_simulation": true

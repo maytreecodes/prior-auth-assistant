@@ -931,3 +931,68 @@ The reviewer confirmed no test-author test changed after staging.
 **Claude proposed, Maitri changed/rejected:** none.
 **Verification:** `alembic current` shows 0006 (head). A count query on `cases.reasons` found 0 cases with the repeated line.
 **Production note:** none.
+
+### 2026-12-01 00:56 UTC — 04-testing — Task 24: no developer references outside the developer tabs
+**Maitri asked/decided:** she asked what `DocumentReference/… · content[0].attachment.data` and `aetna-precert-list` meant on the case screen, then: "make it show the friendlier label… include the policy title too… review all developer references like id's… the only developer related stuff I want in is the order and patient chart and logs tabs". Her choices on Claude's three questions: Audit trail plain with raw details folded; a case named by drugs and plan with a short reference; the patient shown by their synthetic name.
+**Claude did:**
+- Swept every screen for developer text and wrote Task 24 into `docs/03-tasks.md` (ACs 1–11 and test cases).
+- **Red:** `test-author` wrote 5 new test files plus 2 helpers (`frontend/src/test/visible-text.ts`, `frontend/src/test/charts.ts`), and 2 backend files (`test_plain_notes.py`, `test_friendly_labels_api.py`). It added `plan_name` / `document_title` to the UI fixtures and updated existing tests that asserted the old wording. Red run: backend 27 failed / 1149 passed; frontend 101 failed / 124 passed, plus 1 file failing to import. Every failure was a missing module, function, field or text. Staged before any code was written.
+- **Green, backend:** `plan_name` on queue, case, coverage and scenarios (`case_store.py`, `simulation.py`); `document_title` on PA and policy citations (`api/cases.py`). An ID stored as a title is treated as no title. Plain drug notes for every criteria-file error, with the raw error in a `criteria_unusable` log line (`evaluate.py`). A plain "chart couldn't be found" reason (`graph.py`). `INVENTED_NOTE` is now a shared constant, so the eval's invented-criterion count no longer depends on the note text (`evals/run.py`).
+- **Green, frontend:**
+  - new `lib/chart-labels.ts` (citation labels, patient name) and `lib/user-name.ts`
+  - plain-word maps in `lib/format.ts`
+  - the case page loads the chart for labels; the title is drugs · plan plus "Ref …"
+  - plain blockers, Outbox, Audit trail (raw details under "Technical details") and progress notices
+  - Queue, Coverage and Simulate dialog show plan names and links without IDs
+- Screenshots in `docs/screenshots/task-24/`, from the running dev app (synthetic patients).
+**Claude proposed, Maitri changed/rejected:** not yet decided by Maitri:
+- Plain wording for three criteria errors the AC didn't list: incomplete review, no matching use, more than one matching use.
+- "Why not verified" wording for results the model left unknown or that failed to parse.
+- The plain "coverage couldn't be read" halt reason.
+
+All three are in REVIEW_QUEUE 2u.
+**Subagent findings:**
+- `test-author`: three other criteria errors still leaked a policy ID (now covered, see above). Re-recording the UI fixtures would null the new fields, because the contract test doesn't seed plans or documents. A register gap stores the ID as the title (now nulled). It also listed developer text the ACs missed: user IDs, raw status reasons, case IDs in resend messages. All fixed.
+- `reviewer`:
+  - (1) **Must-fix, fixed:** the unsupported-coverage halt still put the patient ID in the header and audit reason. The reason is now plain, and the log line carries only the reason after the ID. A main-session test was added.
+  - (2) **Fixed:** "Why not verified" told the coordinator a citation had failed when the model gave no answer. Now "the assistant couldn't decide this rule from the chart" or "…answer couldn't be read". 2 tests added.
+  - (4) **Fixed:** the Coverage page could show a document ID as its title. `NULLIF` returns no title in that case, and the page shows "Insurer document". 1 test added.
+  - **Not changed:** (3) the header repeats the product ("Keytruda: Keytruda's rules …"), because the AC fixes that wording; it's in 2u. (5) A user ID can show for a moment until `/users` loads; it isn't PHI.
+  - It also confirmed: no PHI in the new log lines, and no test-author test weakened.
+- Claude reverted its own extra rename of scenario IDs ("g14-uhc-mvasi" → "G14 uhc mvasi"). It wasn't in the ACs and broke an e2e selector.
+**Verification:** backend 1178 passed; ruff, ruff format and mypy clean. Frontend 251 passed; lint and typecheck clean. `npm run e2e` 8/8. Frontend tests were run from PowerShell: under Git Bash, Vitest failed every suite in setup ("failed to find the current suite") even with the changes stashed, so it's an environment quirk, not the code.
+**Production note:** no change to what's mocked. Old stored cases keep their old note text (no migration). The case page now also calls `GET /cases/{id}/chart`, which writes a `chart_viewed` log line (case ID only).
+
+### 2026-12-01 01:20 UTC — 04-testing — Task 24: tech-lead gate fixes
+**Maitri asked/decided:** nothing new (same request as the entry above).
+**Claude did:** fixed the `tech-lead`'s required items before committing:
+1. **"Why not verified":** plain reasons for 3 more backend notes: policy exception, rule text not in the policy, FDA label. `verificationReason` now comments which backend files its strings come from. 3 Vitest cases added. "careful re-check failed" still gives "the citation couldn't be checked", because a `test-author` test asserts that.
+2. **PHI in logs:** `UnsupportedCoverage` now carries a `reason` attribute; adapters must keep it free of patient details. `MockChart` no longer puts the patient ID in it, and `graph.py` logs `reason=exc.reason`, so no exception text is parsed. The main-session test was renamed `test_review_…` and asserts on `reason`.
+3. **PR description:** rewritten from the tech-lead's corrected version.
+
+Advisories taken: (C) the "ID as title" rule is now one `NULLIF` in both queries; (D) `inWords` is exported and reused on the Coverage page; (E) the test was renamed. Advisories disclosed, not fixed: (A) halt reasons with plan IDs and (B) scenario IDs in the Simulate dialog, both in REVIEW_QUEUE 2u. Accepted: (F) a user ID can show briefly while `/users` loads.
+**Claude proposed, Maitri changed/rejected:** the new wording is listed in REVIEW_QUEUE 2u for Maitri.
+**Verification:** backend 1178 passed; ruff, ruff format and mypy clean. Frontend 254 passed; lint and typecheck clean. The e2e run earlier was 8/8; there's no e2e change since.
+**Production note:** a real eligibility adapter must set a PHI-free `reason` on `UnsupportedCoverage`.
+
+### 2026-12-01 01:57 UTC — 04-testing — Task 24 AC12–14: remaining IDs, no repeated drug name
+**Maitri asked/decided:** on PR #42, "yes fix the remaining IDs and drop the repeated drug name", then "ok go ahead" on Claude's proposed wording.
+**Claude did:**
+- Added AC12–14 to Task 24 in `docs/03-tasks.md`: plain halt reasons, scenario names in the Simulate dialog, and drug notes that no longer name the drug.
+- **Red:** `test-author` updated `test_plain_notes.py`, `test_case_reasons.py`, `format.test.ts`, `shell/PlainLabels.test.tsx`, and the e2e locator for the G14 patient option. Backend: 20 failed, 1169 passed. Frontend: 19 failed, 52 passed in the two files. Every failure was old wording or the missing `scenarioName`. Staged before any code was written.
+- **Green:**
+  - `graph.py`: the unsupported-plan and no-PA-list halts are now plain sentences. The payer and plan IDs go to the `unsupported_plan` / `no_pa_list` log lines.
+  - `evaluate.py`: the notes drop the product name, including the fallback note.
+  - `format.ts`: new `scenarioName`, used in `SimulateOrderDialog.tsx`.
+- My first `scenarioName` lost its regex backslashes in a scripted edit, so 12 tests failed. Fixed by a direct edit.
+**Claude proposed, Maitri changed/rejected:** the AC12–14 wording is Claude's proposal; Maitri said "ok go ahead". One addition is still open, the "checks" reason (REVIEW_QUEUE 2u).
+**Subagent findings:**
+- `test-author`: the fallback note "…'s rules couldn't be used" also dropped the product, for consistency. The no-PA-list log line now carries the payer too.
+- `reviewer`: no blockers.
+  - (1) **should-fix, fixed:** a PA list that exists but failed the registry sync (`PaListNotActive`) was told "no list yet", and its cause was logged nowhere. It now says "this plan's PA list hasn't passed its checks yet", and the log line carries the error type and detail. 1 main-session test was added.
+  - (2) **Fixed:** this journal entry was missing.
+  - (3) **Fixed:** the demo card buttons' screen-reader names still said "send order for demo-1"; they now use the scenario name. The e2e helper's locator was adapted to match (a name change only).
+  - **Not changed:** (4) an unregistered plan still falls back to its ID, as AC5 says. (5) Dates here are UTC, as in the rest of the journal.
+- `tech-lead`: APPROVE. Advisories taken: the PR wording about the reverted rename, a Simulate dialog screenshot (`04-simulate-dialog.png`), and a duplicate `noqa` removed in `graph.py`.
+**Verification:** backend 1190 passed; ruff, ruff format and mypy clean. Frontend 273 passed; lint and typecheck clean. `npm run e2e` 8/8.
+**Production note:** none beyond the earlier Task 24 entries.

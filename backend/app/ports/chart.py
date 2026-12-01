@@ -15,7 +15,12 @@ class PatientNotFound(Exception):
 
 
 class UnsupportedCoverage(Exception):
-    """No usable active coverage → the case goes to human review."""
+    """No usable active coverage → the case goes to human review. `reason` is logged, so an
+    adapter must keep patient details out of it."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 @dataclass(frozen=True)

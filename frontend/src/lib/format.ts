@@ -83,3 +83,71 @@ export function when(iso: string | null): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
+
+/** A code in words: "refused_unreviewed" → "refused unreviewed". */
+export const inWords = (code: string) => code.replace(/_/g, " ");
+
+/** A Simulate EHR order scenario in words (Task 24 AC13): "demo-1" → "Demo case 1",
+ * "g14-uhc-mvasi" → "Test case G14", "spare-1" → "Spare patient 1", else the ID without dashes. */
+export function scenarioName(id: string): string {
+  const demo = /^demo-(\d+)$/.exec(id);
+  if (demo) return `Demo case ${demo[1]}`;
+  const golden = /^g(\d+)-/.exec(id);
+  if (golden) return `Test case G${golden[1]}`;
+  const spare = /^spare-(\d+)$/.exec(id);
+  if (spare) return `Spare patient ${spare[1]}`;
+  return id.replace(/-/g, " ");
+}
+
+/** The short case reference people can quote (Task 24): the ID without "case-", in upper case. */
+export const caseRef = (id: string) => id.replace(/^case-/, "").toUpperCase();
+
+const ROLES: Record<string, string> = { target: "main drug", backbone: "regimen partner" };
+export const roleLabel = (role: string) => ROLES[role] ?? inWords(role);
+
+const STEPS: Record<string, string> = {
+  load_chart: "Read the chart",
+  eligibility: "Checked insurance",
+  split_regimen: "Split the order into drugs",
+  pa_requirements: "Checked which drugs need PA",
+  evaluate_criteria: "Checked the policy rules",
+  drift_check: "Checked the regimen change against the approval",
+  draft_doc_request: "Drafted a document request",
+  draft_care_team_note: "Drafted a care-team note",
+};
+export const stepLabel = (node: string) => STEPS[node] ?? inWords(node);
+
+const ACTIONS: Record<string, string> = {
+  approve_handoff: "approved the hand-off",
+  send_message: "sent a message",
+  nccn_confirmed: "confirmed a use in NCCN",
+  resubmit: "resubmitted to the insurer",
+  docs_received: "marked the documents received",
+  resolve_review: "resolved the review",
+  simulate_decision: "recorded the insurer's decision (simulated)",
+};
+export const actionLabel = (action: string) => ACTIONS[action] ?? inWords(action);
+
+const OUTBOX_KINDS: Record<string, string> = {
+  document_request: "Document request",
+  care_team_note: "Care-team note",
+};
+export const outboxKindLabel = (kind: string) => OUTBOX_KINDS[kind] ?? inWords(kind);
+
+const POLICY_EXCEPTION = /^policy exception may apply: "(.*)"$/;
+
+/** Why a result isn't verified, in plain words; the raw note goes in a tooltip. These match the
+ * backend's verification notes (backend/app/domain/citations.py, backend/app/workflow/evaluate.py),
+ * so a reworded backend note falls back to "the citation couldn't be checked". */
+export function verificationReason(note: string | null): string {
+  if (note === "model reported unknown" || note === "the model gave no result")
+    return "the assistant couldn't decide this rule from the chart";
+  if (note === "parse failure") return "the assistant's answer couldn't be read";
+  const exception = note ? POLICY_EXCEPTION.exec(note) : null;
+  if (exception) return `the policy says a person must check this: ${exception[1]}`;
+  if (note?.startsWith("criterion text not found in the chunks")) return "the rule's text wasn't found in the policy";
+  if (note === "FDA label stand-in doesn't support it") return "the FDA label doesn't support this use";
+  if (note?.startsWith("quote not found")) return "the quoted chart text wasn't found in the patient's chart";
+  if (note?.startsWith("policy quote not found")) return "the quoted policy text wasn't found in the policy";
+  return "the citation couldn't be checked";
+}

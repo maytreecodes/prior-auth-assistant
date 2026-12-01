@@ -8,6 +8,7 @@ from app.api.deps import ChartDep, CriteriaLabelsDep, EngineDep
 from app.config import CriteriaLabels
 from app.db.case_store import (
     case_exists,
+    document_titles,
     list_cases,
     load_audit,
     load_case,
@@ -45,10 +46,21 @@ def _with_plain_labels(case: dict[str, Any], labels: CriteriaLabels) -> dict[str
     return case
 
 
+def _with_document_titles(case: dict[str, Any], titles: dict[str, str]) -> dict[str, Any]:
+    """Task 24: each cited document's registry title, or None when the registry has none."""
+    for drug in case["drugs"]:
+        citations = [drug["pa_citation"], *(r["policy_citation"] for r in drug["results"])]
+        for citation in citations:
+            if citation is not None:
+                citation["document_title"] = titles.get(citation.get("document_id") or "")
+    return case
+
+
 @router.get("/cases/{case_id}")
 def case_detail(case_id: str, engine: EngineDep, labels: CriteriaLabelsDep) -> dict[str, Any]:
     _require(engine, case_id)
     case = _with_plain_labels(load_case(engine, case_id), labels)
+    case = _with_document_titles(case, document_titles(engine))
     return {**case, "plan_note": PLAN_NOTE}
 
 

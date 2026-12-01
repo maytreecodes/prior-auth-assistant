@@ -26,7 +26,7 @@ from tests.workflow.conftest import (
     verdicts,
 )
 from tests.workflow.test_cascade import CarefulLlm, _fast, _with_cascade
-from tests.workflow.test_workflow import DEMO1_MET, DRIVERS, NOTE
+from tests.workflow.test_workflow import DEMO1_MET, DRIVERS, DROPPED_NOTE, NOTE
 
 REGIMEN_NOTE = "part of the regimen request; decided with the target drug"
 G14_MET = {"DSC-crc": Verdict("met", [("dx-crc", "code.text")])}
@@ -69,7 +69,7 @@ def _all_notes(result: CaseRunResult) -> list[str]:
 def test_ac1_unsupported_payer_halt_reason_stays_in_reasons() -> None:
     result = _run("g9-unsupported-payer", {})
     assert result.status == "NEEDS_HUMAN_REVIEW"
-    assert result.reasons == ["unsupported insurer/plan: cigna / cigna-commercial"]
+    assert result.reasons == ["this patient's insurance plan isn't supported yet"]  # Task 24 AC12
 
 
 def test_ac1_unsupported_drug_halt_reason_stays_in_reasons() -> None:
@@ -97,7 +97,7 @@ def test_ac2_unreviewed_criteria_demo_off_note_is_labelled_with_the_product(
     assert keytruda.product == "Keytruda"
     assert keytruda.outcome == "NEEDS_HUMAN_REVIEW"
     (note,) = keytruda.notes
-    assert "not yet reviewed" in note
+    assert note == "the rules haven't been reviewed by a person yet"  # Task 24 AC11, AC14
     assert result.reasons == [f"Keytruda: {note}"]
     assert all(r.startswith("Keytruda: ") for r in result.reasons)
 
@@ -132,7 +132,10 @@ def test_ac2_two_drugs_needing_review_give_one_labelled_line_per_note_in_drug_or
     expected = [f"{d.product}: {n}" for d in blocked for n in d.notes]
     assert len(expected) >= 2
     assert result.reasons == expected
-    assert any(r.startswith("Keytruda: ") and "not yet reviewed" in r for r in result.reasons)
+    assert any(
+        r.startswith("Keytruda: ") and "haven't been reviewed by a person yet" in r
+        for r in result.reasons
+    )
 
 
 # AC3: other drug notes left out --------------------------------------------------------------
@@ -175,7 +178,7 @@ def test_ac3_note_of_a_ready_drug_is_left_out_but_stays_on_the_drug() -> None:
     assert result.status == "READY_FOR_REVIEW"
     mvasi = _drug(result, "bevacizumab")
     assert mvasi.outcome == "READY_FOR_REVIEW"
-    assert any("line-of-therapy" in n for n in mvasi.notes)
+    assert DROPPED_NOTE in mvasi.notes  # Task 24 AC11: the invented id is logged, not shown
     assert result.reasons == []
 
 
@@ -238,7 +241,8 @@ def test_ac4_end_transition_keeps_a_ready_drugs_note() -> None:
 
 def test_ac4_end_transition_of_a_halt_is_the_halt_reason() -> None:
     result = _run("g9-unsupported-payer", {})
-    assert result.transitions[-1].reason == "unsupported insurer/plan: cigna / cigna-commercial"
+    # Task 24 AC12: the plain halt reason, no payer or plan ID.
+    assert result.transitions[-1].reason == "this patient's insurance plan isn't supported yet"
 
 
 def test_ac4_no_pa_end_transition_reason_is_the_status() -> None:

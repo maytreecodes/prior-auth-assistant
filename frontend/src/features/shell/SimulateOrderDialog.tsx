@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { payerName } from "@/lib/format";
+import { payerName, scenarioName } from "@/lib/format";
 import { href } from "@/lib/route";
 
 // Supported regimens for a custom order (public HCPCS codes; data/catalog has the full list).
@@ -24,10 +24,10 @@ function ScenarioCard({ scenario, onSend, busy }: { scenario: Scenario; onSend: 
   return (
     <li className="flex items-start justify-between gap-3 rounded-md border bg-card p-3">
       <div className="min-w-0 space-y-1">
-        <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{scenario.id}</div>
+        <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{scenarioName(scenario.id)}</div>
         <div className="text-sm font-medium">{scenario.title}</div>
         <Muted className="text-xs">
-          {payerName(scenario.payer)} · {scenario.plan}
+          {payerName(scenario.payer)} · {scenario.plan_name ?? scenario.plan}
           {scenario.cancer && <> · {scenario.cancer}</>}
         </Muted>
         {scenario.expected_path && (
@@ -37,7 +37,7 @@ function ScenarioCard({ scenario, onSend, busy }: { scenario: Scenario; onSend: 
           </div>
         )}
       </div>
-      <SimulationButton size="sm" onClick={onSend} disabled={busy} aria-label={`Simulation: send order for ${scenario.id}`}>
+      <SimulationButton size="sm" onClick={onSend} disabled={busy} aria-label={`Simulation: send order for ${scenarioName(scenario.id)}`}>
         Send order
       </SimulationButton>
     </li>
@@ -73,7 +73,7 @@ function CustomOrder({ scenarios, onSend, busy }: { scenarios: Scenario[]; onSen
             <SelectContent>
               {scenarios.map((s) => (
                 <SelectItem key={s.id} value={s.patient_id}>
-                  {s.id} · {payerName(s.payer)}
+                  {scenarioName(s.id)} · {payerName(s.payer)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -113,22 +113,20 @@ function Result({ order, onDone }: { order: SimulatedOrder; onDone: () => void }
     <div className="space-y-3 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm">
       <div className="flex items-center gap-2 font-medium text-emerald-900">
         <CheckCircle2 className="size-4" aria-hidden />
-        {order.duplicate ? "Already received:" : "Order sent. Case"}{" "}
+        {order.duplicate ? "Already received." : "Order sent."}{" "}
         <a className="underline" href={href.case(order.case_id)} onClick={onDone}>
-          {order.case_id}
+          Open the case
         </a>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <SimulationButton size="sm" disabled={resend.isPending} onClick={() => resend.mutate(order.event)}>
           Resend last event
         </SimulationButton>
-        <Muted className="text-xs">Sends the same event ID again, as a retrying EHR would (golden case G13).</Muted>
+        <Muted className="text-xs">Sends the same order again, as an EHR retrying after a network error would.</Muted>
       </div>
       {resend.data && (
         <p className="text-emerald-900">
-          {resend.data.duplicate
-            ? `Same case (${resend.data.case_id}), no duplicate created.`
-            : `A new case was created (${resend.data.case_id}).`}
+          {resend.data.duplicate ? "Same case, no duplicate created." : "A new case was created."}
         </p>
       )}
       {resend.error && <ErrorAlert title="Couldn't resend the event" error={resend.error} />}

@@ -1101,6 +1101,93 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 
 ---
 
+## Task 24 — No developer references outside the developer tabs (`feat/27-friendly-labels`)
+
+*Added 2026-11-30 at Maitri's request. She asked what `DocumentReference/… · content[0].attachment.data` and `aetna-precert-list` meant on the case screen. Then she said: "make it show the friendlier label… include the policy title too… review all developer references like id's… the only developer related stuff I want in is the order and patient chart and logs tabs". Her choices: the Audit trail becomes plain with the raw details folded; a case is named by its drugs and plan, with a short reference; the patient shows by their synthetic name. The rest below is Claude's proposal.*
+
+**User story:** As a **PA coordinator**, I want every screen to speak in plain words, so that **I never need to know the system's internal IDs, field paths or code names to read a case**.
+
+**Scope**
+- **In:** the work queue, the case page (header, drug cards, Next step panel, progress), the Outbox and Audit trail tabs, the Coverage page, the Simulate EHR order dialog. Backend: plan names and policy document titles in the API, and the drug notes that carry internal IDs.
+- **Out:** the Order & chart and Logs tabs (developer views by design, unchanged); log lines; stored data (no migration; old cases keep their old note text); `aria-label`s that tests use to find elements.
+
+**Acceptance criteria**
+1. **Chart evidence label.** Each chart citation shows a plain label built from the chart resource it cites, in place of `resource · path`:
+   - a document: its type and date, e.g. "Pathology report, 2026-08-20"
+   - a test result: the test name and date, e.g. "EGFR mutation test, 2026-10-06"
+   - a diagnosis field: "Diagnosis", "Stage" or "Histology"
+   - a drug order: "Drug order"; prior therapy: "Prior treatment"
+   - a resource not found in the chart, or while the chart loads: "Patient chart"
+
+   The raw `resource · path` stays reachable only as a tooltip (`title`).
+2. **Policy document title.** The "PA needed" proof and each rule's proof show the cited document's title from the registry (e.g. "Aetna participating provider precertification list"), never its ID. If the title is unknown, they show "Insurer document". The API adds `document_title` to `pa_citation` and `policy_citation`.
+3. **No rule IDs on screen.** The "rule II.U.1-stage" line is removed. The hand-off blockers name a rule by its plain label (or its text, shortened to 80 characters) and its verdict words, e.g. "Keytruda: No EGFR, ALK, ROS1 or RET driver: Information missing". They never show a criterion ID or a raw status like `met_fda_stand_in`.
+4. **Case name.** The case page title is the case's products and plan name, e.g. "carboplatin, pemetrexed, Keytruda · Aetna Commercial". Beside it is a short reference: "Ref" plus the case ID without `case-`, in upper case (`case-2dc9c694be5a` → "Ref 2DC9C694BE5A"). The queue's Case column shows the same reference. Links to a case (after a regimen change, after Simulate EHR order) read "Open the new case" / "Open the case", not the ID.
+5. **Plan name.** The plan shows by its registry name ("Aetna Commercial") in the queue, case header, Coverage page and Simulate dialog. The API adds `plan_name` to queue items, case detail, coverage rows and scenarios. An unknown plan shows its ID, since that's all we know.
+6. **Patient name.** The case header shows the chart's official patient name with Synthea's digit suffixes stripped, plus "(synthetic)", e.g. "Gabriel Turner (synthetic)". With no name, or while the chart loads, it shows "Synthetic patient". The patient ID no longer appears outside the developer tabs.
+7. **Plain drug role and verification notes.** Role `target` shows "main drug" and `backbone` shows "regimen partner". "Why not verified" shows a plain reason: "the quoted chart text wasn't found in the patient's chart", "the quoted policy text wasn't found in the policy", or otherwise "the citation couldn't be checked". The raw note is in a tooltip.
+8. **Plain Outbox.** The message kind shows "Document request" or "Care-team note" (else the kind in words). The status shows "Draft" or "Sent". The send button reads "Send (simulated)". The sender shows by name.
+9. **Plain Audit trail, details folded.**
+   - **Status changes:** they use the status words ("Needs documents → Checking"). The actor shows by name, with "Assistant" for `agent`.
+   - **People's actions:** they use plain verbs (e.g. "approved the hand-off", "sent a message").
+   - **Agent steps:** each has a plain name (e.g. `evaluate_criteria` → "Checked the policy rules"; unknown names → the name in words). The prompt, model, timing, inputs, output and retrieved chunk IDs are under a "Technical details" fold.
+10. **No developer instructions.** The progress notice and the Coverage empty state no longer show commands or script paths. "Worker" becomes "the background service". "v1" and "golden case G13" leave the UI text.
+11. **Backend notes without internal IDs.** A drug note no longer contains a plan ID, criteria file name or patient ID:
+    - "no criteria policy covers aetna-commercial × X" → "no policy for this plan covers <product>"
+    - a missing criteria file → "no reviewed rules are on file for <product>"
+    - a criteria file that fails its check → "<product>'s rules file failed its integrity check"
+    - unreviewed criteria → "<product>'s rules haven't been reviewed by a person yet"
+    - a patient not found → "the patient's chart couldn't be found"
+    - a dropped extra result → "the AI answered a rule that isn't on the reviewed list; that answer was ignored"
+
+    The raw exception goes to a structured log line (no PHI).
+
+*AC12–14 added 2026-12-01 at Maitri's request on PR #42: "yes fix the remaining IDs and drop the repeated drug name". The wording is Claude's proposal.*
+
+12. **Plain halt reasons.** A case stopped for its insurance shows no payer or plan ID:
+    - an unsupported insurer or plan → "this patient's insurance plan isn't supported yet"
+    - a plan with no PA list → "there's no list yet of which drugs need PA under this plan"
+
+    The payer and plan IDs go to a structured log line with the case ID (no PHI). The unsupported drug code reason keeps its HCPCS codes, since a coordinator uses those.
+13. **Scenario names.** The Simulate EHR order dialog names scenarios in words, never by ID, both on the cards and in the custom-order patient list:
+    - `demo-N` → "Demo case N"
+    - `gN-…` → "Test case GN"
+    - `spare-N` → "Spare patient N"
+    - any other ID → its words without dashes
+14. **No repeated drug name.** The drug notes from AC11 no longer name the drug, because the drug card and the header's "<product>: " label already do:
+    - "no policy for this plan covers this drug"
+    - "no reviewed rules are on file"
+    - "the rules file failed its integrity check"
+    - "the rules haven't been reviewed by a person yet"
+    - "the rules review is incomplete: it needs both a reviewer and a date"
+    - "none of the uses the policy covers matches this patient"
+    - "more than one use the policy covers could match; a person must choose"
+
+    A header line then reads e.g. "Keytruda: the rules haven't been reviewed by a person yet".
+
+**Test cases** (frontend: Vitest with the recorded fixtures; backend: API tests against the test database, workflow tests with `FakeLlm`):
+- each AC above
+- edge cases:
+  - AC12: neither halt reason contains the payer or plan ID, and the log line for the case carries them
+  - AC13: no scenario ID is visible anywhere in the open dialog
+  - AC14: no header reason contains the product name twice
+  - a chart citation whose resource isn't in the chart → "Patient chart"
+  - a DocumentReference with no type or date → "Clinical document"
+  - a Patient with no `official` name → the first name entry; with no name at all → "Synthetic patient"
+  - the chart fails to load → labels fall back and the case page still renders
+  - a document ID missing from the registry → "Insurer document"
+  - an unknown plan → its ID; a null plan → "—"
+  - a case ID without the `case-` prefix → the reference is the whole ID in upper case
+  - a step name not in the map → readable words, no underscores
+  - a long criterion text in a blocker → cut to 80 characters with "…"
+  - no visible text on the queue or case page (Order & chart and Logs tabs closed) matches `case-[0-9a-f]`, a UUID, `DocumentReference/`, `attachment.data` or a document ID such as `aetna-cpb-0890`
+
+**Done when:** the tests pass and lint, typecheck and the end-to-end smoke test are clean.
+
+**Depends on:** Task 21 (case screen), Task 22 (chart endpoint).
+
+---
+
 ## To do: proposed, not started (added 2026-11-30 at Maitri's request)
 
 Maitri asked to put these on the to-do list ("Can you add this and speed cascade to todo list"). Neither is approved to build yet. Each becomes a full task (ACs, tests first, reviewer, tech-lead, its own PR) when she says go.

@@ -19,19 +19,27 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { criterionVerdict } from "@/lib/format";
 import { href } from "@/lib/route";
+import { useUserName } from "@/lib/user-name";
 
 export function unconfirmedStandIns(c: CaseDetail): number {
   return c.drugs.flatMap((d) => d.results).filter((r) => r.status === "met_fda_stand_in" && !r.nccn_confirmed_by).length;
 }
 
 const MET = new Set(["met", "met_fda_stand_in"]);
+const NAME_LIMIT = 80;
+
+/** A rule's plain name, or its policy text cut to 80 characters (Task 24: never its ID). */
+function ruleName(r: CriterionResult): string {
+  const name = r.plain_label ?? r.criterion_text;
+  return name.length <= NAME_LIMIT ? name : `${name.slice(0, NAME_LIMIT - 1).trimEnd()}…`;
+}
 
 function resultProblem(r: CriterionResult): string | null {
-  const status = r.status.replace(/_/g, " ");
-  if (!r.verified) return `${r.criterion_id} is not verified (${status})`;
-  if (r.kind === "exclusion") return r.status === "not_met" ? null : `exclusion ${r.criterion_id} applies or is unresolved (${status})`;
-  return MET.has(r.status) ? null : `${r.criterion_id} is ${status}`;
+  if (!r.verified) return `${ruleName(r)}: citation not verified`;
+  const passes = r.kind === "exclusion" ? r.status === "not_met" : MET.has(r.status);
+  return passes ? null : `${ruleName(r)}: ${criterionVerdict(r.kind, r.status).label}`;
 }
 
 /** Why the case can't be handed off yet. Mirrors the backend guard (packet.handoff_problems and
@@ -62,7 +70,7 @@ function Handoff({ c }: { c: CaseDetail }) {
   return (
     <div className="space-y-3">
       <Muted className="block">
-        Approving sends this PA request, with its cited evidence, to CoverMyMeds (mocked here). A person always approves in v1.
+        Approving sends this PA request, with its cited evidence, to CoverMyMeds (simulated here). A person always approves.
       </Muted>
       {blockers.length > 0 && (
         <ul className="list-disc space-y-1 pl-5 text-sm text-amber-900">
@@ -87,6 +95,7 @@ function Handoff({ c }: { c: CaseDetail }) {
 /** The CoverMyMeds reference, from the audit trail's hand-off action (it outlives the click). */
 function HandoffReference({ caseId }: { caseId: string }) {
   const audit = useAudit(caseId);
+  const userName = useUserName();
   // The latest submission: the first hand-off, or a resubmission after the insurer pended it.
   const handoff = audit.data?.human_actions
     .filter((a) => a.action === "approve_handoff" || a.action === "resubmit")
@@ -96,7 +105,7 @@ function HandoffReference({ caseId }: { caseId: string }) {
   const verb = handoff?.action === "resubmit" ? "Resubmitted" : "Handed off";
   return (
     <p className="flex items-center gap-2 text-sm text-emerald-800">
-      <CheckCircle2 className="size-4" aria-hidden /> {verb} by {handoff?.actor}. CoverMyMeds reference {reference}
+      <CheckCircle2 className="size-4" aria-hidden /> {verb} by {userName(handoff?.actor)}. CoverMyMeds reference {reference}
     </p>
   );
 }
@@ -230,9 +239,9 @@ function RegimenChange({ c }: { c: CaseDetail }) {
       {!preset && scenarios.data && <Muted className="block text-xs">No prepared regimen change for this patient.</Muted>}
       {change.data && (
         <p className="text-sm">
-          Regimen change sent. New case{" "}
+          Regimen change sent.{" "}
           <a className="text-primary underline" href={href.case(change.data.case_id)}>
-            {change.data.case_id}
+            Open the new case
           </a>
         </p>
       )}
@@ -242,7 +251,7 @@ function RegimenChange({ c }: { c: CaseDetail }) {
 }
 
 const NOTES: Partial<Record<CaseDetail["status"], string>> = {
-  NEW: "Waiting for the worker to pick this case up.",
+  NEW: "Waiting for the background service to start checking this case.",
   CHECKING: "The assistant is checking the chart and the policy.",
   NO_PA_REQUIRED: "No drug on this order needs PA under this plan. Nothing to send.",
   NOT_MET: "The criteria aren't met. A note for the care team, with alternatives, is in the Outbox.",

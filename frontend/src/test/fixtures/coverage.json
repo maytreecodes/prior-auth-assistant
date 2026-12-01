@@ -2,6 +2,7 @@
   {
     "payer_id": "aetna",
     "plan_id": "aetna-commercial",
+    "plan_name": "Aetna Commercial",
     "drug_id": "pembrolizumab",
     "document_id": "aetna-cpb-0890",
     "title": "CPB 0890",

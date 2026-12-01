@@ -13,6 +13,7 @@ from tests.workflow.conftest import Harness, Verdict, order, unsigned_criteria_d
 
 DRAFT = json.dumps({"subject": "Request", "body": "Please send the pending result."})
 NOTE = json.dumps({"subject": "Criteria not met", "body": "Reasons and alternatives."})
+DROPPED_NOTE = "the AI answered a rule that isn't on the reviewed list; that answer was ignored"
 STAGE = ("dx-nsclc", "stage[0].summary.text")
 HISTOLOGY = ("dx-nsclc", "extension[0].valueCodeableConcept.text")
 DRIVERS = [(m, "valueCodeableConcept.text") for m in ("egfr", "alk", "ros1", "ret")]
@@ -140,7 +141,7 @@ def test_g7_policy_silent_no_invented_line_of_therapy_criterion() -> None:
     result, h = _run("g7-policy-silent", {"criterion_eval": [verdicts(spec)]})
     bev = _drug(result, "bevacizumab")
     assert "line-of-therapy" not in {r.criterion_id for r in bev.results}  # dropped (FR-5)
-    assert any("line-of-therapy" in n for n in bev.notes)
+    assert DROPPED_NOTE in bev.notes  # Task 24 AC11: plain note; the id goes to the log
     assert result.status == "READY_FOR_REVIEW"
 
 
@@ -226,7 +227,7 @@ def test_criteria_not_reviewed_and_demo_switch_off_goes_to_human_review(tmp_path
     )
     result = run_case(h.deps(), "case-demo-1", EhrOrderEvent.model_validate(order("demo-1")))
     assert result.status == "NEEDS_HUMAN_REVIEW"
-    assert any("not yet reviewed" in r for r in result.reasons)
+    assert any("haven't been reviewed by a person yet" in r for r in result.reasons)
     assert h.llm.calls == []
 
 
@@ -315,7 +316,8 @@ def test_an_invented_criterion_id_is_dropped_noted_and_logged() -> None:
         result, _ = _run("demo-1", {"criterion_eval": [verdicts(spec)]})
     pembro = _drug(result, "pembrolizumab")
     assert "II.Z-invented" not in {r.criterion_id for r in pembro.results}
-    assert any("II.Z-invented" in n for n in pembro.notes)
+    assert DROPPED_NOTE in pembro.notes  # Task 24 AC11: plain note, no criterion id
+    assert not any("II.Z-invented" in n for n in pembro.notes)
     assert any(
         e["event"] == "invented_criterion_dropped" and e["criterion_id"] == "II.Z-invented"
         for e in logs

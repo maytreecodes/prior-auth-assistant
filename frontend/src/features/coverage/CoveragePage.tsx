@@ -5,7 +5,12 @@ import { useCoverage } from "@/api/queries";
 import type { CoverageRow } from "@/api/types";
 import { EmptyState, ErrorAlert, Muted, ToneBadge } from "@/components/common";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { payerName } from "@/lib/format";
+import { inWords, payerName } from "@/lib/format";
+
+const CRITERIA_STATES: Record<string, string> = {
+  refused_unreviewed: "not used until reviewed",
+  active_unreviewed_demo: "used in the demo only",
+};
 
 function Review({ row }: { row: CoverageRow }) {
   if (row.reviewed_by && row.reviewed_on) {
@@ -15,7 +20,8 @@ function Review({ row }: { row: CoverageRow }) {
       </ToneBadge>
     );
   }
-  return <ToneBadge tone="warning">Not reviewed{row.criteria_status ? ` (${row.criteria_status.replace(/_/g, " ")})` : ""}</ToneBadge>;
+  const state = row.criteria_status && (CRITERIA_STATES[row.criteria_status] ?? inWords(row.criteria_status));
+  return <ToneBadge tone="warning">Not reviewed{state ? ` (${state})` : ""}</ToneBadge>;
 }
 
 export function CoveragePage() {
@@ -34,7 +40,7 @@ export function CoveragePage() {
       ) : coverage.isPending ? (
         <Muted>Loading…</Muted>
       ) : coverage.data.length === 0 ? (
-        <EmptyState title="No coverage yet">Run the registry sync (scripts/sync_registry.py) to load the policy documents.</EmptyState>
+        <EmptyState title="No coverage yet">The policy documents haven't been loaded yet. Ask your administrator to load them.</EmptyState>
       ) : (
         <div className="rounded-lg border bg-card">
           <Table>
@@ -53,11 +59,11 @@ export function CoveragePage() {
               {coverage.data.map((row) => (
                 <TableRow key={`${row.plan_id}-${row.drug_id}`} aria-label={`${row.plan_id} ${row.drug_id}`}>
                   <TableCell>{payerName(row.payer_id)}</TableCell>
-                  <TableCell className="font-mono text-xs">{row.plan_id}</TableCell>
+                  <TableCell className="text-xs">{row.plan_name ?? row.plan_id}</TableCell>
                   <TableCell>{row.drug_id}</TableCell>
                   <TableCell className="whitespace-normal">
                     <a href={/^https?:\/\//.test(row.url) ? row.url : undefined} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
-                      {row.title} <ExternalLink className="size-3" aria-hidden />
+                      {row.title ?? "Insurer document"} <ExternalLink className="size-3" aria-hidden />
                     </a>
                     {row.document_status !== "current" && (
                       <ToneBadge tone="danger" className="ml-2">

@@ -279,7 +279,13 @@ def _insert_drugs(conn: Connection, result: CaseRunResult) -> None:
 def load_case(engine: Engine, case_id: str) -> dict[str, Any]:
     with engine.connect() as conn:
         case = (
-            conn.execute(text("SELECT * FROM cases WHERE id = :id"), {"id": case_id})
+            conn.execute(
+                text(
+                    "SELECT c.*, pl.name AS plan_name FROM cases c"
+                    " LEFT JOIN plans pl ON pl.id = c.plan_id WHERE c.id = :id"
+                ),
+                {"id": case_id},
+            )
             .mappings()
             .one()
         )
@@ -305,13 +311,15 @@ def list_cases(engine: Engine, status: str | None = None) -> list[dict[str, Any]
     with engine.connect() as conn:
         rows = conn.execute(
             text(
-                "SELECT c.id, c.status, c.payer, c.plan_id, c.confidence_level,"
-                " c.confidence_score, c.used_unreviewed_criteria, c.created_at, c.updated_at,"
+                "SELECT c.id, c.status, c.payer, c.plan_id, pl.name AS plan_name,"
+                " c.confidence_level, c.confidence_score, c.used_unreviewed_criteria,"
+                " c.created_at, c.updated_at,"
                 " COALESCE(array_agg(d.product ORDER BY d.id) FILTER (WHERE d.id IS NOT NULL),"
                 " '{}') AS products"
                 " FROM cases c LEFT JOIN case_drugs d ON d.case_id = c.id"
+                " LEFT JOIN plans pl ON pl.id = c.plan_id"
                 " WHERE (CAST(:status AS text) IS NULL OR c.status = :status)"
-                " GROUP BY c.id ORDER BY c.created_at DESC, c.id"
+                " GROUP BY c.id, pl.name ORDER BY c.created_at DESC, c.id"
             ),
             {"status": status},
         ).mappings()
@@ -374,8 +382,8 @@ def coverage_matrix(engine: Engine) -> list[dict[str, Any]]:
     with engine.connect() as conn:
         rows = conn.execute(
             text(
-                "SELECT p.payer_id, pc.plan_id, pc.drug_id, d.id AS document_id, d.title,"
-                " d.version,"
+                "SELECT p.payer_id, pc.plan_id, p.name AS plan_name, pc.drug_id,"
+                " d.id AS document_id, NULLIF(d.title, d.id) AS title, d.version,"
                 " d.url, d.retrieved, d.status AS document_status, cs.status AS criteria_status,"
                 " cs.reviewed_by, cs.reviewed_on"
                 " FROM policy_coverage pc"
@@ -408,3 +416,17 @@ def close_case(engine: Engine, case_id: str, current: CaseStatus, reason: str) -
             text("UPDATE cases SET reasons = CAST(:r AS jsonb) WHERE id = :id"),
             {"r": json.dumps([reason]), "id": case_id},
         )
+
+
+def plan_names(engine: Engine) -> dict[str, str]:
+    """Plan ID → the registry's display name (Task 24)."""
+    with engine.connect() as conn:
+        return {r.id: r.name for r in conn.execute(text("SELECT id, name FROM plans"))}
+
+
+def document_titles(engine: Engine) -> dict[str, str]:
+    """Policy document ID → its title (Task 24). The registry sync stores the ID as the title when
+    the source register has no entry; that isn't a title, so it's left out."""
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT id, NULLIF(title, id) AS title FROM policy_documents"))
+        return {r.id: r.title for r in rows if r.title}
