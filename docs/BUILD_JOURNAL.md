@@ -1003,3 +1003,23 @@ Advisories taken: (C) the "ID as title" rule is now one `NULLIF` in both queries
 **Claude proposed, Maitri changed/rejected:** none.
 **Verification:** `main` holds both Task 24 commits (de68bf0, 68af60d).
 **Production note:** the background worker must be restarted to pick up the new note and halt wording; cases created before the merge keep their old text until rerun.
+
+### 2026-12-01 02:39 UTC — 04-testing — Review-queue walkthrough: Maitri's decisions
+**Maitri asked/decided:** "Ask me one by one everything that is left in review queue with selectable options". She answered 30 questions; every answer is in `docs/REVIEW_QUEUE.md` (Resolved, 2026-12-01). She also asked where the hand-off packet is and what it looks like. Claude explained that it is saved in `submissions` and shown on no screen; she chose to add a "Sent packet" view.
+**Claude did:**
+- Rewrote the top of `docs/REVIEW_QUEUE.md`: open items only (her `.env` check, the README fresh-clone test, the to-do list, phase 04). All answers went under Resolved.
+- Added proposed Tasks 25–35 to the end of `docs/03-tasks.md`. None is approved to build yet.
+- Updated `docs/02-design.md` to match the build, as she approved: no checkpointer (D3, §3, §11, §15), the actual graph nodes (§7), drift as a plain function, the README reset instead of `reset_demo.py`, seeds for demo 5 and G6, four endpoints added to §12, and the Task 1 helper packages.
+- `docs/beginners-guide.md` now recommends `npm.cmd`. `docs/05-production-readiness.md` records the speed decision.
+**Claude proposed, Maitri changed/rejected:** she went with Claude's recommended option on most questions. She differed on these:
+- the activity log: "Leave separate"
+- evals: "Keep NIM only"
+- G10: "Decide PA for the known drugs"
+- Tasks 18 and 20: "Neither for now"
+- the small-fixes list: she left out shared eval reason codes
+- the could-items: "None for now"
+- the reviewer follow-ups: she picked 2 of 4
+
+Claude's check of her `.env` was denied by the permission classifier; it's left to her (open item 1).
+**Verification:** docs only; no code or tests changed.
+**Production note:** the slow-case tail (over 2 minutes on free models) is a production item.

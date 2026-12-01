@@ -4,8 +4,8 @@ This guide is for someone who is new to Python, React, RAG and LLMs, and who has
 
 If a word is new, look it up in the [glossary](#13-glossary) at the end.
 
-> **First, one PowerShell setting.** On a new Windows machine, PowerShell may refuse to run `npm`, `npx` and `.\scripts\check.ps1` with the error *"running scripts is disabled on this system"*. You have two options (your choice; it's a security setting):
-> - **Change nothing:** type `npm.cmd` instead of `npm`, `npx.cmd` instead of `npx`, and run the checks with `powershell -ExecutionPolicy Bypass -File .\scripts\check.ps1`.
+> **First, one PowerShell setting.** On a new Windows machine, PowerShell may refuse to run `npm`, `npx` and `.\scripts\check.ps1` with the error *"running scripts is disabled on this system"*. You have two options; the project recommends the first (Maitri's choice, 2026-12-01):
+> - **Recommended, change nothing:** type `npm.cmd` instead of `npm`, `npx.cmd` instead of `npx`, and run the checks with `powershell -ExecutionPolicy Bypass -File .\scripts\check.ps1`.
 > - **Allow local scripts for your user only:** `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. This lets scripts on your own disk run, while scripts downloaded from the internet still need a signature. It doesn't affect other users. Undo it with `Set-ExecutionPolicy -Scope CurrentUser Undefined`.
 
 ---

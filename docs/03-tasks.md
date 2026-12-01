@@ -1206,3 +1206,51 @@ Maitri asked to put these on the to-do list ("Can you add this and speed cascade
   - **Rule C:** Unknown, parse failure or low confidence
 - **Behind a config switch, off by default.** Adopted only if a live golden run matches or beats the thinking-on scores.
 - **Size:** about 2–3 h plus one live golden run.
+
+## To do: from the review-queue walkthrough (added 2026-12-01)
+
+Maitri answered every open REVIEW_QUEUE item on 2026-12-01 ("Ask me one by one everything that is left in review queue"). These are the items she chose to add. None is approved to build yet: each becomes a full task (ACs, tests first, reviewer, tech-lead, its own PR) when she says go. The numbering continues after Task 24; Task 20 is in PR #35.
+
+### Proposed Task 25: show the sent packet
+- **Why:** the hand-off packet (what CoverMyMeds would receive) is saved in `submissions` but no screen shows it. Maitri: "I didn't see the packet at all… where is the packet, what does it look like?"
+- **Proposal:** after hand-off, the case page shows a readable "Sent packet" summary: drugs, rules with their status, and their policy and chart quotes. The raw JSON goes in the developer area (the Order & chart tab). A read-only endpoint `GET /cases/{id}/packet` serves it.
+
+### Proposed Task 26: conflicting evidence forces Unknown (golden G08)
+- **Why:** with two disagreeing EGFR results, the AI can still mark the drivers rule met. The case reaches human review anyway, through conflict detection.
+- **Proposal:** a rule whose evidence includes a conflicting biomarker is set to Unknown by code, with a plain reason. G08's expectation is updated to match.
+
+### Proposed Task 27: product rules only for the ordered product (G05, G07, G14)
+- **Why:** on a Mvasi order, every "preferred product" rule that mentions Mvasi shows as met, including rules written about Avastin, Jobevne, Vegzelma and Zirabev.
+- **Proposal:** show and evaluate only the rule for the ordered product. Update the golden expectations.
+
+### Proposed Task 28: decide PA for supported drugs when one code is unsupported (G10)
+- **Why:** today one unsupported code (e.g. nivolumab) stops the case before any PA decision. Maitri chose "Decide PA for the known drugs".
+- **Proposal:** still decide "PA needed?" for the supported drugs and show them. The case still goes to human review because of the unsupported drug. Update G10's expectation.
+
+### Proposed Task 29: a missing attestation is "Information missing" (G03)
+- **Why:** Maitri chose "Information missing" over "Not met" when the chart lacks a statement the policy asks for. Asking for the statement is the more useful next step.
+- **Proposal:** change G03's expectation. If the code or prompt reads absence as "not met" for attestation rules, adjust that rule and rerun the golden set.
+
+### Proposed Task 30: custom order, filter patients by insurer (REVIEW_QUEUE 2c)
+- **Proposal:** in the Simulate dialog's custom order, pick an insurer first, then only its patients are listed. No fake coverage data.
+
+### Proposed Task 31: `GET /simulation/regimens` (REVIEW_QUEUE 2d)
+- **Proposal:** a read-only endpoint built from `config/payers.yaml` (supported drugs and demo regimens). The dialog uses it in place of its hard-coded list. Design §12 already lists it.
+
+### Proposed Task 32: save the model's reason for every Unknown (REVIEW_QUEUE 2m)
+- **Why:** G05 failed once with an Unknown whose reason wasn't saved, so nobody could tell why.
+
+### Proposed Task 33: small fixes (REVIEW_QUEUE 2i, 2g, 2l, 2h)
+- The care-team note for a non-preferred drug names the preferred one (e.g. Mvasi). Today it says only "consider the insurer's preferred product".
+- A model timeout is labelled "the model couldn't be reached", not "parse failure".
+- Refused actions (hand-off, resubmit, decision, resolve) and drift steps write log lines with the case ID and a reason code.
+- A startup log line when recorded-LLM mode is on, so it can't be left on by accident.
+
+### Proposed Task 34: code-structure cleanup (REVIEW_QUEUE 2l)
+- Move business rules from `app/workflow/` to `app/domain/`: the FDA stand-in adjustment, product rules decided by code, "text in no chunk → Unknown", case confidence, "PA needed but no criteria → review", and "plan changed → drift".
+- Move raw SQL from `api/simulation.py` and `workflow/drift_check.py` into `app/db/`.
+- Give `drug_id` one meaning. No behaviour change, and all tests stay green.
+
+### Proposed Task 35: policy ingest and version checks (REVIEW_QUEUE item 2)
+- Rejoin words split across PDF lines ("treat-" / "ment") before chunking, then re-ingest.
+- Warn when a citation's document version differs from the version its criteria file was reviewed against (`policy_version`).
