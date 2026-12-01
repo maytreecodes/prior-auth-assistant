@@ -59,8 +59,14 @@ export function outcomeLabel(outcome: string): string {
   return outcome in STATUS_LABEL ? STATUS_LABEL[outcome as CaseStatus] : outcome.replace(/_/g, " ").toLowerCase();
 }
 
-// Display names, as in config/payers.yaml (known gap: not served by the API yet).
-const PAYERS: Record<string, string> = { aetna: "Aetna", uhc: "UnitedHealthcare", cms: "Medicare (CMS)" };
+// Display names, as in config/payers.yaml (known gap: not served by the API yet). Cigna isn't
+// supported there; a synthetic patient has it, to test an unsupported insurer.
+const PAYERS: Record<string, string> = {
+  aetna: "Aetna",
+  uhc: "UnitedHealthcare",
+  cms: "Medicare (CMS)",
+  cigna: "Cigna",
+};
 export const payerName = (id: string | null) => (id ? (PAYERS[id] ?? id) : "—");
 
 const RECIPIENTS: Record<string, string> = {

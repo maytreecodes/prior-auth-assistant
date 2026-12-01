@@ -1,6 +1,6 @@
 // Task 24 on the Coverage page and the Simulate EHR order dialog: plan names (AC5), plain links to
 // a case (AC4), no developer instructions (AC10), and scenarios named in words (AC13).
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { copy, reply } from "@/test/api-mock";
@@ -109,6 +109,21 @@ describe("AC13: the dialog names scenarios in words, never by ID", () => {
     return screen.findAllByRole("option");
   }
 
+  /** Task 30: the patient list opens only once an insurer is chosen. */
+  async function chooseInsurer(dialog: HTMLElement, name: string) {
+    await userEvent.click(await within(dialog).findByRole("combobox", { name: "Insurer" }));
+    await userEvent.click(await screen.findByRole("option", { name }));
+  }
+
+  async function insurerNames(dialog: HTMLElement) {
+    const insurer = within(dialog).getByRole("combobox", { name: "Insurer" });
+    await waitFor(() => expect(insurer).toBeEnabled());
+    await userEvent.click(insurer);
+    const names = (await screen.findAllByRole("option")).map((o) => o.textContent ?? "");
+    await userEvent.keyboard("{Escape}");
+    return names;
+  }
+
   it("test_ac13_each_demo_card_shows_demo_case_n", async () => {
     const { dialog } = await openDialog();
     expect(demos.length).toBe(5);
@@ -122,8 +137,12 @@ describe("AC13: the dialog names scenarios in words, never by ID", () => {
 
   it("test_ac13_patient_list_names_each_scenario_in_words", async () => {
     const { dialog } = await openDialog();
-    const options = await openPatientList(dialog);
-    const names = options.map((o) => o.textContent ?? "");
+    const names: string[] = [];
+    for (const insurer of await insurerNames(dialog)) {
+      await chooseInsurer(dialog, insurer);
+      names.push(...(await openPatientList(dialog)).map((o) => o.textContent ?? ""));
+      await userEvent.keyboard("{Escape}");
+    }
     expect(names).toHaveLength(scenarios.length);
     expect(names.some((n) => n.includes("Demo case 1"))).toBe(true);
     expect(names.some((n) => n.includes("Test case G14"))).toBe(true);
@@ -133,6 +152,7 @@ describe("AC13: the dialog names scenarios in words, never by ID", () => {
 
   it("test_ac13_choosing_a_patient_shows_its_name_not_its_id", async () => {
     const { dialog } = await openDialog();
+    await chooseInsurer(dialog, "UnitedHealthcare");
     await openPatientList(dialog);
     await userEvent.click(screen.getByRole("option", { name: /Test case G14/ }));
     const trigger = within(dialog).getByRole("combobox", { name: "Patient (synthetic)" });
@@ -145,8 +165,12 @@ describe("AC13: the dialog names scenarios in words, never by ID", () => {
     await within(dialog).findByText(demos[0]!.title);
     const closed = visibleText(dialog);
     for (const id of ids) expect(closed).not.toContain(id);
-    await openPatientList(dialog);
-    const withList = visibleText(document.body);
-    for (const id of ids) expect(withList, `${id} visible with the patient list open`).not.toContain(id);
+    for (const insurer of await insurerNames(dialog)) {
+      await chooseInsurer(dialog, insurer);
+      await openPatientList(dialog);
+      const withList = visibleText(document.body);
+      for (const id of ids) expect(withList, `${id} visible with the ${insurer} patient list open`).not.toContain(id);
+      await userEvent.keyboard("{Escape}");
+    }
   });
 });

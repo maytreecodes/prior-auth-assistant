@@ -1127,3 +1127,23 @@ Claude's check of her `.env` was denied by the permission classifier; it's left 
 
 All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories, both applied: the sources.md remark goes in the table note, not the title cell; and Task 26 gets a `conflicting_results` log line.
 **Production note:** none (docs only).
+
+### 2026-12-01 04:44 UTC — 04-testing — Task 30: custom order, choose the insurer first (parallel builder)
+**Maitri asked/decided:** "Go" on the handoff plan, with Task 30 built by a parallel builder in its own worktree (`feat/35-insurer-filter`). On the Cigna patient (G09, an unsupported insurer, missing from AC1's list) she chose **"Show as "Cigna""** in a popup. AC1 now carries a note crediting her.
+**Claude did:**
+- `test-author` wrote the red tests first in the worktree and they were staged: `frontend/src/features/shell/InsurerFilter.test.tsx`. Red run: 22 failed (no Insurer select; the help text).
+- A general-purpose builder agent wrote the code in the worktree:
+  - `SimulateOrderDialog.tsx`: an Insurer select, a patient list filtered to the chosen insurer, Randomise that respects the insurer, and the AC6 help text
+  - `cigna: "Cigna"` added to the shared `payerName` map
+  - the three Task 24 AC13 tests in `PlainLabels.test.tsx` and the e2e smoke step now choose an insurer first, with every assertion kept
+- Main-session Claude, after review:
+  - added `cigna` to the payer-ID sweep
+  - an insurer or patient that is gone after a refetch now counts as not chosen
+  - layout: Insurer and Patient share a row and Regimen gets its own, so the longest regimen name fits
+  - screenshots in `docs/screenshots/task-30/`
+**Claude proposed, Maitri changed/rejected:** Claude's proposals, not yet confirmed by Maitri: dropping "· <insurer>" from the patient label, and the two-row layout.
+**Verification:**
+- frontend 324 passed; eslint and tsc clean; e2e 8/8, rerun after the layout change
+- `reviewer`: no code defects. It required recording the Cigna decision in the spec, which is done. Its suggestions applied: add `cigna` to the sweep; handle a stale insurer; mention in the PR that the Cigna name is shared.
+- `tech-lead`: CHANGES REQUIRED, with 3 required findings, all in the PR text: no screenshot, the shared Cigna name not mentioned, and placeholders left in. All 3 fixed. Re-check: APPROVE. Its advisory (Send must depend on a patient still in the list) was applied.
+**Production note:** no backend change. The regimens are still hard-coded until Task 31.
