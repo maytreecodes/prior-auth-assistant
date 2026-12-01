@@ -1315,3 +1315,20 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - `tech-lead`: CHANGES REQUIRED, with 2 required findings: (1) the prefix list in two places and two scripts ignoring the config; (2) the PR text. Both fixed, plus advisories (clearer names, typed helper, audit label). Re-check: the code passes; the PR description was fixed as asked. It agreed to commit and push with the PR marked "Don't merge yet".
 - **Stopped** under the "When stuck" rule: changing AC1 and its tests is Maitri's decision. It is urgent item 1 in REVIEW_QUEUE, with options; Claude recommends "drop the hyphen only when the joined word appears unhyphenated elsewhere in the document".
 **Production note:** until the rule is decided, the dev database's policy text contains the damaged words. Task 34 waits for this and for all PRs to merge.
+
+### 2026-12-01 08:25 UTC — 04-testing — Correction: real times of tonight's task entries, and the session audit
+**Maitri asked/decided:** nothing new (she is asleep). This entry corrects the record; past entries aren't rewritten.
+**Claude did:**
+- The `tech-lead` session audit found that the times in tonight's journal headings were Claude's estimates, not the real times; some are later than the commits that contain them. The real commit times (UTC) are:
+  - Task 31 (`80ccafb`): 05:22, not 06:10
+  - Task 28 (`be35f2f`): 06:01, not 06:20
+  - Task 29 (`624d258`): 06:19, not 07:00
+  - Task 32 (`493c952`): 06:25, not 07:30
+  - Task 33 (`9b3b865`): 07:00, not 08:30
+  - Task 35 (`4c18d2d`, on #57): 07:57, not 08:15
+
+  From now on, headings use the real UTC time.
+- Docs fixed on this branch (#56), as the audit required: the review queue (the final merge order; the urgent Task 35 item, so `main` shows it after #50–#56 merge; the dev database is at 0008 and how to downgrade), the README status, and the demo script for case 3 (attestation is "Information missing"; the note names Mvasi).
+**Claude proposed, Maitri changed/rejected:** none.
+**Verification:** `tech-lead` session audit: CHANGES REQUIRED, with 6 required findings. 1–5 are fixed here. 6 (design-doc entries for Task 35) goes with the #57 rework, after Maitri decides the split-word rule. The audit re-ran the checks at the top branch: backend 1579, frontend 374, ruff, mypy, eslint and tsc clean. It found no secrets and no PHI in the new log lines; the stacking is linear. Its advisory items (duplicated lookups and strings, rules still in `app/workflow/`, a stale Task 34 AC1 item) are listed for Task 34 in REVIEW_QUEUE.
+**Production note:** none.
