@@ -1254,3 +1254,7 @@ Maitri answered every open REVIEW_QUEUE item on 2026-12-01 ("Ask me one by one e
 ### Proposed Task 35: policy ingest and version checks (REVIEW_QUEUE item 2)
 - Rejoin words split across PDF lines ("treat-" / "ment") before chunking, then re-ingest.
 - Warn when a citation's document version differs from the version its criteria file was reviewed against (`policy_version`).
+
+### Proposed Task 36: fingerprint policy web pages by their text (README fresh-clone test)
+- **Why:** on a fresh clone (2026-12-01), the two Aetna HTML pages never downloaded byte-identical. Aetna embeds an anti-bot script with a random path, while the policy text stays the same. The registry sync's SHA-256 of the whole file then refuses them, so a colleague's setup stops there. Maitri chose "Fingerprint the page text".
+- **Proposal:** for HTML documents, the registry hashes the readable policy text (scripts and styles removed, whitespace normalised), not the raw file. PDFs and XML keep the whole-file hash. Update the hashes in `data/sources.md`, re-run the sync and confirm a fresh download matches. A real policy edit still fails the check.
