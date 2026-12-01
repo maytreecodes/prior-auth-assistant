@@ -36,7 +36,8 @@ const caseRef = (caseId: string) => `Ref ${caseId.replace(/^case-/, "").toUpperC
 
 async function sendDemoOrder(page: Page, scenario: string): Promise<string> {
   const dialog = await openSimulator(page);
-  await dialog.getByRole("button", { name: `Simulation: send order for ${scenario}` }).click();
+  const name = scenario.replace(/^demo-(\d+)$/, "Demo case $1"); // the card's accessible name (Task 24 AC13)
+  await dialog.getByRole("button", { name: `Simulation: send order for ${name}` }).click();
   const caseId = await sentCaseId(dialog);
   await page.keyboard.press("Escape");
   return caseId;
@@ -96,7 +97,7 @@ test("AC2: a case shows its policy citations, chart evidence and the plan-in-pro
 test("AC3: approval is blocked until the NCCN box is ticked on a UHC stand-in case", async ({ page }) => {
   const dialog = await openSimulator(page);
   await dialog.getByRole("combobox", { name: "Patient (synthetic)" }).click();
-  await page.getByRole("option", { name: /g14-uhc-mvasi/ }).click();
+  await page.getByRole("option", { name: /Test case G14/ }).click(); // Task 24 AC13: named in words
   await dialog.getByRole("combobox", { name: "Regimen" }).click();
   await page.getByRole("option", { name: "FOLFOX + Mvasi" }).click();
   await dialog.getByRole("button", { name: /send custom order/i }).click();

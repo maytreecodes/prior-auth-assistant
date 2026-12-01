@@ -1,5 +1,5 @@
 // Task 24 on the Coverage page and the Simulate EHR order dialog: plan names (AC5), plain links to
-// a case (AC4), and no developer instructions (AC10).
+// a case (AC4), no developer instructions (AC10), and scenarios named in words (AC13).
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -97,5 +97,56 @@ describe("AC10: the dialog doesn't name golden cases or the build version", () =
     const text = visibleText(dialog);
     expect(text).not.toMatch(/\bG13\b|golden case/i);
     expect(text).not.toMatch(/\bv1\b/);
+  });
+});
+
+describe("AC13: the dialog names scenarios in words, never by ID", () => {
+  const ids = scenarios.map((s) => s.id);
+  const demos = scenarios.filter((s) => s.id.startsWith("demo-"));
+
+  async function openPatientList(dialog: HTMLElement) {
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "Patient (synthetic)" }));
+    return screen.findAllByRole("option");
+  }
+
+  it("test_ac13_each_demo_card_shows_demo_case_n", async () => {
+    const { dialog } = await openDialog();
+    expect(demos.length).toBe(5);
+    for (const s of demos) {
+      const card = cardOf(within(dialog).getByText(s.title));
+      const n = s.id.replace("demo-", "");
+      expect(visibleText(card)).toContain(`Demo case ${n}`);
+      expect(visibleText(card)).not.toContain(s.id);
+    }
+  });
+
+  it("test_ac13_patient_list_names_each_scenario_in_words", async () => {
+    const { dialog } = await openDialog();
+    const options = await openPatientList(dialog);
+    const names = options.map((o) => o.textContent ?? "");
+    expect(names).toHaveLength(scenarios.length);
+    expect(names.some((n) => n.includes("Demo case 1"))).toBe(true);
+    expect(names.some((n) => n.includes("Test case G14"))).toBe(true);
+    expect(names.some((n) => n.includes("Spare patient 1"))).toBe(true);
+    for (const name of names) for (const id of ids) expect(name).not.toContain(id);
+  });
+
+  it("test_ac13_choosing_a_patient_shows_its_name_not_its_id", async () => {
+    const { dialog } = await openDialog();
+    await openPatientList(dialog);
+    await userEvent.click(screen.getByRole("option", { name: /Test case G14/ }));
+    const trigger = within(dialog).getByRole("combobox", { name: "Patient (synthetic)" });
+    expect(visibleText(trigger)).toContain("Test case G14");
+    expect(visibleText(trigger)).not.toContain("g14-uhc-mvasi");
+  });
+
+  it("test_edge_ac13_no_scenario_id_is_visible_in_the_open_dialog", async () => {
+    const { dialog } = await openDialog();
+    await within(dialog).findByText(demos[0]!.title);
+    const closed = visibleText(dialog);
+    for (const id of ids) expect(closed).not.toContain(id);
+    await openPatientList(dialog);
+    const withList = visibleText(document.body);
+    for (const id of ids) expect(withList, `${id} visible with the patient list open`).not.toContain(id);
   });
 });

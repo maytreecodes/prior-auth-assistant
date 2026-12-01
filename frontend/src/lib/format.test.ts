@@ -1,7 +1,8 @@
 // Task 24: plain words for the codes the API returns (case reference, drug role, agent step,
-// people's actions, Outbox kind, why a citation wasn't verified). Pure functions.
+// people's actions, Outbox kind, why a citation wasn't verified, scenario name). Pure functions.
 import { describe, expect, it } from "vitest";
-import { actionLabel, caseRef, outboxKindLabel, roleLabel, stepLabel, verificationReason } from "@/lib/format";
+import { actionLabel, caseRef, outboxKindLabel, roleLabel, scenarioName, stepLabel, verificationReason } from "@/lib/format";
+import scenarios from "@/test/fixtures/scenarios.json";
 
 describe("AC4: caseRef is the case ID without 'case-', in upper case", () => {
   it("test_ac4_case_id_becomes_its_short_reference", () => {
@@ -149,5 +150,53 @@ describe("AC7: verificationReason explains why a citation wasn't verified", () =
 
   it.each([null, ""])("test_edge_missing_note_is_the_citation_couldnt_be_checked: %s", (note) => {
     expect(verificationReason(note)).toBe(OTHER);
+  });
+});
+
+describe("AC13: scenarioName names a Simulate EHR order scenario in words", () => {
+  it.each([
+    ["demo-1", "Demo case 1"],
+    ["demo-5", "Demo case 5"],
+    ["demo-12", "Demo case 12"],
+  ])("test_ac13_demo_scenario_is_demo_case_n: %s", (id, name) => {
+    expect(scenarioName(id)).toBe(name);
+  });
+
+  it.each([
+    ["g14-uhc-mvasi", "Test case G14"],
+    ["g6-keytruda-to-qlex", "Test case G6"],
+    ["g9-unsupported-payer", "Test case G9"],
+    ["g10-unsupported-drug", "Test case G10"],
+  ])("test_ac13_golden_scenario_is_test_case_gn: %s", (id, name) => {
+    expect(scenarioName(id)).toBe(name);
+  });
+
+  it.each([
+    ["spare-1", "Spare patient 1"],
+    ["spare-2", "Spare patient 2"],
+  ])("test_ac13_spare_scenario_is_spare_patient_n: %s", (id, name) => {
+    expect(scenarioName(id)).toBe(name);
+  });
+
+  it.each([
+    ["custom-patient-x", /^custom patient x$/i],
+    ["golden-thing", /^golden thing$/i],
+    ["demo-x", /^demo x$/i],
+    ["spare-", /^spare\s*$/i],
+  ])("test_ac13_other_id_is_its_words_without_dashes: %s", (id, name) => {
+    expect(scenarioName(id)).toMatch(name);
+    expect(scenarioName(id)).not.toContain("-");
+  });
+
+  it("test_edge_ac13_every_fixture_scenario_gets_a_name_without_its_id", () => {
+    for (const s of scenarios) {
+      const name = scenarioName(s.id);
+      expect(name).not.toContain(s.id);
+      expect(name).not.toContain("-");
+    }
+  });
+
+  it("test_edge_ac13_empty_id_gives_an_empty_name", () => {
+    expect(scenarioName("")).toBe("");
   });
 });

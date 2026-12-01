@@ -87,6 +87,18 @@ export function when(iso: string | null): string {
 /** A code in words: "refused_unreviewed" → "refused unreviewed". */
 export const inWords = (code: string) => code.replace(/_/g, " ");
 
+/** A Simulate EHR order scenario in words (Task 24 AC13): "demo-1" → "Demo case 1",
+ * "g14-uhc-mvasi" → "Test case G14", "spare-1" → "Spare patient 1", else the ID without dashes. */
+export function scenarioName(id: string): string {
+  const demo = /^demo-(\d+)$/.exec(id);
+  if (demo) return `Demo case ${demo[1]}`;
+  const golden = /^g(\d+)-/.exec(id);
+  if (golden) return `Test case G${golden[1]}`;
+  const spare = /^spare-(\d+)$/.exec(id);
+  if (spare) return `Spare patient ${spare[1]}`;
+  return id.replace(/-/g, " ");
+}
+
 /** The short case reference people can quote (Task 24): the ID without "case-", in upper case. */
 export const caseRef = (id: string) => id.replace(/^case-/, "").toUpperCase();
 

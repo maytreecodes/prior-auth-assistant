@@ -2,7 +2,11 @@
 criteria file name, policy document ID or patient ID in them. The raw error goes to a structured
 log line that carries the case ID and no patient details.
 
-Halt reasons for an unsupported insurer/plan or drug code are unchanged (Task 23 tests cover them).
+Task 24 AC12 (added 2026-12-01): the halt reasons for an unsupported insurer/plan and for a plan
+with no PA list carry no payer or plan ID; those IDs go to a log line with the case ID. The
+unsupported drug code reason keeps its HCPCS codes.
+Task 24 AC14 (added 2026-12-01): the drug notes no longer name the drug; the header adds
+"<product>: " once.
 Stored notes of old cases are not migrated; these tests cover new runs only.
 """
 
@@ -17,7 +21,14 @@ from structlog.testing import capture_logs
 
 from app.adapters.criteria.file_store import FileCriteriaStore
 from app.adapters.llm.fake import FakeLlm
-from app.domain.criteria import CriteriaError
+from app.adapters.pa_requirements import DEFAULT_DIR as PA_LISTS_DIR
+from app.adapters.pa_requirements import FilePaRequirements
+from app.domain.criteria import (
+    AmbiguousIndication,
+    CriteriaError,
+    IncompleteReview,
+    NoMatchingIndication,
+)
 from app.ports.chart import UnsupportedCoverage
 from app.workflow.deps import WorkflowDeps
 from app.workflow.events import EhrOrderEvent
@@ -36,10 +47,14 @@ from tests.workflow.test_workflow import DEMO1_MET, DROPPED_NOTE, STAGE
 CASE_ID = "case-plain-notes"
 PEMBRO_FILE = "aetna-cpb-0890--pembrolizumab.yaml"
 
-NO_POLICY = "no policy for this plan covers Keytruda"
-NO_RULES = "no reviewed rules are on file for Keytruda"
-INTEGRITY = "Keytruda's rules file failed its integrity check"
-UNREVIEWED = "Keytruda's rules haven't been reviewed by a person yet"
+# Task 24 AC14: the notes no longer name the drug (the drug card and the header label do).
+NO_POLICY = "no policy for this plan covers this drug"
+NO_RULES = "no reviewed rules are on file"
+INTEGRITY = "the rules file failed its integrity check"
+UNREVIEWED = "the rules haven't been reviewed by a person yet"
+INCOMPLETE = "the rules review is incomplete: it needs both a reviewer and a date"
+NO_MATCH = "none of the uses the policy covers matches this patient"
+AMBIGUOUS = "more than one use the policy covers could match; a person must choose"
 NO_CHART = "the patient's chart couldn't be found"
 DROPPED = DROPPED_NOTE
 
@@ -97,7 +112,7 @@ def _no_patient_in_logs(logs: Sequence[MutableMapping[str, Any]], patient_id: st
 # ---- no policy covers the drug for this plan ----------------------------------------------
 
 
-def test_ac11_no_covering_policy_note_names_the_product_not_the_plan_or_drug_id() -> None:
+def test_ac11_ac14_no_covering_policy_note_has_no_plan_or_drug_id_and_no_product() -> None:
     base = _deps()
     coverage = tuple(
         c
@@ -239,12 +254,179 @@ def test_ac11_dropped_extra_result_note_is_plain_and_the_id_goes_to_the_log() ->
     assert result.status == "READY_FOR_REVIEW"
 
 
-# ---- unchanged: unsupported insurer/plan and drug code halt reasons -----------------------
+# ---- AC12: plain halt reasons for the patient's insurance ---------------------------------
+
+UNSUPPORTED_PLAN = "this patient's insurance plan isn't supported yet"
+NO_PA_LIST = "there's no list yet of which drugs need PA under this plan"
 
 
-def test_ac11_unsupported_insurer_halt_reason_is_unchanged() -> None:
+def _logged_ids(logs: Sequence[MutableMapping[str, Any]], *ids: str) -> bool:
+    """One log line for this case carries every given ID as a field value."""
+    return any(e.get("case_id") == CASE_ID and all(i in e.values() for i in ids) for e in logs)
+
+
+def _assert_no_insurance_ids(result: CaseRunResult, *ids: str) -> None:
+    for text in [*result.reasons, result.transitions[-1].reason]:
+        for internal in ids:
+            assert internal not in text, f"{internal!r} in {text!r}"
+
+
+def test_ac12_unsupported_insurer_halt_reason_is_plain() -> None:
     result = _run(_deps({}), "g9-unsupported-payer")
-    assert result.reasons == ["unsupported insurer/plan: cigna / cigna-commercial"]
+    assert result.status == "NEEDS_HUMAN_REVIEW"
+    assert result.reasons == [UNSUPPORTED_PLAN]
+    assert result.transitions[-1].reason == UNSUPPORTED_PLAN
+
+
+def test_edge_ac12_unsupported_insurer_reason_has_no_ids_and_the_log_line_carries_them() -> None:
+    with capture_logs() as logs:
+        result = _run(_deps({}), "g9-unsupported-payer")
+    _assert_no_insurance_ids(result, "cigna", "cigna-commercial")
+    assert _logged_ids(logs, "cigna", "cigna-commercial"), "payer and plan IDs logged for the case"
+    _no_patient_in_logs(logs, patient("g9-unsupported-payer"))
+
+
+def _pa_lists_without(tmp_path: Path, plan_id: str) -> FilePaRequirements:
+    directory = tmp_path / "pa-requirements"
+    shutil.copytree(PA_LISTS_DIR, directory)
+    (directory / f"{plan_id}.yaml").unlink()
+    return FilePaRequirements(directory)
+
+
+def test_ac12_plan_with_no_pa_list_halt_reason_is_plain(tmp_path: Path) -> None:
+    deps = dataclasses.replace(_deps({}), pa_lists=_pa_lists_without(tmp_path, "aetna-commercial"))
+    result = _run(deps)
+    assert result.status == "NEEDS_HUMAN_REVIEW"
+    assert result.reasons == [NO_PA_LIST]
+    assert result.transitions[-1].reason == NO_PA_LIST
+
+
+def test_edge_ac12_no_pa_list_reason_has_no_ids_and_the_log_line_carries_them(
+    tmp_path: Path,
+) -> None:
+    deps = dataclasses.replace(_deps({}), pa_lists=_pa_lists_without(tmp_path, "aetna-commercial"))
+    with capture_logs() as logs:
+        result = _run(deps)
+    _assert_no_insurance_ids(result, "aetna", "aetna-commercial")
+    assert _logged_ids(logs, "aetna", "aetna-commercial"), "payer and plan IDs logged for the case"
+    _no_patient_in_logs(logs, patient("demo-1"))
+
+
+def test_review_pa_list_refused_by_the_sync_says_so_and_logs_why() -> None:
+    """Reviewer finding (main-session test): a list that exists but failed the registry sync
+    isn't "no list yet"; the log line keeps the cause."""
+    deps = dataclasses.replace(
+        _deps({}), pa_lists=FilePaRequirements(PA_LISTS_DIR, active_plans=())
+    )
+    with capture_logs() as logs:
+        result = _run(deps)
+    assert result.reasons == ["this plan's PA list hasn't passed its checks yet"]
+    _assert_no_insurance_ids(result, "aetna", "aetna-commercial")
+    assert any(e.get("case_id") == CASE_ID and e.get("error") == "PaListNotActive" for e in logs)
+    _no_patient_in_logs(logs, patient("demo-1"))
+
+
+def test_edge_ac12_same_unsupported_insurer_event_twice_gives_the_same_plain_reason() -> None:
+    deps = _deps({})
+    first, second = _run(deps, "g9-unsupported-payer"), _run(deps, "g9-unsupported-payer")
+    assert first.reasons == second.reasons == [UNSUPPORTED_PLAN]
+
+
+def test_ac12_unsupported_drug_halt_reason_keeps_its_hcpcs_codes() -> None:
+    result = _run(_deps({}), "g10-unsupported-drug")
+    assert len(result.reasons) == 1
+    assert result.reasons[0].startswith("unsupported drug code(s):")
+    assert "J9299" in result.reasons[0]
+
+
+# ---- AC14: notes don't repeat the drug name -----------------------------------------------
+
+
+class _RaisingCriteria:
+    """A criteria store whose rules for every drug can't be used, for the given reason."""
+
+    def __init__(self, error: CriteriaError) -> None:
+        self._error = error
+
+    def load(self, document_id: str, drug_id: str) -> object:
+        raise self._error
+
+
+@pytest.mark.parametrize(
+    ("error", "note"),
+    [
+        (IncompleteReview("aetna-cpb-0890: needs both reviewed_by and reviewed_on"), INCOMPLETE),
+        (NoMatchingIndication("aetna-cpb-0890: no indication matches this case"), NO_MATCH),
+        (AmbiguousIndication("aetna-cpb-0890: two indications match"), AMBIGUOUS),
+    ],
+    ids=["incomplete-review", "no-matching-indication", "ambiguous-indication"],
+)
+def test_ac14_other_criteria_notes_do_not_name_the_drug(error: CriteriaError, note: str) -> None:
+    deps = dataclasses.replace(_deps(), criteria=_RaisingCriteria(error))
+    with capture_logs() as logs:
+        result = _run(deps)
+    keytruda = _keytruda(result)
+    assert keytruda.outcome == "NEEDS_HUMAN_REVIEW"
+    assert keytruda.notes == [note]
+    assert result.reasons == [f"Keytruda: {note}"]
+    _assert_no_internal_ids(keytruda.notes + result.reasons)
+    assert _logged(logs, str(error))
+
+
+def test_ac14_header_line_reads_product_then_the_plain_note(tmp_path: Path) -> None:
+    criteria = unsigned_criteria_dir(tmp_path / "criteria")
+    result = _run(_deps(demo=False, criteria_dir=criteria))
+    assert result.reasons == ["Keytruda: the rules haven't been reviewed by a person yet"]
+
+
+def _header_cases(tmp_path: Path) -> list[CaseRunResult]:
+    base = _deps()
+    coverage = tuple(
+        c
+        for c in base.catalog.coverage
+        if not (c.plan == "aetna-commercial" and c.drug == "pembrolizumab")
+    )
+    no_policy = dataclasses.replace(
+        base, catalog=base.catalog.model_copy(update={"coverage": coverage})
+    )
+    integrity = dataclasses.replace(
+        _deps(),
+        criteria=FileCriteriaStore(CRITERIA_DIR, demo_allow_unreviewed=True, approved_hashes={}),
+    )
+    return [
+        _run(no_policy),
+        _run(_deps(criteria_dir=_criteria_dir_without(tmp_path / "a", PEMBRO_FILE))),
+        _run(integrity),
+        _run(_deps(demo=False, criteria_dir=unsigned_criteria_dir(tmp_path / "b" / "criteria"))),
+        *(
+            _run(dataclasses.replace(_deps(), criteria=_RaisingCriteria(e)))
+            for e in (IncompleteReview("x"), NoMatchingIndication("x"), AmbiguousIndication("x"))
+        ),
+    ]
+
+
+def test_edge_ac14_no_header_reason_contains_the_product_twice(tmp_path: Path) -> None:
+    results = _header_cases(tmp_path)
+    reasons = [r for result in results for r in result.reasons]
+    assert len(reasons) == 7, reasons
+    for reason in reasons:
+        assert reason.startswith("Keytruda: "), reason
+        assert reason.count("Keytruda") == 1, reason
+    for result in results:
+        for note in _keytruda(result).notes:
+            assert "Keytruda" not in note, note
+
+
+def test_edge_ac14_backbone_and_target_notes_on_one_case_each_name_their_drug_once(
+    tmp_path: Path,
+) -> None:
+    criteria = unsigned_criteria_dir(tmp_path / "criteria")
+    result = _run(_deps(demo=False, criteria_dir=criteria), "g15-branded-backbone")
+    assert result.reasons, "g15 with unreviewed rules blocks on both drugs"
+    for reason in result.reasons:
+        product, _, note = reason.partition(": ")
+        assert product in {"Pemfexy", "Keytruda"}, reason
+        assert product not in note, reason
 
 
 def test_ac11_unsupported_drug_halt_reason_is_unchanged() -> None:

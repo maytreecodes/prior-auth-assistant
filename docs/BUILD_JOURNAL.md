@@ -974,3 +974,25 @@ Advisories taken: (C) the "ID as title" rule is now one `NULLIF` in both queries
 **Claude proposed, Maitri changed/rejected:** the new wording is listed in REVIEW_QUEUE 2u for Maitri.
 **Verification:** backend 1178 passed; ruff, ruff format and mypy clean. Frontend 254 passed; lint and typecheck clean. The e2e run earlier was 8/8; there's no e2e change since.
 **Production note:** a real eligibility adapter must set a PHI-free `reason` on `UnsupportedCoverage`.
+
+### 2026-12-01 01:57 UTC — 04-testing — Task 24 AC12–14: remaining IDs, no repeated drug name
+**Maitri asked/decided:** on PR #42, "yes fix the remaining IDs and drop the repeated drug name", then "ok go ahead" on Claude's proposed wording.
+**Claude did:**
+- Added AC12–14 to Task 24 in `docs/03-tasks.md`: plain halt reasons, scenario names in the Simulate dialog, and drug notes that no longer name the drug.
+- **Red:** `test-author` updated `test_plain_notes.py`, `test_case_reasons.py`, `format.test.ts`, `shell/PlainLabels.test.tsx`, and the e2e locator for the G14 patient option. Backend: 20 failed, 1169 passed. Frontend: 19 failed, 52 passed in the two files. Every failure was old wording or the missing `scenarioName`. Staged before any code was written.
+- **Green:**
+  - `graph.py`: the unsupported-plan and no-PA-list halts are now plain sentences. The payer and plan IDs go to the `unsupported_plan` / `no_pa_list` log lines.
+  - `evaluate.py`: the notes drop the product name, including the fallback note.
+  - `format.ts`: new `scenarioName`, used in `SimulateOrderDialog.tsx`.
+- My first `scenarioName` lost its regex backslashes in a scripted edit, so 12 tests failed. Fixed by a direct edit.
+**Claude proposed, Maitri changed/rejected:** the AC12–14 wording is Claude's proposal; Maitri said "ok go ahead". One addition is still open, the "checks" reason (REVIEW_QUEUE 2u).
+**Subagent findings:**
+- `test-author`: the fallback note "…'s rules couldn't be used" also dropped the product, for consistency. The no-PA-list log line now carries the payer too.
+- `reviewer`: no blockers.
+  - (1) **should-fix, fixed:** a PA list that exists but failed the registry sync (`PaListNotActive`) was told "no list yet", and its cause was logged nowhere. It now says "this plan's PA list hasn't passed its checks yet", and the log line carries the error type and detail. 1 main-session test was added.
+  - (2) **Fixed:** this journal entry was missing.
+  - (3) **Fixed:** the demo card buttons' screen-reader names still said "send order for demo-1"; they now use the scenario name. The e2e helper's locator was adapted to match (a name change only).
+  - **Not changed:** (4) an unregistered plan still falls back to its ID, as AC5 says. (5) Dates here are UTC, as in the rest of the journal.
+- `tech-lead`: APPROVE. Advisories taken: the PR wording about the reverted rename, a Simulate dialog screenshot (`04-simulate-dialog.png`), and a duplicate `noqa` removed in `graph.py`.
+**Verification:** backend 1190 passed; ruff, ruff format and mypy clean. Frontend 273 passed; lint and typecheck clean. `npm run e2e` 8/8.
+**Production note:** none beyond the earlier Task 24 entries.

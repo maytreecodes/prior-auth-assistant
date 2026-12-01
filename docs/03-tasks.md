@@ -1142,9 +1142,35 @@ Each item below becomes its own task, with its own test list and PR, if it is st
 
     The raw exception goes to a structured log line (no PHI).
 
+*AC12–14 added 2026-12-01 at Maitri's request on PR #42: "yes fix the remaining IDs and drop the repeated drug name". The wording is Claude's proposal.*
+
+12. **Plain halt reasons.** A case stopped for its insurance shows no payer or plan ID:
+    - an unsupported insurer or plan → "this patient's insurance plan isn't supported yet"
+    - a plan with no PA list → "there's no list yet of which drugs need PA under this plan"
+
+    The payer and plan IDs go to a structured log line with the case ID (no PHI). The unsupported drug code reason keeps its HCPCS codes, since a coordinator uses those.
+13. **Scenario names.** The Simulate EHR order dialog names scenarios in words, never by ID, both on the cards and in the custom-order patient list:
+    - `demo-N` → "Demo case N"
+    - `gN-…` → "Test case GN"
+    - `spare-N` → "Spare patient N"
+    - any other ID → its words without dashes
+14. **No repeated drug name.** The drug notes from AC11 no longer name the drug, because the drug card and the header's "<product>: " label already do:
+    - "no policy for this plan covers this drug"
+    - "no reviewed rules are on file"
+    - "the rules file failed its integrity check"
+    - "the rules haven't been reviewed by a person yet"
+    - "the rules review is incomplete: it needs both a reviewer and a date"
+    - "none of the uses the policy covers matches this patient"
+    - "more than one use the policy covers could match; a person must choose"
+
+    A header line then reads e.g. "Keytruda: the rules haven't been reviewed by a person yet".
+
 **Test cases** (frontend: Vitest with the recorded fixtures; backend: API tests against the test database, workflow tests with `FakeLlm`):
 - each AC above
 - edge cases:
+  - AC12: neither halt reason contains the payer or plan ID, and the log line for the case carries them
+  - AC13: no scenario ID is visible anywhere in the open dialog
+  - AC14: no header reason contains the product name twice
   - a chart citation whose resource isn't in the chart → "Patient chart"
   - a DocumentReference with no type or date → "Clinical document"
   - a Patient with no `official` name → the first name entry; with no name at all → "Synthetic patient"

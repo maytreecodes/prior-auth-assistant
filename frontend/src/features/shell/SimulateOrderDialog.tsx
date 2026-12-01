@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { payerName } from "@/lib/format";
+import { payerName, scenarioName } from "@/lib/format";
 import { href } from "@/lib/route";
 
 // Supported regimens for a custom order (public HCPCS codes; data/catalog has the full list).
@@ -24,7 +24,7 @@ function ScenarioCard({ scenario, onSend, busy }: { scenario: Scenario; onSend: 
   return (
     <li className="flex items-start justify-between gap-3 rounded-md border bg-card p-3">
       <div className="min-w-0 space-y-1">
-        <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{scenario.id}</div>
+        <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{scenarioName(scenario.id)}</div>
         <div className="text-sm font-medium">{scenario.title}</div>
         <Muted className="text-xs">
           {payerName(scenario.payer)} · {scenario.plan_name ?? scenario.plan}
@@ -37,7 +37,7 @@ function ScenarioCard({ scenario, onSend, busy }: { scenario: Scenario; onSend: 
           </div>
         )}
       </div>
-      <SimulationButton size="sm" onClick={onSend} disabled={busy} aria-label={`Simulation: send order for ${scenario.id}`}>
+      <SimulationButton size="sm" onClick={onSend} disabled={busy} aria-label={`Simulation: send order for ${scenarioName(scenario.id)}`}>
         Send order
       </SimulationButton>
     </li>
@@ -73,7 +73,7 @@ function CustomOrder({ scenarios, onSend, busy }: { scenarios: Scenario[]; onSen
             <SelectContent>
               {scenarios.map((s) => (
                 <SelectItem key={s.id} value={s.patient_id}>
-                  {s.id} · {payerName(s.payer)}
+                  {scenarioName(s.id)} · {payerName(s.payer)}
                 </SelectItem>
               ))}
             </SelectContent>

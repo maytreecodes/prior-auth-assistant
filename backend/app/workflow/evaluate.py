@@ -321,24 +321,22 @@ def _adjust_stand_in(v: VerifiedResult) -> VerifiedResult:
     )
 
 
-def _criteria_error_note(exc: CriteriaError, product: str) -> str:
-    """Task 24 AC11: why a drug's rules can't be used, in plain words with no file or policy ID.
-    The raw error goes to a log line."""
+def _criteria_error_note(exc: CriteriaError) -> str:
+    """Task 24 AC11/AC14: why a drug's rules can't be used, in plain words with no file or policy
+    ID and no drug name (the drug card and the header label name it). The raw error is logged."""
     if isinstance(exc, CriteriaNotFound):
-        return f"no reviewed rules are on file for {product}"
+        return "no reviewed rules are on file"
     if isinstance(exc, InvalidCriteria):
-        return f"{product}'s rules file failed its integrity check"
+        return "the rules file failed its integrity check"
     if isinstance(exc, UnreviewedCriteria):
-        return f"{product}'s rules haven't been reviewed by a person yet"
+        return "the rules haven't been reviewed by a person yet"
     if isinstance(exc, IncompleteReview):
-        return f"{product}'s rules review is incomplete: it needs both a reviewer and a date"
+        return "the rules review is incomplete: it needs both a reviewer and a date"
     if isinstance(exc, NoMatchingIndication):
-        return f"none of the uses the policy covers for {product} matches this patient"
+        return "none of the uses the policy covers matches this patient"
     if isinstance(exc, AmbiguousIndication):
-        return (
-            f"more than one use the policy covers for {product} could match; a person must choose"
-        )
-    return f"{product}'s rules couldn't be used"
+        return "more than one use the policy covers could match; a person must choose"
+    return "the rules couldn't be used"
 
 
 def evaluate_target_drug(
@@ -355,14 +353,14 @@ def evaluate_target_drug(
     doc = deps.catalog.covering_document(plan_id, drug.drug_id)
     if doc is None:
         result.outcome = "NEEDS_HUMAN_REVIEW"
-        result.notes.append(f"no policy for this plan covers {drug.product}")
+        result.notes.append("no policy for this plan covers this drug")
         return
     try:
         loaded = deps.criteria.load(doc, drug.drug_id)
         indication = select_indication(loaded.criteria, case_facts(bundle, regimen, drug.drug_id))
     except CriteriaError as exc:
         result.outcome = "NEEDS_HUMAN_REVIEW"
-        result.notes.append(_criteria_error_note(exc, drug.product))
+        result.notes.append(_criteria_error_note(exc))
         log.warning("criteria_unusable", case_id=case_id, error=type(exc).__name__, detail=str(exc))
         return
     criteria = loaded.criteria

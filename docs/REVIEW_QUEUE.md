@@ -23,9 +23,8 @@ What needs Maitri's review or decision. Claude updates this after every build ta
      - rule text missing from the policy → "the rule's text wasn't found in the policy"
      - FDA label → "the FDA label doesn't support this use"
      - a failed careful re-check still says "the citation couldn't be checked", as the task's tests require
-   - **Still on screen, not covered by the task:** scenario IDs in the Simulate dialog (e.g. "G14-UHC-MVASI"), and IDs in two case halt reasons: "unsupported insurer/plan: cigna / cigna-commercial" and "no PA requirement list for plan '…'". Fix them, or leave them?
+   - **Done 2026-12-01 (AC12–14, "yes fix the remaining IDs and drop the repeated drug name"):** scenario names, plain halt reasons, and no repeated drug name. One addition is mine: a PA list that exists but failed the registry's checks now says "this plan's PA list hasn't passed its checks yet", instead of "no list yet".
    - **Coverage that can't be read** now halts with "the patient's insurance coverage couldn't be read" (the old text started with the patient ID).
-   - **Repeated drug name in the header:** a blocker reads "Keytruda: Keytruda's rules haven't been reviewed by a person yet", because the task wording puts the drug in the note and Task 23 adds it as a label. Option: drop it from the note.
    - Old cases keep their old note text; rerun a case to refresh it.
 2r. **Task 22 Order & chart tab (PR for `feat/24-order-and-chart`, added 2026-11-30): three small build choices, yours to keep or change.**
    - The patient's age is counted to today, not to the order date.
