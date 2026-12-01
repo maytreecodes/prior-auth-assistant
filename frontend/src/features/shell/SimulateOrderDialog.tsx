@@ -2,7 +2,7 @@
 // The backend builds a real EHR order event and posts it through the production event path.
 import { CheckCircle2, Shuffle } from "lucide-react";
 import { useState } from "react";
-import { useResendEvent, useScenarios, useSimulateOrder } from "@/api/queries";
+import { useRegimens, useResendEvent, useScenarios, useSimulateOrder } from "@/api/queries";
 import type { Scenario, SimulatedOrder } from "@/api/types";
 import { ErrorAlert, Muted, SimulationButton } from "@/components/common";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -11,14 +11,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { payerName, scenarioName } from "@/lib/format";
 import { href } from "@/lib/route";
-
-// Supported regimens for a custom order (public HCPCS codes; data/catalog has the full list).
-const REGIMENS = [
-  { name: "Carboplatin + pemetrexed + Keytruda", codes: ["J9045", "J9305", "J9271"] },
-  { name: "Keytruda alone", codes: ["J9271"] },
-  { name: "FOLFOX + Mvasi", codes: ["J9263", "J0640", "J9190", "Q5107"] },
-  { name: "FOLFIRI + Mvasi", codes: ["J9206", "J0640", "J9190", "Q5107"] },
-];
 
 function ScenarioCard({ scenario, onSend, busy }: { scenario: Scenario; onSend: () => void; busy: boolean }) {
   return (
@@ -54,6 +46,9 @@ function CustomOrder({ scenarios, onSend, busy }: { scenarios: Scenario[]; onSen
   const [insurer, setInsurer] = useState<string>("");
   const [patient, setPatient] = useState<string>("");
   const [regimen, setRegimen] = useState<string>("");
+  // Supported regimens come from config (GET /simulation/regimens, Task 31).
+  const served = useRegimens();
+  const regimens = served.data ?? [];
   const insurers = insurersOf(scenarios);
   // An insurer no longer in a refetched list counts as not chosen.
   const current = insurers.includes(insurer) ? insurer : "";
@@ -66,13 +61,13 @@ function CustomOrder({ scenarios, onSend, busy }: { scenarios: Scenario[]; onSen
   const randomise = () => {
     const i = current || pick(insurers);
     const s = pick(scenarios.filter((x) => x.payer === i));
-    const r = pick(REGIMENS);
+    const r = pick(regimens);
     if (!i || !s || !r) return;
     setInsurer(i);
     setPatient(s.patient_id);
     setRegimen(r.name);
   };
-  const codes = REGIMENS.find((r) => r.name === regimen)?.codes;
+  const codes = regimens.find((r) => r.name === regimen)?.codes;
   return (
     <section aria-labelledby="custom-order" className="space-y-3">
       <h3 id="custom-order" className="text-sm font-semibold">
@@ -116,20 +111,22 @@ function CustomOrder({ scenarios, onSend, busy }: { scenarios: Scenario[]; onSen
         </div>
         <div className="space-y-1 sm:col-span-2">
           <Label htmlFor="custom-regimen">Regimen</Label>
-          <Select value={regimen} onValueChange={setRegimen}>
+          <Select value={regimen} onValueChange={setRegimen} disabled={regimens.length === 0}>
             <SelectTrigger id="custom-regimen" className="w-full">
               <SelectValue placeholder="Choose a regimen" />
             </SelectTrigger>
             <SelectContent>
-              {REGIMENS.map((r) => (
+              {regimens.map((r) => (
                 <SelectItem key={r.name} value={r.name}>
                   {r.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          {served.data?.length === 0 && <Muted className="block text-xs">No regimens are set up in config/payers.yaml.</Muted>}
         </div>
       </div>
+      {served.error && <ErrorAlert title="Couldn't load the regimens" error={served.error} />}
       <div className="flex gap-2">
         <SimulationButton size="sm" onClick={randomise}>
           <Shuffle aria-hidden /> Randomise

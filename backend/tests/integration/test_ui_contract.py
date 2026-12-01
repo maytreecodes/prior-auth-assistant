@@ -120,5 +120,6 @@ def test_reference_fixtures_match_the_api(client: TestClient, engine: Engine) ->
     seed_coverage_row(engine)
     _check("coverage", _ok(client, "/registry/coverage"))
     _check("scenarios", _ok(client, "/simulation/scenarios"))
+    _check("regimens", _ok(client, "/simulation/regimens"))
     _check("users", _ok(client, "/users"))
     _check("health", _ok(client, "/health"))

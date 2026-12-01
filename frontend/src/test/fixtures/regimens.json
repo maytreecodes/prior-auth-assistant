@@ -1,0 +1,36 @@
+[
+  {
+    "name": "Carboplatin + pemetrexed + Keytruda",
+    "codes": ["J9045", "J9305", "J9271"],
+    "products": [
+      { "hcpcs": "J9045", "name": "carboplatin" },
+      { "hcpcs": "J9305", "name": "pemetrexed" },
+      { "hcpcs": "J9271", "name": "Keytruda" }
+    ]
+  },
+  {
+    "name": "Keytruda alone",
+    "codes": ["J9271"],
+    "products": [{ "hcpcs": "J9271", "name": "Keytruda" }]
+  },
+  {
+    "name": "FOLFOX + Mvasi",
+    "codes": ["J9263", "J0640", "J9190", "Q5107"],
+    "products": [
+      { "hcpcs": "J9263", "name": "oxaliplatin" },
+      { "hcpcs": "J0640", "name": "leucovorin" },
+      { "hcpcs": "J9190", "name": "fluorouracil" },
+      { "hcpcs": "Q5107", "name": "Mvasi" }
+    ]
+  },
+  {
+    "name": "FOLFIRI + Mvasi",
+    "codes": ["J9206", "J0640", "J9190", "Q5107"],
+    "products": [
+      { "hcpcs": "J9206", "name": "irinotecan" },
+      { "hcpcs": "J0640", "name": "leucovorin" },
+      { "hcpcs": "J9190", "name": "fluorouracil" },
+      { "hcpcs": "Q5107", "name": "Mvasi" }
+    ]
+  }
+]

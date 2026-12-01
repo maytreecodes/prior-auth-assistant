@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 
 from app.adapters.chart.mock import DEFAULT_BUILD_DIR, MockChart
-from app.api.deps import EngineDep, UserDep
+from app.api.deps import CatalogDep, EngineDep, UserDep
 from app.db.case_store import accept_event, plan_names
 from app.db.seeds import load_seed_file
 from app.logging_setup import get_logger
@@ -87,6 +87,32 @@ def scenarios(engine: EngineDep) -> list[dict[str, Any]]:
         for case_id, entry in _index().items()
     ]
     return sorted(items, key=lambda s: (not is_demo_case(s["id"]), s["id"]))
+
+
+class RegimenProduct(BaseModel):
+    hcpcs: str
+    name: str
+
+
+class RegimenOut(BaseModel):
+    name: str
+    codes: list[str]
+    products: list[RegimenProduct]
+
+
+@router.get("/regimens")
+def regimens(catalog: CatalogDep) -> list[RegimenOut]:
+    """The custom-order regimens from `config/payers.yaml`, in config order. Each code is a
+    catalog product (checked when the catalog loads), so every one has a product name."""
+    products = {p.hcpcs: p for d in catalog.drugs for p in d.products}
+    return [
+        RegimenOut(
+            name=r.name,
+            codes=list(r.codes),
+            products=[RegimenProduct(hcpcs=c, name=products[c].name) for c in r.codes],
+        )
+        for r in catalog.regimens
+    ]
 
 
 def order_from_bundle(bundle: dict[str, Any]) -> tuple[OrderedItem, ...]:

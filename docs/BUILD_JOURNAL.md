@@ -1168,3 +1168,24 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - `reviewer`: no code defects. It required recording the Cigna decision in the spec, which is done. Its suggestions applied: add `cigna` to the sweep; handle a stale insurer; mention in the PR that the Cigna name is shared.
 - `tech-lead`: CHANGES REQUIRED, with 3 required findings, all in the PR text: no screenshot, the shared Cigna name not mentioned, and placeholders left in. All 3 fixed. Re-check: APPROVE. Its advisory (Send must depend on a patient still in the list) was applied.
 **Production note:** no backend change. The regimens are still hard-coded until Task 31.
+
+### 2026-12-01 06:10 UTC — 04-testing — Task 31: custom-order regimens from config (parallel builder)
+**Maitri asked/decided:** "complete all pending tasks overnight". The spec's "Add the endpoint" choice is hers. The branch is stacked on Task 30 (#50), because she chose "Stack instead" for overnight merges.
+**Claude did:**
+- `test-author` wrote the red tests first in the worktree and they were staged:
+  - files: `tests/registry/test_catalog_regimens.py`, `tests/integration/test_regimens_api.py`, `frontend/src/api/useRegimens.test.tsx`, `frontend/src/features/shell/RegimensFromConfig.test.tsx`, the `regimens.json` fixture, a default regimens mock in `render.tsx`, and awaitable handlers in `api-mock.ts`
+  - red run: 40 tests; 39 failed, and 1 (the regimen order) passed as a guard
+- A general-purpose builder agent wrote the code:
+  - `regimens:` in `config/payers.yaml`
+  - `Regimen` and `_check_regimens` in `app/registry/catalog.py`
+  - the catalog loaded at API startup (`app.state.catalog`, `CatalogDep`)
+  - `GET /simulation/regimens`
+  - the `useRegimens` hook and the dialog changes, with the hard-coded list removed
+  - design §12, and one added check in `test_ui_contract.py`
+- Main-session Claude, after review: regimen names are stripped of spaces; the product-code set has a clear name; design §11 and §12 now mention regimens and the restart needed after editing them.
+**Claude proposed, Maitri changed/rejected:** none yet (Maitri is away).
+**Verification:**
+- backend 1310 passed; frontend 345 passed; ruff, mypy, eslint and tsc clean; e2e 8/8
+- `reviewer`: no required findings. Applied: name stripping, and the two design wording fixes. Not applied: with no regimens, Randomise no longer picks an insurer and patient. Send is impossible either way.
+- `tech-lead`: APPROVE, no required findings. Applied: name the product-code set; drop "branch 37" from the PR; add `main.py` to "Where to focus". Not applied: reusing `product_for_code`, because it returns an optional and would need narrowing.
+**Production note:** the API reads the catalog once at startup; the worker reads it per job.
