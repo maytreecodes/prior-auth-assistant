@@ -131,6 +131,11 @@ That's all. Continue with "Running the app" below.
 ## Repo guide
 
 - [docs/](docs/): phase docs, the [build journal](docs/BUILD_JOURNAL.md) (who decided and built what), and [production readiness](docs/05-production-readiness.md)
+- [architecture-diagrams/](architecture-diagrams/): the architecture diagrams, one SVG each. Pink is an AI model call, grey is code, green is a person, blue is stored data, and each diagram has its own legend.
+  - [01-system-architecture.svg](architecture-diagrams/01-system-architecture.svg): the processes, the LangGraph workflow, the ports and adapters, and which parts are AI
+  - [02-user-journey.svg](architecture-diagrams/02-user-journey.svg): the PA coordinator's path from the oncologist's order to the insurer's decision, including drift
+  - [03-model-proposes-code-decides.svg](architecture-diagrams/03-model-proposes-code-decides.svg): how one rule's AI answer is checked by code before it is believed
+  - [04-policy-knowledge-pipeline.svg](architecture-diagrams/04-policy-knowledge-pipeline.svg): how policies become signed-off rules and searchable text, and what is used when a case runs
 - [data/sources.md](data/sources.md): every public source with its URL, retrieval date and hash. The files are in `data/policies/` (gitignored).
 - [.claude/agents/](.claude/agents/): the subagents: `test-author` (writes failing tests first), `reviewer` (reviews each task), `tech-lead` (quality gate), `policy-analyst` (extracts criteria), `criteria-checker` (prepares Maitri's criteria review) and `evaluator` (test report, phase 04)
 - [evals/golden/](evals/golden/): the golden cases G01–G15 and their expected outcomes; results of live runs are in [evals/results/](evals/results/)

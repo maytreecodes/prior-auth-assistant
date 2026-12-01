@@ -1,0 +1,360 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -48 1660 1313" width="1660" height="1313" role="img" aria-label="System architecture. A React UI talks to a FastAPI process, which writes events, cases and jobs to Postgres. A separate worker claims jobs and runs a LangGraph workflow of nine nodes. Only two nodes call an AI model, through one LLM port with three providers. Everything else is deterministic code. Build-time scripts and reviewed files feed the database.">
+<style>
+text{font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+rect{rx:6px}
+.h{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.tb{font-size:12px;font-weight:600}
+.t{font-size:11px}
+.ts{font-size:10px}
+.tm,.tn{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace;font-weight:500}
+.tm{font-size:10.5px} .tn{font-size:11px}
+.proc{stroke-width:1.5} .code{stroke-width:1.2} .ai{stroke-width:1.8} .human{stroke-width:1.8}
+.mock{stroke-width:1.2;stroke-dasharray:5 3} .store{stroke-width:1.2} .storebox{stroke-width:1.8}
+.lg{stroke-width:2.5} .zoom{stroke-width:1.2;stroke-dasharray:3 3}
+.pill{stroke-width:2;rx:20px}
+.e,.e2,.ln,.dash{stroke-width:1.4;fill:none}
+.e{marker-end:url(#ar)} .e2{marker-end:url(#ar);marker-start:url(#ar)}
+.dash{stroke-dasharray:5 4}
+
+.bg{fill:#ffffff}
+text{fill:#17202e}
+.ts{fill:#55627a}
+.proc{fill:#f3f5f8;stroke:#c5ccd8}
+.code{fill:#e9edf3;stroke:#6b7a93}
+.ai{fill:#f8e1f1;stroke:#b0308f}
+.human{fill:#dcf3ea;stroke:#1d8a6b}
+.mock{fill:#ffffff;stroke:#55627a}
+.store{fill:#e2ebfb;stroke:#3767c4}
+.storebox{fill:#ffffff;stroke:#3767c4}
+.lg{fill:#fdf5e6;stroke:#c96f06}
+.zoom{fill:#ffffff;stroke:#b0308f}
+.pill{fill:#ffffff;stroke:#17202e}
+.lgt{fill:#c96f06} .ait{fill:#b0308f}
+.e,.e2,.ln,.dash{stroke:#55627a}
+.arh{fill:#55627a}
+@media (prefers-color-scheme: dark){
+.bg{fill:#181e28}
+text{fill:#e6eaf1}
+.ts{fill:#9aa6ba}
+.proc{fill:#10141b;stroke:#364052}
+.code{fill:#232b38;stroke:#7d8ba3}
+.ai{fill:#3a1c33;stroke:#e877c9}
+.human{fill:#15332b;stroke:#4cc3a0}
+.mock{fill:#181e28;stroke:#9aa6ba}
+.store{fill:#1a2a47;stroke:#6f9bf0}
+.storebox{fill:#181e28;stroke:#6f9bf0}
+.lg{fill:#261d10;stroke:#f0a13a}
+.zoom{fill:#181e28;stroke:#e877c9}
+.pill{fill:#181e28;stroke:#e6eaf1}
+.lgt{fill:#f0a13a} .ait{fill:#e877c9}
+.e,.e2,.ln,.dash{stroke:#9aa6ba}
+.arh{fill:#9aa6ba}
+}</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arh" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="bg" x="0" y="-48" width="1660" height="1313" style="rx:0"/>
+<g>
+<text class="h" x="20" y="-23">Legend</text>
+<rect class="ai" x="90" y="-35" width="24" height="16"/><text class="tb" x="122" y="-23">AI model call</text>
+<rect class="code" x="230" y="-35" width="24" height="16"/><text class="tb" x="262" y="-23">Deterministic code</text>
+<rect class="human" x="400" y="-35" width="24" height="16"/><text class="tb" x="432" y="-23">A person decides</text>
+<rect class="mock" x="560" y="-35" width="24" height="16"/><text class="tb" x="592" y="-23">Mock: real system in production</text>
+<rect class="store" x="815" y="-35" width="24" height="16"/><text class="tb" x="847" y="-23">Data store: database tables, files</text>
+<rect class="lg" x="1090" y="-35" width="24" height="16"/><text class="tb" x="1122" y="-23">LangGraph boundary</text>
+<rect class="proc" x="1265" y="-35" width="24" height="16"/><text class="tb" x="1297" y="-23">Process or group</text>
+<rect class="zoom" x="1425" y="-35" width="24" height="16"/><text class="tb" x="1457" y="-23">Zoom-in of one node</text>
+</g>
+<text class="h" x="20" y="24">Runtime: three processes and one database</text>
+
+<!-- people and sources -->
+<rect class="human" x="20" y="40" width="230" height="50"/>
+<text class="tb" x="32" y="61">PA coordinator</text>
+<text class="ts" x="32" y="77">approves every hand-off</text>
+<path class="e" d="M135 90V120"/>
+
+<rect class="mock" x="350" y="40" width="340" height="50"/>
+<text class="tb" x="362" y="61">EHR order / regimen-change event</text>
+<text class="ts" x="362" y="77">demo: Simulate button · production: iKnowMed / FHIR feed</text>
+<path class="e" d="M520 90V120"/>
+
+<!-- UI -->
+<rect class="proc" x="20" y="120" width="230" height="310"/>
+<text class="tb" x="32" y="143">React UI · Vite · :5173</text>
+<g class="t">
+<text x="32" y="170">Work queue, filter by insurer</text>
+<text x="32" y="190">Case detail:</text>
+<text x="44" y="210">PA needed? per drug</text>
+<text x="44" y="230">rules with Show proof</text>
+<text x="44" y="250">confidence + reasons</text>
+<text x="32" y="270">Tabs: Outbox · Audit trail · Logs</text>
+<text x="44" y="290">Order &amp; chart · Sent packet</text>
+<text x="32" y="310">Coverage page (registry matrix)</text>
+<text x="32" y="330">Simulate: EHR order, regimen</text>
+<text x="44" y="350">change, insurer decision</text>
+<text x="32" y="370">Acting-as picker →</text>
+<text x="44" y="390">X-Acting-User header</text>
+<text x="32" y="410">TanStack Query, no AI in the UI</text>
+</g>
+<path class="e" d="M250 230H350"/><text class="ts" x="300" y="222" text-anchor="middle">REST calls</text>
+<path class="e" d="M350 300H250"/><text class="ts" x="300" y="292" text-anchor="middle">JSON, polled</text>
+
+<!-- legend -->
+<rect class="proc" x="20" y="470" width="230" height="150"/>
+<text class="tb" x="32" y="493">Reading the arrows</text>
+<text class="t" x="32" y="515">An arrow points from the caller</text>
+<text class="t" x="32" y="531">to what it calls or writes to.</text>
+<text class="t" x="32" y="555">Blue boxes hold data. They don't</text>
+<text class="t" x="32" y="571">do anything: other boxes read</text>
+<text class="t" x="32" y="587">from them or write to them.</text>
+
+<!-- API -->
+<rect class="proc" x="350" y="120" width="340" height="400"/>
+<text class="tb" x="362" y="143">FastAPI · api/ · :8000 (all code, no AI)</text>
+<rect class="code" x="362" y="156" width="316" height="60"/>
+<text class="tm" x="372" y="174">events.py · POST /events/ehr-order</text>
+<text class="ts" x="372" y="190">saves the event, opens a case, queues a job</text>
+<text class="ts" x="372" y="204">same event_id twice → same case (idempotent)</text>
+<rect class="code" x="362" y="226" width="316" height="46"/>
+<text class="tm" x="372" y="244">simulation.py</text>
+<text class="ts" x="372" y="260">demo scenarios → posts to the endpoint above</text>
+<rect class="code" x="362" y="282" width="316" height="46"/>
+<text class="tm" x="372" y="300">cases.py · registry.py · system.py</text>
+<text class="ts" x="372" y="316">read-only: queue, case, audit, logs, coverage</text>
+<rect class="code" x="362" y="338" width="316" height="170"/>
+<text class="tm" x="372" y="356">actions.py · each records the acting user</text>
+<g class="ts">
+<text x="372" y="376">approve-handoff → domain/packet.py builds the</text>
+<text x="384" y="390">packet from verified results (code, no LLM)</text>
+<text x="372" y="408">nccn-confirmations · outbox/{id}/send</text>
+<text x="372" y="424">docs-received → the case is queued for a re-check</text>
+<text x="372" y="440">resolve (human review) · resubmit (pended)</text>
+<text x="372" y="456">simulate-decision → Approved / Denied / Pended</text>
+<text x="372" y="478">every status change goes through</text>
+<text x="372" y="492">domain/state_machine.py and is saved</text>
+</g>
+
+<path class="e" d="M487 520V570"/><text class="ts" x="481" y="550" text-anchor="end">packet</text>
+<path class="e" d="M625 520V570"/><text class="ts" x="619" y="550" text-anchor="end">message</text>
+<rect class="mock" x="422" y="570" width="130" height="64"/>
+<text class="tm" x="430" y="588">MockCoverMyMeds</text>
+<text class="ts" x="430" y="604">returns a reference no.</text>
+<text class="ts" x="430" y="620">prod: real CMM handoff</text>
+<rect class="mock" x="560" y="570" width="130" height="64"/>
+<text class="tm" x="568" y="588">MockNotifier</text>
+<text class="ts" x="568" y="604">writes to the outbox</text>
+<text class="ts" x="568" y="620">prod: secure msg / fax</text>
+
+<path class="e2" d="M380 520V880"/>
+<text class="ts" x="388" y="752">cases, actions,</text>
+<text class="ts" x="388" y="766">events + jobs</text>
+
+<!-- job bus -->
+<path class="e" d="M710 880V119H745"/>
+<text class="ts" transform="rotate(-90 704 700)" x="704" y="700" text-anchor="middle">worker polls the jobs table every second</text>
+
+<!-- worker -->
+<rect class="proc" x="730" y="60" width="600" height="770"/>
+<text class="tb" x="745" y="82">Worker · worker/loop.py · one process</text>
+<rect class="code" x="745" y="96" width="570" height="46"/>
+<text class="tb" x="757" y="115">Claim the next job · SELECT … FOR UPDATE SKIP LOCKED</text>
+<text class="ts" x="757" y="131">up to 3 attempts, then the case goes to Needs human review · a dead worker's job is reclaimed after 10 min</text>
+<path class="e" d="M880 142V166"/><path class="e" d="M1180 142V166"/>
+<rect class="code" x="745" y="166" width="270" height="76"/>
+<text class="tb" x="757" y="186">regimen_change → drift_check.py</text>
+<text class="t" x="757" y="204">plain code, outside the graph</text>
+<text class="t" x="757" y="221">new codes vs the approval → DRIFT_DETECTED</text>
+<path class="e" d="M1015 204H1045"/>
+<rect class="code" x="1045" y="166" width="270" height="76"/>
+<text class="tb" x="1057" y="186">order event → run_case()</text>
+<text class="t" x="1057" y="204">case New → Checking, then graph.invoke()</text>
+<text class="t" x="1057" y="221">ports injected through WorkflowDeps</text>
+<path class="e" d="M1180 242V262"/>
+
+<!-- LangGraph -->
+<rect class="lg" x="735" y="262" width="590" height="480"/>
+<text class="tb lgt" x="747" y="282">LangGraph StateGraph · workflow/graph.py</text>
+<text class="ts" x="747" y="298">orchestration only: no checkpointer, no LangChain model wrappers, LangSmith off · each node records an audit step</text>
+
+<!-- zoom panel -->
+<rect class="zoom" x="747" y="312" width="283" height="418"/>
+<text class="tb ait" x="757" y="332">① Inside evaluate_criteria (per PA drug)</text>
+<g>
+<rect class="code" x="755" y="344" width="267" height="32"/>
+<text class="t" x="763" y="357">1 · Load the reviewed rules for plan × drug</text><text class="ts" x="763" y="370">refused unless a person signed the file off</text>
+<rect class="code" x="755" y="382" width="267" height="32"/>
+<text class="t" x="763" y="395">2 · Pick the indication from chart facts</text><text class="ts" x="763" y="408">none or several match → human review</text>
+<rect class="code" x="755" y="420" width="267" height="32"/>
+<text class="t" x="763" y="433">3 · Fetch policy chunks, locate each rule</text><text class="ts" x="763" y="446">code picks 1–3 chunks · no vector search here</text>
+<rect class="code" x="755" y="458" width="267" height="32"/>
+<text class="t" x="763" y="471">4 · Render prompt criterion_eval.v3</text><text class="ts" x="763" y="484">rules + chart lines, fenced off as data</text>
+<rect class="ai" x="755" y="496" width="267" height="32"/>
+<text class="t" x="763" y="509">5 · FAST PASS: one LLM call, thinking off</text><text class="ts" x="763" y="522">a verdict with quotes for every rule</text>
+<rect class="code" x="755" y="534" width="267" height="32"/>
+<text class="t" x="763" y="547">6 · Verify every quote, word for word</text><text class="ts" x="763" y="560">fails → Unknown · invented rules dropped</text>
+<rect class="code" x="755" y="572" width="267" height="32"/>
+<text class="t" x="763" y="585">7 · Risk rules pick answers to re-check</text><text class="ts" x="763" y="598">cleared exclusion, absent biomarker, unknown</text>
+<rect class="ai" x="755" y="610" width="267" height="32"/>
+<text class="t" x="763" y="623">8 · CAREFUL PASS: one rule per LLM call</text><text class="ts" x="763" y="636">thinking on · up to 4 calls in parallel</text>
+<rect class="code" x="755" y="648" width="267" height="32"/>
+<text class="t" x="763" y="661">9 · Verify again; conflicts → Unknown</text><text class="ts" x="763" y="674">missing attestation → Information missing</text>
+<rect class="code" x="755" y="686" width="267" height="32"/>
+<text class="t" x="763" y="699">10 · Confidence by rules → drug outcome</text><text class="ts" x="763" y="712">the model's self-rating can only lower it</text>
+</g>
+
+<!-- node chain -->
+<rect class="code" x="1160" y="316" width="140" height="32"/><text class="tn" x="1230" y="336" text-anchor="middle">load_chart</text>
+<path class="e" d="M1230 348V364"/>
+<rect class="code" x="1160" y="364" width="140" height="32"/><text class="tn" x="1230" y="384" text-anchor="middle">eligibility</text>
+<path class="e" d="M1230 396V412"/>
+<rect class="code" x="1160" y="412" width="140" height="32"/><text class="tn" x="1230" y="432" text-anchor="middle">split_regimen</text>
+<path class="e" d="M1230 444V460"/>
+<rect class="code" x="1160" y="460" width="140" height="32"/><text class="tn" x="1230" y="480" text-anchor="middle">pa_requirements</text>
+<path class="e" d="M1230 492V528"/><text class="ts" x="1224" y="514" text-anchor="end">≥1 drug needs PA</text>
+<rect class="ai" x="1160" y="528" width="140" height="56"/>
+<text class="tn" x="1230" y="550" text-anchor="middle">evaluate_criteria ①</text>
+<text class="ts" x="1230" y="568" text-anchor="middle">AI judges · code checks</text>
+<path class="e" d="M1230 584V608"/>
+<rect class="ai" x="1160" y="608" width="140" height="40"/>
+<text class="tn" x="1230" y="625" text-anchor="middle">drafts</text>
+<text class="ts" x="1230" y="640" text-anchor="middle">AI wording only</text>
+<path class="e" d="M1230 648V694"/>
+<rect class="code" x="1160" y="694" width="140" height="32"/><text class="tn" x="1230" y="714" text-anchor="middle">finalize</text>
+
+<path class="e" d="M1160 476H1145"/>
+<rect class="code" x="1045" y="454" width="100" height="44"/>
+<text class="tm" x="1095" y="472" text-anchor="middle">no_pa /</text>
+<text class="tm" x="1095" y="487" text-anchor="middle">pa_answers_only</text>
+<path class="e" d="M1095 498V710H1160"/>
+<text class="ts" x="1101" y="604">no AI</text>
+
+<!-- under the graph -->
+<rect class="code" x="892" y="764" width="138" height="52"/>
+<text class="tm" x="900" y="783">PgPolicyRetriever</text>
+<text class="ts" x="900" y="800">step 3 · reads chunks</text>
+<path class="e" d="M1230 726V752H1117V764"/>
+<rect class="code" x="1045" y="764" width="145" height="52"/>
+<text class="tm" x="1053" y="781">save_run()</text>
+<text class="ts" x="1053" y="796">results + audit + status</text>
+<text class="ts" x="1053" y="809">in one transaction</text>
+<rect class="code" x="1200" y="764" width="115" height="52"/>
+<text class="tm" x="1206" y="783">FileCriteriaStore</text>
+<text class="ts" x="1206" y="800">step 1 · rules YAML</text>
+<path class="e" d="M961 816V880"/><text class="ts" x="967" y="858">reads</text>
+<path class="e" d="M1117 816V880"/><text class="ts" x="1123" y="858">writes</text>
+<path class="e" d="M1257 816V880"/><text class="ts" x="1263" y="858">reads</text>
+
+<!-- adapters -->
+<text class="tb" x="1400" y="82">Ports → adapters</text>
+<text class="ts" x="1400" y="98">business logic sees only the port,</text>
+<text class="ts" x="1400" y="112">so a real adapter swaps in cleanly</text>
+<path class="e" d="M1300 332H1400"/><path class="e" d="M1300 380H1400"/><path class="e" d="M1300 428H1400"/><path class="e" d="M1300 476H1400"/>
+<rect class="mock" x="1400" y="312" width="210" height="40"/>
+<text class="tm" x="1410" y="328">MockChart</text><text class="ts" x="1410" y="343">synthetic FHIR R4 bundles</text>
+<rect class="mock" x="1400" y="360" width="210" height="40"/>
+<text class="tm" x="1410" y="376">MockEligibility</text><text class="ts" x="1410" y="391">FHIR Coverage → payer + plan</text>
+<rect class="code" x="1400" y="408" width="210" height="40"/>
+<text class="tm" x="1410" y="424">Catalog</text><text class="ts" x="1410" y="439">drug ↔ HCPCS billing-code map</text>
+<rect class="code" x="1400" y="456" width="210" height="40"/>
+<text class="tm" x="1410" y="472">FilePaRequirements</text><text class="ts" x="1410" y="487">per-plan PA list + citation</text>
+<path class="ln" d="M1610 332H1630M1610 428H1630M1610 476H1630"/>
+<path class="e" d="M1630 332V880"/>
+<text class="ts" x="1624" y="858" text-anchor="end">reads files</text>
+
+<path class="e" d="M1300 556H1400"/><text class="ts" x="1350" y="548" text-anchor="middle">prompt + schema</text>
+<path class="e" d="M1300 628H1400"/><text class="ts" x="1350" y="620" text-anchor="middle">prompt</text>
+<rect class="ai" x="1400" y="520" width="210" height="196"/>
+<text class="tb" x="1412" y="540">LLM port (the only AI calls)</text>
+<text class="ts" x="1412" y="558">StructuredLlm: Pydantic schema,</text>
+<text class="ts" x="1412" y="571">one retry, then fail safe</text>
+<text class="ts" x="1412" y="589">ProviderChain: rate limiter,</text>
+<text class="ts" x="1412" y="602">failover on 429 / 5xx / timeout</text>
+<text class="t" x="1412" y="624">1  NVIDIA NIM (primary)</text>
+<text class="t" x="1412" y="640">2  OpenRouter (backup)</text>
+<text class="t" x="1412" y="656">3  Ollama on the laptop (fallback)</text>
+<text class="ts" x="1412" y="676">open models · OpenAI-compatible API</text>
+<text class="ts" x="1412" y="694">tests: FakeLlm · e2e: recorded</text>
+
+<!-- data layer -->
+<rect class="storebox" x="20" y="880" width="1175" height="160"/>
+<text class="tb" x="33" y="902">Postgres 17 + pgvector (Docker): the system of record</text>
+<g>
+<rect class="store" x="33" y="914" width="183" height="114"/>
+<text class="tb" x="43" y="931">Queue</text>
+<text class="ts" x="43" y="947">ehr_events</text><text class="ts" x="53" y="961">unique event_id</text>
+<text class="ts" x="43" y="975">jobs</text><text class="ts" x="53" y="989">status, attempts, lock</text>
+<rect class="store" x="226" y="914" width="183" height="114"/>
+<text class="tb" x="236" y="931">Case record</text>
+<text class="ts" x="236" y="947">cases · case_drugs</text><text class="ts" x="236" y="961">criterion_results</text>
+<text class="ts" x="246" y="975">+ policy and chart citations</text><text class="ts" x="236" y="989">case_transitions</text>
+<rect class="store" x="419" y="914" width="183" height="114"/>
+<text class="tb" x="429" y="931">Audit trail</text>
+<text class="ts" x="429" y="947">agent_steps: node, model,</text><text class="ts" x="439" y="961">prompt version, raw output,</text>
+<text class="ts" x="439" y="975">chunk IDs, latency</text><text class="ts" x="429" y="989">human_actions: who, what</text>
+<rect class="store" x="612" y="914" width="183" height="114"/>
+<text class="tb" x="622" y="931">Outputs</text>
+<text class="ts" x="622" y="947">outbox: drafts and sent</text><text class="ts" x="622" y="961">submissions: sent packets</text>
+<text class="ts" x="622" y="975">approvals: used by drift</text>
+<rect class="store" x="805" y="914" width="183" height="114"/>
+<text class="tb" x="815" y="931">Coverage registry</text>
+<text class="ts" x="815" y="947">payers · plans · drugs</text><text class="ts" x="815" y="961">drug_codes · policy_coverage</text>
+<text class="ts" x="815" y="975">policy_documents (SHA-256)</text><text class="ts" x="815" y="989">criteria_sets (reviewer, hash)</text>
+<text class="ts" x="815" y="1003">pa_requirement_rules</text>
+<rect class="store" x="998" y="914" width="183" height="114"/>
+<text class="tb" x="1008" y="931">Policy text</text>
+<text class="ts" x="1008" y="947">policy_chunks</text><text class="ts" x="1018" y="961">text, section, page</text>
+<text class="ts" x="1018" y="975">embedding vector(384)</text><text class="ts" x="1018" y="989">tsvector (keywords)</text>
+</g>
+
+<rect class="storebox" x="1215" y="880" width="435" height="160"/>
+<text class="tb" x="1228" y="902">Reviewed files in git: the source of truth</text>
+<g class="t">
+<text x="1228" y="924">data/criteria/*.yaml: rules, signed off by a person</text>
+<text x="1228" y="944">data/pa-requirements/*.yaml: per-plan PA lists</text>
+<text x="1228" y="964">config/payers.yaml · settings.yaml: lists, thresholds</text>
+<text x="1228" y="984">prompts/*.md: versioned prompts</text>
+<text x="1228" y="1004">data/patients/build/*.json: synthetic FHIR charts</text>
+</g>
+
+<!-- build time -->
+<rect class="proc" x="20" y="1070" width="1630" height="180"/>
+<text class="h" x="33" y="1092">Build time: before any order arrives</text>
+<rect class="store" x="33" y="1104" width="220" height="126"/>
+<text class="tb" x="45" y="1126">Public payer policies</text>
+<text class="ts" x="45" y="1144">PDF + HTML (UHC, Aetna, CMS)</text>
+<text class="ts" x="45" y="1166">data/sources.md records each</text>
+<text class="ts" x="45" y="1180">URL, retrieval date, SHA-256</text>
+<path class="e" d="M253 1131H293"/><path class="e" d="M253 1203H293"/>
+
+<rect class="code" x="293" y="1104" width="240" height="54"/>
+<text class="tm" x="305" y="1122">ingest_policies.py</text>
+<text class="ts" x="305" y="1137">parse → split by section heading →</text>
+<text class="ts" x="305" y="1150">1,200-char chunks with stable IDs</text>
+<path class="e" d="M533 1131H573"/>
+<rect class="ai" x="573" y="1104" width="240" height="54"/>
+<text class="tb" x="585" y="1122">LocalEmbedder (AI, local)</text>
+<text class="ts" x="585" y="1137">bge-small-en-v1.5 · 384-d · on the CPU</text>
+<text class="ts" x="585" y="1150">nothing leaves the laptop</text>
+<path class="e" d="M813 1131H1130V1040"/><text class="ts" x="830" y="1124">chunks + vectors</text>
+
+<rect class="ai" x="293" y="1176" width="240" height="54"/>
+<text class="tb" x="305" y="1194">policy-analyst subagent (AI)</text>
+<text class="ts" x="305" y="1209">Claude Code extracts the rules, each</text>
+<text class="ts" x="305" y="1222">with a verbatim policy quote</text>
+<path class="e" d="M533 1203H573"/>
+<rect class="ai" x="573" y="1176" width="240" height="54"/>
+<text class="tb" x="585" y="1194">criteria-checker subagent (AI)</text>
+<text class="ts" x="585" y="1209">re-checks every quote against</text>
+<text class="ts" x="585" y="1222">the source policy</text>
+<path class="e" d="M813 1203H853"/>
+<rect class="human" x="853" y="1176" width="240" height="54"/>
+<text class="tb" x="865" y="1194">Maitri reviews and signs off</text>
+<text class="ts" x="865" y="1209">sets reviewed_by / reviewed_on;</text>
+<text class="ts" x="865" y="1222">the runtime refuses unsigned files</text>
+<path class="e" d="M1093 1203H1500V1040"/><text class="ts" x="1110" y="1196">criteria YAML</text>
+
+<path class="e" d="M1335 1040V1104"/>
+<rect class="code" x="1215" y="1104" width="240" height="54"/>
+<text class="tm" x="1227" y="1122">sync_registry.py</text>
+<text class="ts" x="1227" y="1137">loads the files into the registry;</text>
+<text class="ts" x="1227" y="1150">refuses unreviewed or altered files</text>
+<path class="e" d="M1215 1131H1170V1040"/>
+</svg>

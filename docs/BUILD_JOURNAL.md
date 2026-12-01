@@ -1410,3 +1410,13 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 **Claude proposed, Maitri changed/rejected:** none.
 **Verification:** docs only; every new number was copied from the build journal or the results files. No code, test, config or prompt changed, and no live model call was made.
 **Production note:** none.
+
+### 2026-12-01 15:35 UTC — 04-testing (approved) — Architecture diagrams added to the repo
+**Maitri asked/decided:** asked for a system architecture diagram (AI vs code, where LangGraph is used) and a user-journey diagram, then chose two sub-diagrams ("Give me 1 and 2": the citation check and the policy knowledge pipeline), asked for a legend on each diagram, and asked to add them to the repo "under a folder called architecture diagrams, 1 file per diagram" with a README link. She chose a branch + PR over committing on `main`.
+**Claude did:**
+- drew the four diagrams from the code on `main` (`workflow/graph.py`, `workflow/evaluate.py`, `domain/citations.py`, `adapters/rag/pg_retriever.py`, the worker and the API), first as a private claude.ai page for review
+- exported them as standalone SVGs (own styles, arrow markers, background, light and dark colours) into `architecture-diagrams/`, named `01-`…`04-`; the folder name uses a hyphen instead of a space
+- `README.md`: Repo guide lists the folder and each diagram
+**Claude proposed, Maitri changed/rejected:** Claude proposed three sub-diagrams; Maitri chose two of them and asked for per-diagram legends.
+**Verification:** each SVG parses as XML; diagrams 1 and 3 rendered in headless Chromium and checked by eye; `tests/test_docs_links.py` passes. Docs only: no code, test, config or prompt changed.
+**Production note:** the diagrams show the prototype; diagram 4 notes that hybrid search (`PgPolicyRetriever.search`) is built but not on the case path. Design §6.2 still describes a runtime search for questions with no reviewed rule.
