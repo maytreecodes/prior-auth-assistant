@@ -1023,3 +1023,19 @@ Advisories taken: (C) the "ID as title" rule is now one `NULLIF` in both queries
 Claude's check of her `.env` was denied by the permission classifier; it's left to her (open item 1).
 **Verification:** docs only; no code or tests changed.
 **Production note:** the slow-case tail (over 2 minutes on free models) is a production item.
+
+### 2026-12-01 02:51 UTC — 04-testing — README fresh-clone test
+**Maitri asked/decided:** "`.env` is using the correct DATABASE_URL… do 2 and then start build task 25". On the blocker found, she chose "Fingerprint the page text".
+**Claude did:**
+- Cloned the repo into a scratch folder and followed the README with a separate database, `priorauth_readme`, created and dropped in the project's Postgres. Her running app and database weren't touched.
+- Downloaded all 12 public sources from `data/sources.md`:
+  - 9 hashes matched.
+  - The image-only CPB 0890 PDF can't be fetched as a PDF, but the app doesn't use it.
+  - The two Aetna HTML pages differ by 3 bytes on every download: Aetna's anti-bot script path is random.
+- Continued with her local copies of those files:
+  - `uv sync`, `alembic upgrade head` (schema and the `vector` extension), the registry sync, ingest (127 s), `seed_demo` and `npm install` all worked.
+  - The API (port 8200), worker and UI (port 5290) started. Demo case 4 ran to `NO_PA_REQUIRED`.
+- Updated `README.md`: current status and counts, the download known issue, the `npm.cmd` tip and the ingest time. Added proposed Task 36 to `docs/03-tasks.md` and updated `docs/REVIEW_QUEUE.md`.
+**Claude proposed, Maitri changed/rejected:** Claude recommended fingerprinting the page text, and Maitri chose it.
+**Verification:** each README setup command ran successfully on the fresh clone, and the demo case ran end to end. Not tested: installing Python, Docker or Node (already on the machine), and the `.env` copy, which a deny rule blocked.
+**Production note:** production would pull policies from the payers' feeds, or a licensed content vendor, rather than scraped pages.
