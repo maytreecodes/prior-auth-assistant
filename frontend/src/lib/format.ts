@@ -146,7 +146,7 @@ const CONFLICT = /^conflicting (.+) results in the chart$/;
 
 /** Why a result isn't verified, in plain words; the raw note goes in a tooltip. These match the
  * backend's verification notes (backend/app/domain/citations.py, backend/app/workflow/evaluate.py,
- * backend/app/domain/conflict_override.py),
+ * backend/app/domain/conflict_override.py, backend/app/domain/attestation.py),
  * so a reworded backend note falls back to "the citation couldn't be checked". */
 export function verificationReason(note: string | null): string {
   if (note === "model reported unknown" || note === "the model gave no result")
@@ -158,6 +158,7 @@ export function verificationReason(note: string | null): string {
   if (note === "FDA label stand-in doesn't support it") return "the FDA label doesn't support this use";
   const conflict = note ? CONFLICT.exec(note) : null;
   if (conflict) return `the chart has results for ${conflict[1]} that disagree`;
+  if (note === "no prescriber attestation found in the chart") return "no statement from the prescriber was found in the chart";
   if (note?.startsWith("quote not found")) return "the quoted chart text wasn't found in the patient's chart";
   if (note?.startsWith("policy quote not found")) return "the quoted policy text wasn't found in the policy";
   return "the citation couldn't be checked";

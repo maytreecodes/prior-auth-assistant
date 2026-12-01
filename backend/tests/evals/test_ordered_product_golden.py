@@ -69,7 +69,7 @@ def test_ac5_g07_expects_no_cps_rules_on_mvasi() -> None:
 def test_ac5_g03_avastin_keeps_its_product_rules() -> None:
     expected = _expected(GOLDEN["G03"], "J9035")
     assert expected["PPC-intolerance"] == "not_met"
-    assert expected["PPC-attestation"] == "not_met"
+    assert expected["PPC-attestation"] == "missing_evidence"  # Task 29
     assert expected["DSC-crc"] == "met_fda_stand_in"
 
 

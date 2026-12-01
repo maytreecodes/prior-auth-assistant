@@ -74,5 +74,8 @@ def test_ac6_a_non_preferred_avastin_order_still_stores_its_product_rules_and_no
     detail = client.get(f"/cases/{case_id}").json()
     avastin = _drug(detail, "J9035")
     product = {r["criterion_id"]: r["status"] for r in avastin["results"] if r["kind"] == "product"}
-    assert product == {"PPC-intolerance": "not_met", "PPC-attestation": "not_met"}
+    assert product == {
+        "PPC-intolerance": "not_met",
+        "PPC-attestation": "missing_evidence",
+    }  # Task 29
     assert not any("preferred product" in n for n in avastin["notes"])

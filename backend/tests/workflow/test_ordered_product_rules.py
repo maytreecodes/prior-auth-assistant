@@ -156,7 +156,7 @@ def test_ac1_uhc_avastin_order_g03_evaluates_both_ppc_rules_as_today() -> None:
     assert _product_ids(bev) == PPC
     statuses = {r.criterion_id: r.status for r in bev.results}
     assert statuses["PPC-intolerance"] == "not_met"
-    assert statuses["PPC-attestation"] == "not_met"
+    assert statuses["PPC-attestation"] == "missing_evidence"  # Task 29: no statement in the chart
     prompt = _prompt_text(h)
     assert "[PPC-intolerance]" in prompt and "[PPC-attestation]" in prompt  # asked of the model
     assert _preferred_notes(bev) == []  # Avastin is not a preferred product: no note

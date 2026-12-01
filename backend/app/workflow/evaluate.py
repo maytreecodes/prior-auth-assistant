@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.adapters.llm.structured import StructuredLlm
+from app.domain.attestation import attestation_missing
 from app.domain.cascade import RiskInput, Rule, SelfRating, risky
 from app.domain.citations import (
     citing_chunks,
@@ -345,7 +346,14 @@ def evaluate_target_drug(
         kept, parse_failure = _cascade(ctx, result, items, first, final)
     if parse_failure and first.note is None:  # a refused prompt already says why
         result.notes.append(_no_answer_note(first.step.validation))
-    result.results += [final[i.criterion.id] for i in items]
+    checked = [final[i.criterion.id] for i in items]
+    adjusted = attestation_missing(
+        checked, {i.criterion.id: i.criterion.evidence_needed for i in items}
+    )
+    for old, new in zip(checked, adjusted, strict=True):
+        if new is not old:  # Task 29: the model's "not met" on absence became missing evidence
+            log.info("attestation_missing", case_id=case_id, criterion_id=new.criterion_id)
+    result.results += adjusted
     retry = any(c.retried for c in kept)
     self_rating = _lowest(c.self_rating for c in kept)
 
