@@ -62,6 +62,7 @@ These are known limits of the committed criteria files. Each one sends the case 
 - [ ] **Chart view (Task 22):** `GET /cases/{id}/chart` returns the whole chart to any caller, as every read does in the prototype. In production, chart reads need role-based access and an access audit (HIPAA "minimum necessary"). The prototype logs a `chart_viewed` line with the case ID only.
 - [ ] **Plain rule names on the case screen (Task 21)** are display text in `config/criteria-labels.yaml`, written by Claude and outside the reviewed criteria. Production needs them reviewed clinically, together with the criteria they describe.
 - [ ] **Free-tier model speed:** the free models took 61–196 s per case in the live runs, and sometimes time out on the longest prompt (Aetna Keytruda IV); the case then fails safe to human review. Production needs a faster model or a provider with an SLA, and a timeout set from measured latency.
+  - **Decided 2026-12-01 (Maitri):** the ~60 s target counts as met for the prototype, because the speed cascade's golden run averaged 47 s (typical case 8 s). The slow tail is a production item: 3 of 15 cases took over 2 minutes. Options are a faster or paid model, or checking each drug in parallel.
 
 ## Known risks
 

@@ -31,7 +31,7 @@ AI calls go to **free open-source models**: NVIDIA NIM first, OpenRouter as the 
 |---|---|---|---|
 | D1 | Stack | **Python + FastAPI** backend; **Postgres + pgvector in Docker**; **React + TypeScript + Vite + Tailwind + shadcn/ui** frontend | Decided (Option B; no Java needed) |
 | D2 | Agent shape | **Workflow**: code runs fixed steps and calls the LLM only for criterion evaluation and drafting | Decided |
-| D3 | Orchestration | **LangGraph for orchestration only**, with business logic in plain typed functions. LLM calls go through our own port, **not LangChain model wrappers**. Our case tables are the official record and the checkpointer is only for resuming a run. Human approvals are UI actions, not graph interrupts. Exact versions are pinned and **LangSmith is off**. | Decided |
+| D3 | Orchestration | **LangGraph for orchestration only**, with business logic in plain typed functions. LLM calls go through our own port, **not LangChain model wrappers**. Our case tables are the official record. **No checkpointer** (updated 2026-12-01, approved by Maitri): a crashed job simply re-runs from the event. Human approvals are UI actions, not graph interrupts. Exact versions are pinned and **LangSmith is off**. | Decided |
 | D4 | Policy knowledge | **Checked criteria list** (extracted by the `policy-analyst`, reviewed by Maitri) **plus RAG for verbatim quotes** | Decided |
 | D5 | Criteria format | **One YAML file per policy** in `data/criteria/`. Files without `reviewed_by` are refused at runtime. | Decided |
 | D6 | LLM providers | **NVIDIA NIM primary, OpenRouter backup, Ollama fallback**, all through one OpenAI-compatible adapter. The model per provider is set in config and chosen by golden-set score. | Decided |
@@ -74,7 +74,7 @@ flowchart LR
     NOTE[Notifications<br/>MockNotifier → outbox]
   end
 
-  DB[(Postgres + pgvector:<br/>cases, transitions, results,<br/>audit, outbox, chunks, checkpoints)]
+  DB[(Postgres + pgvector:<br/>cases, transitions, results,<br/>audit, outbox, chunks)]
 
   UI <--> R
   J --> G
@@ -257,20 +257,15 @@ stateDiagram-v2
   load_chart --> eligibility
   eligibility --> split_regimen
   split_regimen --> pa_requirements
-  pa_requirements --> finalize: no drug needs PA
+  pa_requirements --> no_pa: no drug needs PA
   pa_requirements --> evaluate_criteria: ≥1 drug needs PA
-  evaluate_criteria --> verify_citations
-  verify_citations --> score_confidence
-  score_confidence --> route
-  route --> build_packet: READY_FOR_REVIEW
-  route --> draft_doc_request: NEEDS_DOCS
-  route --> draft_care_team_note: NOT_MET
-  route --> finalize: NEEDS_HUMAN_REVIEW
-  build_packet --> finalize
-  draft_doc_request --> finalize
-  draft_care_team_note --> finalize
+  evaluate_criteria --> drafts
+  no_pa --> finalize
+  drafts --> finalize
   finalize --> [*]
 ```
+
+*(Updated 2026-12-01 to match the build; Maitri approved the change: "Accept, update the design doc".)* The graph has fewer nodes than first designed. Citation checks, confidence scoring and routing run as plain functions **inside** `evaluate_criteria`. `drafts` writes the document request (NEEDS_DOCS) or the care-team note (NOT_MET). Any step that halts (unsupported insurer, plan or drug) goes straight to `finalize`. The case packet is built when the coordinator approves the hand-off (Task 10), not by a graph node. The rows below describe the work, wherever it runs.
 
 | Node | What it does | LLM? |
 |---|---|---|
@@ -295,7 +290,7 @@ stateDiagram-v2
 - notify the care team
 - simulate the insurer decision
 
-**Drift** is a separate small graph, started when a regimen-change event arrives for a patient with an `APPROVED` case. It is deterministic code that compares the new regimen's HCPCS codes and products with the approved packet:
+**Drift** is a plain function (`app/workflow/drift_check.py`; updated 2026-12-01, approved by Maitri), started when a regimen-change event arrives for a patient with an `APPROVED` case. It is deterministic code that compares the new regimen's HCPCS codes and products with the approved packet:
 - **UHC, drug added:** cite *"Adding a new injectable chemotherapy drug… will require new authorization"*.
 - **Aetna, product code changed** (J9271 → J9277): the approval doesn't cover the new code.
 
@@ -372,7 +367,7 @@ The **numeric score** (0–1) is the share of criteria resolved with verified st
 | `human_actions` | Acting user, action (approve handoff, NCCN checkbox, send request…), timestamp, details |
 | `outbox` | Drafted and sent messages: recipient type, body, status (draft/sent), sent_by |
 | `submissions` | Case packets handed to MockCoverMyMeds: reference number, simulated decision |
-| `approvals` | Approved authorizations (codes, products, dates), used by drift. Seeded for G5. |
+| `approvals` | Approved authorizations (codes, products, dates), used by drift. Seeded for demo case 5 and G6. |
 | `policy_chunks` | Chunk text, embedding (`vector`), `tsvector`, document, section, page, version. Links to `policy_documents`. |
 | **Coverage registry** (from PR #3 review) | |
 | `payers` | Payer (UHC, Aetna, CMS/Medicare), active flag |
@@ -383,9 +378,8 @@ The **numeric score** (0–1) is the share of criteria resolved with verified st
 | `policy_coverage` | Which document covers which payer × plan × drug (e.g. Aetna commercial × bevacizumab → CPB 0685) |
 | `criteria_sets` | One row per reviewed criteria YAML: policy document, file hash, `reviewed_by`, `reviewed_on`, active flag |
 | `pa_requirement_rules` | Loaded from `data/pa-requirements/*.yaml`: payer, plan, code or code range, required, bundle rule, citation |
-| LangGraph checkpoint tables | Resume support only, never read by the UI |
 
-Migrations use Alembic. A `scripts/reset_demo.py` resets the database to its seeded state for demos and evals.
+Migrations use Alembic. The README's reset block (`docker compose down -v`, migrations, registry sync, ingest, `seed_demo`) resets the database to its seeded state for demos; there is no `scripts/reset_demo.py` (updated 2026-12-01, approved by Maitri).
 
 **How the coverage registry works (Proposal, from Maitri's PR #3 comment):**
 - **In the prototype, the reviewed files in git stay the source of truth**: `config/payers.yaml`, `data/sources.md`, `data/criteria/`, `data/pa-requirements/`. Changes to them go through a PR, which is how Maitri reviews them.
@@ -413,6 +407,10 @@ Migrations use Alembic. A `scripts/reset_demo.py` resets the database to its see
 | `POST /outbox/{id}/send` | Coordinator sends a reviewed draft |
 | `POST /cases/{id}/simulate-decision` | Simulated insurer decision |
 | `POST /cases/{id}/docs-received` | Re-check after documents arrive |
+| `POST /cases/{id}/resubmit` | After the insurer pends a request: resubmit with the information it asked for (Task 10) |
+| `POST /cases/{id}/resolve` | A person decides the next step for a case in human review, with a reason (Task 10) |
+| `POST /simulation/regimen-change` | Simulate the oncologist changing an approved regimen (drift, Task 11) |
+| `GET /simulation/regimens` | Supported regimens for the custom-order dialog, built from config (approved 2026-12-01, to be built) |
 | `GET /users` | Demo users for the "Acting as" picker; the chosen user goes in an `X-Acting-User` header |
 
 All request and response bodies are Pydantic models. Inputs are validated at the boundary.
@@ -475,8 +473,9 @@ Two more views (from PR #3 review, Proposal):
   It uses `FakeLlm` only, so no secrets are needed. The golden set and live LLM calls never run in CI.
 - **Pinned versions** (pre-fetched into local caches on 2026-11-29; the lockfiles pin them in the build):
   - Python 3.12.16, FastAPI 0.165.0, Pydantic 2.14.4, SQLAlchemy 2.1.9, Alembic 1.20.1, psycopg 3.3.9, pgvector 0.5.1
-  - **LangGraph 1.2.24** (+ checkpoint-postgres 3.2.1), openai 3.60.0, fastembed 0.9.1 (`BAAI/bge-small-en-v1.5`, 384 dimensions), structlog 26.1.0, pypdf 7.2.0, beautifulsoup4 4.15.0
+  - **LangGraph 1.2.24** (no checkpointer, see D3), openai 3.60.0, fastembed 0.9.1 (`BAAI/bge-small-en-v1.5`, 384 dimensions), structlog 26.1.0, pypdf 7.2.0, beautifulsoup4 4.15.0
   - pytest 9.2.0, ruff 0.17.6, mypy 2.4.1, Playwright 1.65.1
+  - Helpers added in Task 1 (approved 2026-12-01): uvicorn, pyyaml, httpx, types-pyyaml
   - Docker image `pgvector/pgvector:pg17`
 - **Golden set:** `evals/golden/G1…G15.yaml`, each with the input event, patient and expected outcome per drug and per criterion. `evals/run.py --provider nim|openrouter|ollama` reports the PRD §9 metrics:
   - correct path
