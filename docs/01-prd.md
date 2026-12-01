@@ -172,7 +172,7 @@ These targets are for a small set of hand-built synthetic cases. They show the s
 | G11 | Aetna NSCLC with an EGFR exon 19 deletion | Not met (CPB 0890 §II.U.1) |
 | G12 | Aetna, progressed on a prior PD-1 inhibitor | Not met (CPB 0890 §I.B exclusion) |
 | G13 | The same EHR event delivered twice | One case only |
-| G14 | UHC CRC on Mvasi (preferred) | PA required for the whole regimen. Preferred criterion met. Diagnosis criterion "Met (FDA-label stand-in)", so Ready for review with the NCCN checkbox required (FR-4a) |
+| G14 | UHC CRC on Mvasi (preferred) | PA required for the whole regimen. No preferred-product rules apply: a note says Mvasi is the insurer's preferred product (Task 27). Diagnosis criterion "Met (FDA-label stand-in)", so Ready for review with the NCCN checkbox required (FR-4a) |
 | G15 | Aetna regimen using a branded backbone drug (e.g. Pemfexy) | PA needed for that branded drug |
 
 **Production KPIs (for the pitch, not measured in the prototype):**

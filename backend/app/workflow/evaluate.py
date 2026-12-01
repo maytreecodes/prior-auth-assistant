@@ -13,9 +13,7 @@ from app.adapters.llm.structured import StructuredLlm
 from app.domain.cascade import RiskInput, Rule, SelfRating, risky
 from app.domain.citations import (
     citing_chunks,
-    verify_chart_citation,
     verify_criterion_result,
-    verify_policy_citation,
 )
 from app.domain.confidence import Confidence, ConfidenceInputs, score_confidence
 from app.domain.conflict_override import force_unknown_on_conflicts
@@ -30,7 +28,6 @@ from app.domain.criteria import (
     Indication,
     InvalidCriteria,
     NoMatchingIndication,
-    ProductCriterion,
     UnreviewedCriteria,
     select_indication,
 )
@@ -87,7 +84,6 @@ class OrderedDrug:
     hcpcs: str
     product: str
     dose: str | None
-    request_ref: str | None  # MedicationRequest/<id> in the chart, if the order is there
 
 
 @dataclass
@@ -211,59 +207,6 @@ def _items(criteria: CriteriaSet, indication: Indication, drug: OrderedDrug) -> 
     return items
 
 
-def _code_citation(bundle: FhirBundle, drug: OrderedDrug) -> ChartCitation | None:
-    """A citation of the ordered HCPCS code, at its real index, checked like any other."""
-    if not drug.request_ref:
-        return None
-    for i in range(5):
-        path = f"medicationCodeableConcept.coding[{i}].code"
-        cite = ChartCitation(drug.request_ref, path, drug.hcpcs)
-        if verify_chart_citation(bundle, cite).ok:
-            return cite
-    return None
-
-
-def _preferred_product_results(
-    criteria: CriteriaSet, drug: OrderedDrug, bundle: FhirBundle, sources: _Sources
-) -> list[tuple[ProductCriterion, VerifiedResult]]:
-    """The ordered product is the insurer's preferred one → the rule is met, by code (G14).
-
-    The rule's text must still be found in its cited document's chunks; if not, it is Unknown.
-    """
-    out = []
-    chart = _code_citation(bundle, drug)
-    for rule in criteria.product_criteria:
-        if drug.hcpcs not in rule.preferred_products or chart is None:
-            continue
-        doc = rule.document or criteria.policy_id
-        chunk_ids = sources.chunks_for(rule.text, doc, rule.section, rule.id)
-        cited = sources.cite(rule.text, doc, rule.section, rule.page, chunk_ids)
-        check = verify_policy_citation(cited, rule.text, sources.chunks(doc))
-        found = check.ok
-        policy = check.policy if check.policy is not None else cited
-        out.append(
-            (
-                rule,
-                VerifiedResult(
-                    criterion_id=rule.id,
-                    status="met" if found else "unknown",
-                    verified=found,
-                    structured_evidence=found,
-                    policy=policy,
-                    charts=(chart,),
-                    reasons=f"{drug.product} ({drug.hcpcs}) is the insurer's preferred product"
-                    if found
-                    else "",
-                    verification_note="decided by rule: ordered product is preferred"
-                    if found
-                    else f"{check.reason} ({doc})",
-                    caution=rule.caution,
-                ),
-            )
-        )
-    return out
-
-
 def _criteria_block(items: list[_Item]) -> str:
     lines = []
     for item in items:
@@ -369,9 +312,10 @@ def evaluate_target_drug(
     result.unreviewed_criteria = loaded.unreviewed
 
     sources = _Sources(deps.retriever, case_id)
-    for rule, verified in _preferred_product_results(criteria, drug, bundle, sources):
-        result.results.append(verified)
-        result.kinds[rule.id], result.texts[rule.id] = "product", rule.text
+    note = criteria.preferred_product_note(drug.hcpcs, drug.product)
+    if note:
+        result.notes.append(note)
+        log.info("preferred_product_note", case_id=case_id, hcpcs=drug.hcpcs)
     items = _items(criteria, indication, drug)
     item_chunks = {
         i.criterion.id: sources.chunks_for(i.text, i.source_doc, i.section, i.criterion.id)

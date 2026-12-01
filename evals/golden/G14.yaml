@@ -16,11 +16,11 @@ expected:
       pa_required: true
       criteria:
         DSC-crc: met_fda_stand_in
-        PPC-intolerance: met
-        PPC-attestation: met
 notes: >-
-  PRD §9 G14: PA required for the whole regimen; preferred criterion met; diagnosis criterion
-  "Met (FDA-label stand-in)", so Ready for review with the NCCN checkbox required (FR-4a). Mvasi
-  (Q5107) is UHC's preferred product (preferred_products in
-  data/criteria/uhc-oncology-medication--bevacizumab.yaml), so both preferred-product rules are met
-  by code. PA: J9000-J9999 range, J0640 by code, the Q-code rule.
+  PRD §9 G14: PA required for the whole regimen; diagnosis criterion "Met (FDA-label stand-in)",
+  so Ready for review with the NCCN checkbox required (FR-4a). Mvasi (Q5107) is UHC's preferred
+  product: it is in the preferred_products of PPC-intolerance and PPC-attestation and in no rule's
+  applies_to_products (data/criteria/uhc-oncology-medication--bevacizumab.yaml). Task 27 (Maitri,
+  2026-12-01, "Note, no rules"): the preferred-product rules are written about the non-preferred
+  products, so they don't apply to a Mvasi order and are not listed; the drug gets one note
+  instead, and is decided on DSC-crc alone. PA: J9000-J9999 range, J0640 by code, the Q-code rule.

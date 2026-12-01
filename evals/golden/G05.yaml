@@ -16,8 +16,6 @@ expected:
       pa_required: true
       criteria:
         DSC-crc: met_fda_stand_in
-        PPC-intolerance: met
-        PPC-attestation: met
   drift:
     drift: true
     new_codes: [J9206, J0640, J9190, Q5107]
@@ -28,5 +26,7 @@ notes: >-
   injectable chemotherapy drug ... will require new authorization.") and open a new case. Seed:
   data/seeds/approvals.yaml (approved J9263, J0640, J9190, Q5107; preset removes J9263, adds
   J9206). New case: UHC regimen bundle, every code needs PA (J9000-J9999 range, J0640 by code, the
-  Q-code rule). Mvasi is UHC's preferred product, so both preferred-product rules are met by code
-  (as in G14); DSC-crc is the FDA-label stand-in. Ready for review with the NCCN box required.
+  Q-code rule). Mvasi is UHC's preferred product, so the preferred-product rules (PPC-intolerance,
+  PPC-attestation), which are written about the non-preferred products, don't apply and are not
+  listed (Task 27, as in G14); the drug gets one note instead. DSC-crc is the FDA-label stand-in,
+  so the case is Ready for review with the NCCN box required.

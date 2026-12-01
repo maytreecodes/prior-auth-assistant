@@ -8,7 +8,7 @@ easy to get wrong with the model's thinking off; only those are re-checked with 
 - Rule C: the fast answer is Unknown, or the fast pass rated itself low (then every answer).
 
 Never re-checked: a verified met, a criterion whose text isn't in the policy chunks, and an
-Unknown caused by a policy exception. Rule-decided results never reach this function.
+Unknown caused by a policy exception.
 """
 
 from collections.abc import Sequence

@@ -55,7 +55,6 @@ NOT_A_REJECTION = (
     "parse failure",
     "the model gave no result",
     "exclusion not found in the chart (absence)",
-    "decided by rule",
     "policy exception may apply",
     "criterion text not found in the chunks",
     "FDA label stand-in doesn't support it",

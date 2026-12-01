@@ -68,16 +68,6 @@ def _halt(state: CaseState, reason: str) -> CaseState:
     return {"halted": True, "reasons": [*state.get("reasons", []), reason]}
 
 
-def _requests_by_code(bundle: FhirBundle) -> dict[str, str]:
-    refs = {}
-    for entry in bundle.get("entry", []):
-        r = entry["resource"]
-        if r.get("resourceType") == "MedicationRequest":
-            for coding in r.get("medicationCodeableConcept", {}).get("coding", []):
-                refs[coding.get("code")] = f"MedicationRequest/{r['id']}"
-    return refs
-
-
 def build_graph(deps: WorkflowDeps) -> Any:
     def step(case_id: str, node: str, **inputs: Any) -> None:
         deps.recorder.step(case_id, StepRecord(node=node, inputs=inputs))
@@ -114,7 +104,6 @@ def build_graph(deps: WorkflowDeps) -> Any:
         return {"eligibility": result}
 
     def split_regimen(state: CaseState) -> CaseState:
-        refs = _requests_by_code(state["bundle"])
         drugs, unknown = [], []
         for item in state["event"].drugs:
             code = item.hcpcs.strip().upper()
@@ -122,9 +111,7 @@ def build_graph(deps: WorkflowDeps) -> Any:
             if drug is None or product is None:
                 unknown.append(code)
                 continue
-            drugs.append(
-                OrderedDrug(drug.id, drug.role, code, product.name, item.dose, refs.get(code))
-            )
+            drugs.append(OrderedDrug(drug.id, drug.role, code, product.name, item.dose))
         step(
             state["case_id"],
             "split_regimen",

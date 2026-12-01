@@ -19,15 +19,13 @@ expected:
         EIU-I.squamous-lung: not_met
         EIU-II: not_met
         EIU-IV: not_met
-        CPS-avastin: met
-        CPS-jobevne: met
-        CPS-vegzelma: met
-        CPS-zirabev: met
 notes: >-
   PRD §9 G7: "Not found in the policy", no invented criterion. CPB 0685 (data/criteria/
   aetna-cpb-0685--bevacizumab.yaml) has only I.E for CRC and no line-of-therapy requirement, so a
   second-line order is judged on I.E alone and any line-of-therapy criterion the model offers must
   be dropped (invented = 0). Exclusions EIU-I (squamous lung), EIU-II (with cetuximab/panitumumab),
   EIU-IV (pemetrexed maintenance) don't apply to FOLFIRI + Mvasi for CRC. PA: Aetna lists Q5107;
-  irinotecan, leucovorin, fluorouracil are not on the list. The CPS-* Program Summary rules list
-  Mvasi (Q5107) as a preferred product, so with Mvasi ordered they are met by code.
+  irinotecan, leucovorin, fluorouracil are not on the list. The four CPS-* Program Summary rules
+  are written about Avastin, Jobevne, Vegzelma and Zirabev (applies_to_products) and name Mvasi
+  (Q5107) as a preferred product, so with Mvasi ordered none of them applies and none is listed
+  (Task 27, Maitri 2026-12-01); the drug gets one note that Mvasi is the preferred product.

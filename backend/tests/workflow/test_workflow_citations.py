@@ -6,8 +6,6 @@ import copy
 import json
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import replace
-from pathlib import Path
 
 import pytest
 from structlog.testing import capture_logs
@@ -23,7 +21,6 @@ from app.workflow.evaluate import PROMPT_ID, PROMPT_VERSION
 from app.workflow.events import EhrOrderEvent
 from app.workflow.graph import CaseRunResult, run_case
 from tests.workflow.conftest import (
-    CRITERIA_DIR,
     CitationTarget,
     Harness,
     Verdict,
@@ -233,23 +230,14 @@ def test_ac9_a_stand_in_is_cited_from_the_fda_label_with_its_register_row() -> N
     )
 
 
-def test_ac9_ordered_mvasi_meets_aetnas_preferred_product_rules_by_code_from_the_summary() -> None:
+def test_ac9_ordered_mvasi_gets_no_program_summary_rules_and_is_not_asked_about_them() -> None:
+    # Task 27: the CPS rules are written about the non-preferred products, so a Mvasi order has
+    # none of them (the Zirabev test below covers how a product rule is cited from the summary).
     result, h = _run("g7-policy-silent", {"criterion_eval": [verdicts(G7)]})
-    targets = _targets(AETNA_BEV_FILE)
-    rules = {cid: r for cid, r in _by_id(result, "bevacizumab").items() if cid.startswith("CPS-")}
-    assert rules, "an ordered preferred product meets the program-summary rules by code"
-    row = register_row(PROGRAM_SUMMARY)
-    for cid, r in rules.items():
-        assert r.status == "met", cid  # type: ignore[attr-defined]
-        assert r.verified, cid  # type: ignore[attr-defined]
-        policy = r.policy  # type: ignore[attr-defined]
-        assert policy.document_id == PROGRAM_SUMMARY, cid
-        assert policy.section == targets[cid].section
-        assert policy.page == targets[cid].page
-        assert policy.chunk_ids == _expected_chunks(h, targets[cid]), cid
-        assert policy.chunk_ids
-        assert (policy.version, policy.url, policy.as_of) == (row.version, row.url, row.retrieved)
-    assert not any(cid in _prompt(h) for cid in rules)  # decided by rule, not asked
+    cps = {cid for cid in _targets(AETNA_BEV_FILE) if cid.startswith("CPS-")}
+    assert len(cps) == 4
+    assert not [cid for cid in _by_id(result, "bevacizumab") if cid.startswith("CPS-")]
+    assert not any(cid in _prompt(h) for cid in cps)
     assert result.status == "READY_FOR_REVIEW"
 
 
@@ -293,7 +281,6 @@ def test_ac9_ordered_zirabev_is_judged_by_the_model_and_cited_from_the_summary()
     zirabev = _by_id(result, "bevacizumab")["CPS-zirabev"]
     target = _targets(AETNA_BEV_FILE)["CPS-zirabev"]
     assert zirabev.status == "not_met"  # type: ignore[attr-defined]
-    assert "decided by rule" not in zirabev.verification_note  # type: ignore[attr-defined]
     policy = zirabev.policy  # type: ignore[attr-defined]
     assert policy.document_id == PROGRAM_SUMMARY
     assert policy.chunk_ids == _expected_chunks(h, target)
@@ -358,14 +345,6 @@ def test_ac10_caution_is_on_the_result_judged_by_the_model() -> None:
     assert expected
     assert results["PPC-intolerance"].caution == expected  # type: ignore[attr-defined]
     assert results["DSC-crc"].caution is None  # type: ignore[attr-defined]
-
-
-def test_ac10_caution_is_on_a_result_decided_by_rule() -> None:
-    result, _ = _run("g7-policy-silent", {"criterion_eval": [verdicts(G7)]})
-    avastin = _by_id(result, "bevacizumab")["CPS-avastin"]
-    expected = _caution(AETNA_BEV_FILE, "CPS-avastin")
-    assert expected
-    assert avastin.caution == expected  # type: ignore[attr-defined]
 
 
 def test_ac10_caution_is_on_an_unknown_result_too() -> None:
@@ -465,49 +444,6 @@ def test_a_criterion_whose_text_no_chunk_holds_is_unknown(
     for other in set(DEMO1_MET) - {criterion_id}:
         assert results[other].verified, other  # type: ignore[attr-defined]
     assert result.status == "NEEDS_HUMAN_REVIEW"
-
-
-# ---- Review round 2 (Task 8), finding 3: rules decided by code pass the same citation check
-
-
-def _cps_avastin_chunk_page(page: int | None) -> Callable[[PolicyChunk], PolicyChunk | None]:
-    text = _targets(AETNA_BEV_FILE)["CPS-avastin"].text
-    return lambda c: replace(c, page=page) if c.text == text else c
-
-
-def test_a_rule_decided_by_code_whose_page_differs_from_its_chunk_is_unknown() -> None:
-    assert _targets(AETNA_BEV_FILE)["CPS-avastin"].page == 2
-    h = Harness(
-        FakeLlm({"criterion_eval": [verdicts(G7)]}),  # type: ignore[arg-type]
-        retriever=committed_retriever(adjust=_cps_avastin_chunk_page(3)),
-    )
-    result, _ = _run("g7-policy-silent", {}, h)
-    avastin = _by_id(result, "bevacizumab")["CPS-avastin"]
-    assert avastin.status == "unknown"  # type: ignore[attr-defined]
-    assert "page" in avastin.verification_note  # type: ignore[attr-defined]
-    assert result.status == "NEEDS_HUMAN_REVIEW"
-
-
-def test_a_rule_decided_by_code_without_a_page_gets_its_first_chunks_page(tmp_path: Path) -> None:
-    criteria_dir = tmp_path / "criteria"
-    criteria_dir.mkdir()
-    for path in sorted(CRITERIA_DIR.glob("*.yaml")):
-        text = path.read_text(encoding="utf-8")
-        if path.stem == AETNA_BEV_FILE:
-            marker = "  - id: CPS-avastin\n"
-            head, tail = text.split(marker, 1)
-            assert "    page: 2\n" in tail.split("  - id:", 1)[0]
-            text = head + marker + tail.replace("    page: 2\n", "", 1)
-        (criteria_dir / path.name).write_text(text, encoding="utf-8")
-    h = Harness(
-        FakeLlm({"criterion_eval": [verdicts(G7)]}),  # type: ignore[arg-type]
-        retriever=committed_retriever(adjust=_cps_avastin_chunk_page(7)),
-        criteria_dir=criteria_dir,
-    )
-    result, _ = _run("g7-policy-silent", {}, h)
-    avastin = _by_id(result, "bevacizumab")["CPS-avastin"]
-    assert avastin.status == "met" and avastin.verified  # type: ignore[attr-defined]
-    assert avastin.policy.page == 7  # type: ignore[attr-defined]
 
 
 # ---- tech-lead: structured warnings at the no-citing-chunks failure points, and the audit list
