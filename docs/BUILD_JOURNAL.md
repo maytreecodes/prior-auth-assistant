@@ -1128,6 +1128,27 @@ Claude's check of her `.env` was denied by the permission classifier; it's left 
 All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories, both applied: the sources.md remark goes in the table note, not the title cell; and Task 26 gets a `conflicting_results` log line.
 **Production note:** none (docs only).
 
+### 2026-12-01 04:36 UTC — 04-testing — Task 26: conflicting test results force Unknown
+**Maitri asked/decided:** "Go" on the handoff plan (Task 26 in the main session, Task 30 by a builder in parallel). The spec's choices were already hers: "Force Unknown" for G08 and "Any rule about it".
+**Claude did:**
+- `test-author` wrote the red tests first and they were staged:
+  - files: `tests/domain/test_conflict_override.py`, `tests/workflow/test_conflict_unknown.py`, `tests/evals/test_conflict_eval.py`, `tests/integration/test_conflict_unknown_db.py`, `frontend/src/lib/conflict-wording.test.ts`
+  - it also made one existing assertion in `tests/workflow/test_case_reasons.py` stricter, from the old note wording to an exact match on the new note
+  - red run: backend 18 failed + 1 collection error (`app.domain.conflict_override` missing), 1247 passed; Vitest 4 failed (the wording)
+- Built:
+  - `app/domain/conflict_override.py`: `force_unknown_on_conflicts`, a pure function
+  - `Criterion.biomarkers` in `app/domain/criteria.py`
+  - `_apply_conflicts` in `app/workflow/evaluate.py`: runs after verification and before confidence and routing; writes the plain drug note, a `conflict_check` audit step (the Observation references, plus each overridden rule's earlier status and note) and a `conflicting_results` WARNING log line (case, drug, biomarker)
+  - the conflict note is added to `NOT_A_REJECTION` in `evals/run.py`
+  - `verificationReason` wording and the `conflict_check` step label in `frontend/src/lib/format.ts`
+**Claude proposed, Maitri changed/rejected:** Claude's proposals, not yet confirmed by Maitri: the separate `conflict_check` audit step, and the two-conflict note "conflicting EGFR and ALK results in the chart".
+**Verification:**
+- backend 1285 passed; frontend 308 passed; ruff, mypy, eslint and tsc clean; e2e 8/8
+- G08 passes with `FakeLlm` answering "met" for the drivers rule
+- `reviewer`: no blockers. Its suggestions applied: find the overridden rules by object identity, not by note text; record the earlier note; name the new file in the `format.ts` comment. Its broad-eval-prefix suggestion wasn't applied, because test_ac7 requires `NOT_A_REJECTION` to hold a prefix of the note.
+- `tech-lead`: CHANGES REQUIRED, with 2 required findings, both fixed: (1) the audit list matched note text; (2) a false sentence in the PR text. Its 3 advisories were applied: `Criterion.biomarkers`, the step label, and `drug` in the log line. Re-check: APPROVE.
+**Production note:** conflicts written only in free-text notes are still not detected (a known limitation). The careful re-check can still spend a model call on a rule the conflict then forces to Unknown; that order is what AC2 asks for. No live golden run yet: it comes after Task 35, as planned.
+
 ### 2026-12-01 04:44 UTC — 04-testing — Task 30: custom order, choose the insurer first (parallel builder)
 **Maitri asked/decided:** "Go" on the handoff plan, with Task 30 built by a parallel builder in its own worktree (`feat/35-insurer-filter`). On the Cigna patient (G09, an unsupported insurer, missing from AC1's list) she chose **"Show as "Cigna""** in a popup. AC1 now carries a note crediting her.
 **Claude did:**

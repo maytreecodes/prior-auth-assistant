@@ -112,6 +112,16 @@ class Criterion(_Strict):
         """All-of groups; within a group any one tag is enough."""
         return tuple(tuple(entry.split("|")) for entry in self.evidence_needed)
 
+    @property
+    def biomarkers(self) -> frozenset[str]:
+        """The biomarkers `evidence_needed` names, every member of an `a|b` group included."""
+        return frozenset(
+            tag.split(":", 1)[1]
+            for group in self.evidence_groups
+            for tag in group
+            if tag.startswith("biomarker:")
+        )
+
     @model_validator(mode="after")
     def _stand_in(self) -> Self:
         if self.fda_label_ref is not None and self.defers_to is None:
