@@ -8,8 +8,7 @@ None.
 
 ## 🟡 When you're back
 
-1. **Overnight build (2026-12-01): merge bottom-up, #50 → #51 → #52 → #53 → #54 → #55 → #56.** (`gh pr merge` stays denied in `.claude/settings.json`, so you chose "Stack instead".) That's Tasks 30, 31, 27, 28, 29, 32 and 33. Then #57 (Task 35): the split-word rule is now the one you chose. Task 34 waits until everything is merged (your choice, 2026-12-01).
-2. **For Task 34 (from tonight's session audit), when it starts:** move three rules still in `app/workflow/` into `app/domain/`: which preferred products the care-team note names (`alternatives`), the unsupported-code outcome loop (`pa_answers_only`) and the provider-failure label (`_missing_note`). Drop the stale AC1 item: the Task 27 note rule is already in the domain. Also: one `Catalog.products_by_code()` helper; the eval should import the note constants, not copy them; type the action reason codes as a `Literal`; re-record `case-after-drift.json`; settle what `drug_id` means; keep informational notes out of the case header.
+2. **Task 34 (in progress on `feat/43-code-cleanup`):** the session audit's follow-ups are folded into Task 34's ACs in `docs/03-tasks.md` (AC1, AC5, AC7, Claude's proposals). Your two choices today are in too: informational notes out of the case header (AC6), and drift alerts with no `drug_id` plus a `codes` list (AC3).
 3. **Task 32 question:** when the careful re-check (the slower second look at a risky answer) fails or gives no result, the Unknown is saved with no model reasons, although the first, fast answer had some. Keep the first answer's reasons on it (labelled "first pass")? It goes beyond Task 32's ACs, so I left it.
 4. **Task 33:** please confirm two proposals: the log reason-code names (e.g. `wrong_status`, `nccn_unconfirmed`), and that an order that both adds a drug needing PA and swaps a product logs `new_drug`. Also: `drift_checked` isn't written on a job retry or when `replaces_case_id` isn't an active approval (no comparison runs); add a code for those?
 5. **Task 29 question:** a missing prescriber statement now reads "Information missing", but the result stays "verified", so the plain reason ("no statement from the prescriber was found in the chart") never shows on screen; "Show proof" shows the raw note instead. Should it be marked "not verified", or should the note show on "Information missing" cards? The model's own "Why" text may also still say "not met".
@@ -27,6 +26,8 @@ None.
 12. **Task 36 (PR #47):** please review the single-space join in the `data/sources.md` note (Claude's proposal). The `docs/02-design.md` §11 wording was resolved on 2026-12-01: Maitri approved "fingerprint (page text for HTML, whole file otherwise)", and it's updated in the PR.
 
 ## ✅ Resolved
+
+- **2026-12-01: overnight PRs merged.** Maitri merged #50 → #57 bottom-up (13:13–13:14 UTC): Tasks 30, 31, 27, 28, 29, 32, 33 and 35. Only Task 34 was left.
 
 - **2026-12-01: Task 35 split-word rule.** The first AC1 rule (Claude's proposal) dropped real hyphens in 9 of 10 cases on the real PDFs ("ustekinumabaauz", "lifethreatening", two links). Maitri chose "Drop only if word seen" (popup): a hyphen is dropped only when the joined word is written elsewhere in the document. On the real PDFs only "Neulasta" now drops its hyphen. Live golden rerun: every metric passed. She also chose to wait on Task 34 until the PRs are merged.
 

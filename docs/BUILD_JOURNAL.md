@@ -1353,3 +1353,16 @@ All 12 are fixed. On re-check the tech-lead returned APPROVE, with 2 advisories,
 - `reviewer`: no required findings. Its suggestions applied: the design clause, two guard tests, the letters-only match.
 - `tech-lead`: code passes. Its 3 required findings were fixed: the PR text was corrected and trimmed; the golden result file and this journal entry are in the commit. Advisories applied: the edge-case wording and the "pre-treatment" clause in AC1.
 **Production note:** #57 no longer needs to wait; merge it after #56. Task 34 starts after everything is merged.
+
+### 2026-12-01 13:30 UTC — 04-testing — Overnight PRs merged; Task 34 scope settled
+**Maitri asked/decided:**
+- merged #50 → #57 (13:13–13:14 UTC), then: "PRs merged, start Task 34"
+- popup: informational notes stay out of the case header, in Task 34: **"Yes, add to Task 34 (Recommended)"**
+- popup: drift alerts: **"Empty drug_id + codes list (Recommended)"**: `drug_id` null on a drift alert, the added codes in a new `codes` field
+**Claude did:**
+- branch `feat/43-code-cleanup` from `main` (`ef604e4`)
+- `docs/03-tasks.md`: Task 34's ACs rewritten with the session audit's follow-ups (three more rule moves, `workflow/factory.py` SQL, the helpers, the fixture re-record), the stale AC1 item dropped, Maitri's two choices, and who decided what
+- `docs/REVIEW_QUEUE.md`: the merge item moved to Resolved; the Task 34 item now points at the ACs
+**Claude proposed, Maitri changed/rejected:** Claude proposed which notes count as informational (only the preferred-product note) and the new `codes` field name; both are labelled as proposals in the ACs.
+**Verification:** docs only.
+**Production note:** none.
