@@ -1040,6 +1040,17 @@ Claude's check of her `.env` was denied by the permission classifier; it's left 
 **Verification:** each README setup command ran successfully on the fresh clone, and the demo case ran end to end. Not tested: installing Python, Docker or Node (already on the machine), and the `.env` copy, which a deny rule blocked.
 **Production note:** production would pull policies from the payers' feeds, or a licensed content vendor, rather than scraped pages.
 
+### 2026-12-01 03:02 UTC — 04-testing — Process change: parallel building and joint reviews
+**Maitri asked/decided:** she asked whether Tasks 25–36 depend on each other and how to go faster with parallel agents. Claude mapped the tasks into file groups. She chose:
+- "Pipeline + parallel builders"
+- reviewer and tech-lead: "Run both together"
+- the exact CLAUDE.md wording: "Approve both"
+- scope: "All of 26–36"
+**Claude did:** edited `CLAUDE.md` (Subagents; tech-lead task gate; Leave a trail) with the wording she approved, in its own branch and PR.
+**Claude proposed, Maitri changed/rejected:** Claude recommended pipelining `test-author` only. Maitri chose parallel builders as well, accepting more merge conflicts in shared docs.
+**Verification:** docs only.
+**Production note:** none.
+
 ### 2026-12-01 03:30 UTC — 03-build — Task 36: fingerprint policy web pages by their text
 **Maitri asked/decided:** she chose "Fingerprint the page text" and then "All of 26–36". On 2026-11-30 she decided that HTML comments are ignored, so they don't count toward the fingerprint.
 **Claude did:**
