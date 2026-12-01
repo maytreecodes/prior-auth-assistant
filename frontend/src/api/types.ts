@@ -216,6 +216,43 @@ export type CaseOrder = {
   replaces_case_id: string | null;
 };
 
+/** GET /cases/{id}/packets (Task 25): a packet as sent to CoverMyMeds, newest first. */
+export type PacketCitation = {
+  document_id?: string;
+  document_title?: string | null;
+  section?: string | null;
+  page?: number | null;
+  quote?: string | null;
+};
+export type PacketCriterion = {
+  criterion_id: string;
+  status: CriterionStatus;
+  verified: boolean;
+  policy_citation: PacketCitation | null;
+  chart_citations: ChartCitation[];
+};
+export type PacketDrug = {
+  product: string;
+  hcpcs: string;
+  dose: string | null;
+  pa_required: boolean | null;
+  criteria: PacketCriterion[];
+};
+export type SentPacket = {
+  reference: string;
+  submitted_by: string;
+  submitted_at: string;
+  decision: CaseStatus | null;
+  decided_at: string | null;
+  packet: {
+    patient: { member_id: string | null };
+    plan: { payer: string | null; plan_id: string | null };
+    diagnoses: { icd10: string; display: string }[];
+    drugs: PacketDrug[];
+    additional_information?: string;
+  };
+};
+
 /** A FHIR resource as stored: only `resourceType` is guaranteed; the UI reads fields defensively. */
 export type FhirResource = { resourceType: string; [key: string]: unknown };
 

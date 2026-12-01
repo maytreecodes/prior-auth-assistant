@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { STATUS_LABEL, actionLabel, outboxKindLabel, recipientName, stepLabel, when } from "@/lib/format";
 import { useUserName } from "@/lib/user-name";
 import { OrderChartTab } from "./OrderChartTab";
+import { SentPacketTab } from "./SentPacketTab";
 
 function Json({ value }: { value: unknown }) {
   return (
@@ -174,12 +175,16 @@ export function CaseTabs({ caseId }: { caseId: string }) {
     <Tabs defaultValue="outbox">
       <TabsList>
         <TabsTrigger value="outbox">Outbox</TabsTrigger>
+        <TabsTrigger value="packet">Sent packet</TabsTrigger>
         <TabsTrigger value="audit">Audit trail</TabsTrigger>
         <TabsTrigger value="logs">Logs</TabsTrigger>
         <TabsTrigger value="order">Order &amp; chart</TabsTrigger>
       </TabsList>
       <TabsContent value="outbox" className="pt-2">
         <Outbox caseId={caseId} />
+      </TabsContent>
+      <TabsContent value="packet" className="pt-2">
+        <SentPacketTab caseId={caseId} />
       </TabsContent>
       <TabsContent value="audit" className="pt-2">
         <AuditTrail caseId={caseId} />

@@ -14,6 +14,7 @@ from app.db.case_store import (
     load_case,
     load_order,
     load_outbox,
+    load_packets,
     patient_of,
 )
 from app.domain.state_machine import CaseStatus
@@ -46,14 +47,29 @@ def _with_plain_labels(case: dict[str, Any], labels: CriteriaLabels) -> dict[str
     return case
 
 
+def _add_titles(citations: list[dict[str, Any] | None], titles: dict[str, str]) -> None:
+    """Set each citation's registry document title, or None when the registry has none."""
+    for citation in citations:
+        if citation is not None:
+            citation["document_title"] = titles.get(citation.get("document_id") or "")
+
+
 def _with_document_titles(case: dict[str, Any], titles: dict[str, str]) -> dict[str, Any]:
-    """Task 24: each cited document's registry title, or None when the registry has none."""
+    """Task 24: titles on a case's PA-list and rule citations, added on read."""
     for drug in case["drugs"]:
-        citations = [drug["pa_citation"], *(r["policy_citation"] for r in drug["results"])]
-        for citation in citations:
-            if citation is not None:
-                citation["document_title"] = titles.get(citation.get("document_id") or "")
+        _add_titles([drug["pa_citation"], *(r["policy_citation"] for r in drug["results"])], titles)
     return case
+
+
+def _with_packet_titles(sent: list[dict[str, Any]], titles: dict[str, str]) -> list[dict[str, Any]]:
+    """Task 25: titles on each sent packet's citations, added on read (stored row unchanged)."""
+    for item in sent:
+        for drug in item["packet"].get("drugs", []):
+            criteria = drug.get("criteria", [])
+            _add_titles(
+                [drug.get("pa_citation"), *(c.get("policy_citation") for c in criteria)], titles
+            )
+    return sent
 
 
 @router.get("/cases/{case_id}")
@@ -62,6 +78,13 @@ def case_detail(case_id: str, engine: EngineDep, labels: CriteriaLabelsDep) -> d
     case = _with_plain_labels(load_case(engine, case_id), labels)
     case = _with_document_titles(case, document_titles(engine))
     return {**case, "plan_note": PLAN_NOTE}
+
+
+@router.get("/cases/{case_id}/packets")
+def packets(case_id: str, engine: EngineDep) -> list[dict[str, Any]]:
+    """Task 25: what was sent to CoverMyMeds, newest first."""
+    _require(engine, case_id)
+    return _with_packet_titles(load_packets(engine, case_id), document_titles(engine))
 
 
 @router.get("/cases/{case_id}/audit")

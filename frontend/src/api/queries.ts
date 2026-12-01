@@ -16,6 +16,7 @@ import type {
   OutboxItem,
   QueueItem,
   Scenario,
+  SentPacket,
   SimulatedOrder,
 } from "./types";
 
@@ -61,6 +62,11 @@ export const useOrder = (caseId: string) =>
   useQuery({
     queryKey: ["case", caseId, "order"],
     queryFn: () => api.get<CaseOrder>(`/cases/${encodeURIComponent(caseId)}/order`),
+  });
+export const usePackets = (caseId: string) =>
+  useQuery({
+    queryKey: ["case", caseId, "packets"],
+    queryFn: () => api.get<SentPacket[]>(`/cases/${encodeURIComponent(caseId)}/packets`),
   });
 export const useChart = (caseId: string) =>
   useQuery({
